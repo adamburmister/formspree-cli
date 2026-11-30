@@ -362,6 +362,31 @@ it('calls itself formspree, whatever file it is run from', () => {
   expect(help).not.toContain('cli.ts');
 });
 
+describe('with no login', () => {
+  it('prints a claim link for forms create, and exits 0', () => {
+    const { cwd, env } = sandbox(PIPED);
+    const result = spawnSync(
+      process.execPath,
+      [
+        CLI,
+        'forms',
+        'create',
+        'Contact',
+        '--email',
+        'you@example.com',
+        '--json',
+        '--skip-version-check',
+      ],
+      { cwd, env, encoding: 'utf8' },
+    );
+
+    expect(JSON.parse(result.stdout).claim_url).toBe(
+      'https://formspree.io/claim?name=Contact&action.email=you@example.com',
+    );
+    expect(result.status).toBe(0);
+  });
+});
+
 describe('against a local server', () => {
   let server: http.Server;
   let received: { method?: string; url?: string; body: string }[];

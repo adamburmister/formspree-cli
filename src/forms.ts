@@ -377,6 +377,9 @@ const APPS: Readonly<Record<string, string>> = {
 
 const DEFAULT_PROJECT_NAME = 'Default Project';
 
+/** What a form is called when it's given no name. */
+export const DEFAULT_NAME = 'New Form';
+
 /** Where a form can go, as the project question resolves. */
 type ProjectChoice =
   { kind: 'existing'; id: string } | { kind: 'default' } | { kind: 'new' };
@@ -465,6 +468,11 @@ export interface KnownForm {
   account?: string | undefined;
   accounts: readonly Account[];
   projects: readonly Project[];
+  /**
+   * The form goes into a claim link, which can't carry a redirect: that
+   * question is skipped.
+   */
+  claim?: boolean | undefined;
 }
 
 /** What the questions add, under the options' names. */
@@ -499,8 +507,8 @@ export const ask = async (
   if (known.name === undefined) {
     answers.name = await p.text({
       message: 'Form name',
-      placeholder: 'New Form',
-      defaultValue: 'New Form',
+      placeholder: DEFAULT_NAME,
+      defaultValue: DEFAULT_NAME,
     });
   }
 
@@ -581,13 +589,15 @@ export const ask = async (
   });
   if (apps.length) answers.app = apps;
 
-  answers.redirect = entered(
-    await p.text({
-      message: 'Redirect after submitting (optional)',
-      placeholder: 'https://example.com/thanks',
-      validate: urlOrNothing,
-    }),
-  );
+  if (!known.claim) {
+    answers.redirect = entered(
+      await p.text({
+        message: 'Redirect after submitting (optional)',
+        placeholder: 'https://example.com/thanks',
+        validate: urlOrNothing,
+      }),
+    );
+  }
 
   // Off is where a new form starts, so that's where the question does.
   answers.recaptcha = await p.select<boolean>({

@@ -61,6 +61,14 @@ export const apiKey = (flag?: string): string | null =>
   flag || process.env.FORMSPREE_API_KEY || null;
 
 /**
+ * Whether there's a credential to try at `endpoint`: an API key, or a
+ * stored login. A login that turns out dead still counts, and is dealt
+ * with when the request is sent.
+ */
+export const hasCredential = (endpoint: string, key?: string): boolean =>
+  apiKey(key) !== null || credentials.read(endpoint) !== null;
+
+/**
  * Sends a v1 API request with a bearer credential: an OAuth access token
  * or an account key, which the server accepts the same way. Without a
  * bearer the request carries no credential.

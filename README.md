@@ -30,6 +30,13 @@ You don't have to log in first. Run in a terminal, a command that needs a
 login and finds none asks whether to log in now, and carries on with what you
 asked for once you have. Say no and it stops, as it does off a terminal.
 
+`formspree forms create` is the one command that works with no login at all.
+It prints a link to formspree.io instead, and opens it in your browser in a
+terminal. Once you log in or sign up there, Formspree creates the form and
+shows its endpoint. A link can't carry a redirect, a form key, a project id
+or an account id. Ask for one of those and the command needs a login, as the
+others do.
+
 - `formspree whoami` lists the accounts you're logged in to.
 - `formspree logout` revokes the login and removes the stored token.
 
@@ -165,7 +172,9 @@ It exits with 1 when the submission isn't valid.
   The note about which server is in use moves to stderr. Setting
   `FORCE_COLOR=1` keeps the terminal's look, colors included.
 - A command never offers to log in with piped input or `--json`. With no
-  login it says how to get one and exits with 4.
+  login it says how to get one and exits with 4. `forms create` is the
+  exception when a claim link can carry the form: it prints the link, and
+  exits with 0.
 - `--idempotency-key <key>` on `projects create` and `forms create` makes a
   retry safe: for 24 hours, the same key with the same options returns the
   first result instead of creating again.
@@ -205,6 +214,11 @@ stores the login. If you haven't approved yet it says so, with
 `"retryable": true`, and can be run again. A command that finds no login
 points the agent at these two steps. An API key in `FORMSPREE_API_KEY` works
 too, and needs no approval.
+
+`forms create` needs none of that. With no login it prints a claim link as
+JSON, in `claim_url`. The agent gives you the link, and once you log in or
+sign up there Formspree creates the form and shows its endpoint for you to
+paste back.
 
 #### Exit codes
 

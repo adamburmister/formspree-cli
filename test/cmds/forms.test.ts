@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useTempConfigDir, output, plain, response } from '../helpers/oauth.ts';
+import {
+  useTempConfigDir,
+  output,
+  plain,
+  response,
+  deviceResponse,
+  tokenResponse,
+} from '../helpers/oauth.ts';
 import type { Account, Project } from '../../src/types.ts';
 import {
   login,
@@ -9,6 +16,7 @@ import {
   problem,
   run,
   request,
+  post,
 } from '../helpers/v1.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { bannerAt } from '../helpers/banner.ts';
@@ -16,6 +24,7 @@ import chalk from 'chalk';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import * as browser from '../../src/browser.ts';
 import * as log from '../../src/log.ts';
 import { command as list } from '../../src/cmds/forms/list.ts';
 import { command as get } from '../../src/cmds/forms/get.ts';
@@ -29,6 +38,15 @@ type ListedProject = Pick<Project, 'id' | 'name'> & { account_id?: string };
 
 vi.mock('axios');
 vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
+vi.mock('../../src/browser.ts', () => ({
+  available: vi.fn(),
+  open: vi.fn(),
+}));
+// A login's polling waits for nothing.
+vi.mock('../../src/util.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/util.ts')>()),
+  sleep: vi.fn(),
+}));
 
 const summary = {
   name: 'Contact form',
@@ -90,6 +108,8 @@ const jsonFile = (contents: unknown): string => {
 
 beforeEach(() => {
   credentialsFile = useTempConfigDir();
+  vi.mocked(browser.available).mockReturnValue(false);
+  vi.mocked(browser.open).mockResolvedValue(true);
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   process.exitCode = undefined;
@@ -1183,19 +1203,163 @@ describe('forms create, asking', () => {
     expect(created()[0]?.data).toEqual({});
   });
 
-  it('asks nothing about the form when there is no login to ask on behalf of', async () => {
-    fs.unlinkSync(credentialsFile);
-    // The offer to log in is turned down.
-    const { asked } = answerPrompts([false]);
+  describe('with no login', () => {
+    const CLAIM = 'https://formspree.io/claim';
 
-    await run(create, {});
+    beforeEach(() => {
+      fs.rmSync(credentialsFile, { force: true });
+    });
 
-    expect(asked).toEqual([
-      { kind: 'confirm', message: 'Not logged in. Log in now?' },
-    ]);
-    expect(request).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain('formspree login');
-    expect(process.exitCode).toBe(4);
+    it('prints a link in place of creating, with options and nobody at a terminal', async () => {
+      setTTY(false);
+
+      await run(create, { name: 'Contact', email: ['you@example.com'] });
+
+      expect(request).not.toHaveBeenCalled();
+      expect(browser.open).not.toHaveBeenCalled();
+      expect(output(console.log)).toContain(
+        `${CLAIM}?name=Contact&action.email=you@example.com`,
+      );
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('prints the link as JSON with --json', async () => {
+      const url = `${CLAIM}?name=Contact&action.email=you@example.com&action.slack`;
+
+      await run(create, {
+        name: 'Contact',
+        email: ['you@example.com'],
+        app: ['slack'],
+        json: true,
+      });
+
+      expect(request).not.toHaveBeenCalled();
+      expect(JSON.parse(output(console.log))).toEqual({
+        claim_url: url,
+        next_steps: [
+          {
+            step: 'claim_form',
+            detail:
+              'Give the user this link. Once they log in or sign up there, Formspree creates the form and shows its endpoint, for them to paste back.',
+            url,
+          },
+          {
+            step: 'or_log_in',
+            detail:
+              'Or log in, so the CLI creates forms itself and prints their endpoints.',
+            command: 'formspree login --json',
+          },
+        ],
+      });
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('asks the questions, minus the redirect, and opens the link with the answers', async () => {
+      vi.mocked(browser.available).mockReturnValue(true);
+      const url = `${CLAIM}?name=Contact+form&project=Site&action.email=team@acme.example&action.slack&captcha=recaptcha`;
+      const { asked, outro } = answerPrompts([
+        'Contact form',
+        'Site',
+        'team@acme.example',
+        '',
+        ['Slack'],
+        'On',
+      ]);
+
+      await run(create, {});
+
+      expect(asked).toEqual([
+        NAME,
+        PROJECT_NAME,
+        EMAIL,
+        WEBHOOK,
+        APPS,
+        RECAPTCHA,
+      ]);
+      expect(outro).toHaveBeenCalledWith(
+        'Claim it in your browser with the link below.',
+        expect.anything(),
+      );
+      expect(request).not.toHaveBeenCalled();
+      expect(output(console.log)).toContain(url);
+      expect(browser.open).toHaveBeenCalledWith(url);
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('says so when the browser does not open', async () => {
+      vi.mocked(browser.available).mockReturnValue(true);
+      vi.mocked(browser.open).mockResolvedValue(false);
+
+      await run(create, { name: 'Contact', email: ['you@example.com'] });
+
+      expect(output(console.log)).toContain(
+        "The browser didn't open. Open the link yourself.",
+      );
+    });
+
+    it('says why, then reports no login, for a form a link cannot hold', async () => {
+      setTTY(false);
+
+      await run(create, { name: 'Contact', redirect: 'https://acme.example' });
+
+      expect(request).not.toHaveBeenCalled();
+      expect(output(console.error)).toContain(
+        "A claim link can't carry a redirect, so creating this form needs a login.",
+      );
+      expect(output(console.error)).toContain('Not logged in');
+      expect(process.exitCode).toBe(4);
+    });
+
+    it('logs in and creates from the answers, without asking again, when they make the link too long', async () => {
+      const name = 'x'.repeat(5000);
+      post.mockImplementation((url) =>
+        url.endsWith('/oauth/device') ? deviceResponse() : tokenResponse(),
+      );
+      answer(200, { form, next_steps: nextSteps });
+      vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      // The offer to log in is taken.
+      const { asked } = answerPrompts([name, '', '', '', [], '', true]);
+
+      await run(create, {});
+
+      expect(asked).toEqual([
+        NAME,
+        PROJECT_NAME,
+        EMAIL,
+        WEBHOOK,
+        APPS,
+        RECAPTCHA,
+        { kind: 'confirm', message: 'Not logged in. Log in now?' },
+      ]);
+      expect(output(console.error)).toContain(
+        'so creating this form needs a login.',
+      );
+      expect(requests()).toEqual([
+        {
+          method: 'post',
+          url: 'https://formspree.io/api/v1/forms',
+          data: { name, captcha: null },
+        },
+      ]);
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('still offers to log in when --project names a project', async () => {
+      // The offer to log in is turned down.
+      const { asked } = answerPrompts([false]);
+
+      await run(create, { project: 'proj_2pn3r0jq7zz0t' });
+
+      expect(asked).toEqual([
+        { kind: 'confirm', message: 'Not logged in. Log in now?' },
+      ]);
+      expect(request).not.toHaveBeenCalled();
+      expect(output(console.error)).toContain(
+        "A claim link can't carry a project id",
+      );
+      expect(output(console.error)).toContain('formspree login');
+      expect(process.exitCode).toBe(4);
+    });
   });
 });
 
