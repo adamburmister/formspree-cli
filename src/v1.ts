@@ -188,20 +188,16 @@ const notLoggedIn = (reason: string): Failure => ({
   ],
 });
 
-const refusal = (error: api.LoginRequired | api.InvalidKey): unknown =>
-  error.response?.data;
-
 const reportFailure = (
   args: CommonArgs,
   error: api.LoginRequired | api.InvalidKey | RequestFailed,
 ): void => {
-  if (!(error instanceof RequestFailed)) {
-    const body = refusal(error);
-    if (args.json && isObject(body)) {
-      process.exitCode = failure.EXIT.auth;
-      console.log(JSON.stringify(body, null, 2));
-      return;
-    }
+  const body =
+    error instanceof RequestFailed ? undefined : error.response?.data;
+  if (args.json && isObject(body)) {
+    process.exitCode = failure.EXIT.auth;
+    console.log(JSON.stringify(body, null, 2));
+    return;
   }
 
   if (error instanceof api.LoginRequired) {

@@ -89,9 +89,9 @@ const refusalToDelete = async (
 
 /**
  * Deletes the project, waiting while forms deleted a moment ago are still
- * being removed. Resolves as `refusalToDelete` does: with the refusal over its forms
- * when the wait runs out, or when the project has forms that aren't
- * deleted.
+ * being removed. Resolves as `refusalToDelete` does: with the refusal over
+ * its forms when the wait runs out, or when the project has forms that
+ * aren't deleted.
  */
 const remove = async (
   formspree: Formspree,
