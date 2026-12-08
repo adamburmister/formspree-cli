@@ -2,6 +2,7 @@ import * as api from '../api.ts';
 import type { ApiRequest, ApiResponse } from '../api.ts';
 import type { Formspree, Idempotent } from '../formspree.ts';
 import { Refused, RequestFailed } from '../formspree.ts';
+import * as login from '../login.ts';
 import * as messages from '../messages.ts';
 import * as oauth from '../oauth.ts';
 
@@ -48,10 +49,13 @@ export const connect = ({
     first = false;
 
     const attempt = async (): Promise<ApiResponse<T>> => {
+      const bearer = api.apiKey(key);
       try {
-        return anonymous
-          ? await api.anonymous<T>(endpoint, request)
-          : await api.request<T>(endpoint, request, { key: api.apiKey(key) });
+        if (anonymous) return await api.anonymous<T>(endpoint, request);
+        if (bearer) return await api.withKey<T>(endpoint, request, bearer);
+        return await login.authorized(endpoint, (token) =>
+          api.send<T>(endpoint, token, request),
+        );
       } catch (error) {
         if (
           error instanceof api.LoginRequired ||

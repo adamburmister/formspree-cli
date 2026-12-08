@@ -100,7 +100,7 @@ const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
         json: () => ({
           logged_in: true,
           endpoint,
-          scope: completion.login?.scope,
+          scope: completion.login.scope,
         }),
         text: () => log.success('Logged in'),
       };

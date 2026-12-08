@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 import * as api from './api.ts';
+import type { ApiResponse } from './api.ts';
 import * as browser from './browser.ts';
 import * as credentials from './credentials.ts';
 import type { Credentials } from './credentials.ts';
@@ -9,9 +10,10 @@ import type { Print } from './log.ts';
 import * as oauth from './oauth.ts';
 import type { DeviceCode, TokenResponse } from './oauth.ts';
 import { OAuthError } from './oauth.ts';
-import { Failed } from './outcome.ts';
+import { Failed, notLoggedIn } from './outcome.ts';
 import * as pending from './pending.ts';
 import type { PendingLogin } from './pending.ts';
+import * as prompt from './prompt.ts';
 import * as spin from './spinner.ts';
 import { errorCode } from './util.ts';
 
@@ -82,26 +84,151 @@ export const describe = (error: unknown, endpoint: string): Failure => {
 };
 
 /**
- * Stores a login the device flow ended in, in place of any earlier one:
- * that one's grant is revoked rather than left live.
+ * Whether an OAuth error says the grant is gone: revoked, expired, killed
+ * by a replayed refresh token, or its client was deleted (a review app
+ * redeploy).
  */
-const store = (
+const grantGone = (error: unknown): boolean =>
+  error instanceof OAuthError &&
+  (error.code === 'invalid_grant' || error.code === 'invalid_client');
+
+/** How the grant of a login that was put aside fared. */
+type Revoked = 'none' | 'revoked' | 'not_revoked';
+
+/**
+ * Puts `next` in place of the stored login, or removes the stored login
+ * when `next` is null. The stored login's grant is revoked rather than
+ * left live. Both happen under the credentials lock, so a concurrent
+ * refresh can't rotate the refresh token out from under the revoke.
+ * Resolves with how the revoke went: 'none' when no login was stored.
+ */
+const replace = async (
+  endpoint: string,
+  next: Credentials | null,
+): Promise<Revoked> => {
+  let revoked: Revoked = 'none';
+
+  await credentials.update(endpoint, async (current) => {
+    if (current) {
+      revoked = await oauth
+        .revokeToken({
+          endpoint,
+          clientId: current.client_id,
+          token: current.refresh_token,
+        })
+        .then(
+          () => 'revoked' as const,
+          (error: unknown) => (grantGone(error) ? 'revoked' : 'not_revoked'),
+        );
+    }
+    return next;
+  });
+
+  return revoked;
+};
+
+/** Stores a login the device flow ended in, in place of any earlier one. */
+const store = async (
   endpoint: string,
   clientId: string,
   data: TokenResponse,
-): Promise<Credentials | null> =>
-  credentials.update(endpoint, async (previous) => {
-    if (previous) {
-      await oauth
-        .revokeToken({
-          endpoint,
-          clientId: previous.client_id,
-          token: previous.refresh_token,
-        })
-        .catch(() => {});
+): Promise<Credentials> => {
+  const login = oauth.toCredentials(data, clientId);
+  await replace(endpoint, login);
+  return login;
+};
+
+/**
+ * Removes the stored login and revokes its grant. Resolves with 'none'
+ * when there was no login, and with 'not_revoked' when the login is gone
+ * from this machine but the server may still hold its grant.
+ */
+export const logOut = (endpoint: string): Promise<Revoked> =>
+  replace(endpoint, null);
+
+// Refresh a little early so a token doesn't expire mid-request.
+const EXPIRY_MARGIN = 60 * 1000;
+
+/** Whether the entry's access token has expired, or is about to. */
+const expired = (entry: Credentials): boolean =>
+  Date.now() >= entry.expires_at - EXPIRY_MARGIN;
+
+/**
+ * Swaps the refresh token for a new pair and stores it, holding the
+ * credentials lock throughout. The server rotates on every refresh and
+ * revokes the grant if a spent refresh token comes back, so if another
+ * process rotated the pair since `stale` was read, this uses its pair
+ * rather than spend the old token again.
+ */
+const refresh = async (
+  endpoint: string,
+  stale: Credentials,
+): Promise<Credentials> => {
+  let gone = false;
+
+  const fresh = await credentials.update(endpoint, async (current) => {
+    if (!current || current.access_token !== stale.access_token) {
+      return current;
     }
-    return oauth.toCredentials(data, clientId);
+
+    try {
+      const data = await oauth.refreshToken({
+        endpoint,
+        clientId: current.client_id,
+        refreshToken: current.refresh_token,
+      });
+      return oauth.toCredentials(data, current.client_id);
+    } catch (error) {
+      // The stored pair is useless once its grant is gone.
+      if (grantGone(error)) {
+        gone = true;
+        return null;
+      }
+      throw error;
+    }
   });
+
+  if (gone) {
+    throw new api.LoginRequired('Your login has expired or was revoked');
+  }
+  if (!fresh) throw new api.LoginRequired();
+  return fresh;
+};
+
+/**
+ * Sends a request with the stored login, and so answers whether there is
+ * a usable one. The access token is refreshed first when it is about to
+ * expire, and once more when the API answers 401, since it may have been
+ * rotated or revoked since it was stored. Rejects with LoginRequired when
+ * there is no login, when its grant is gone, or when the API refuses the
+ * fresh token too.
+ */
+export const authorized = async <T>(
+  endpoint: string,
+  send: (token: string) => Promise<ApiResponse<T>>,
+): Promise<ApiResponse<T>> => {
+  let entry = credentials.read(endpoint);
+  if (!entry) throw new api.LoginRequired();
+  if (expired(entry)) entry = await refresh(endpoint, entry);
+
+  let response = await send(entry.access_token);
+  if (response.status !== 401) return response;
+
+  // A second 401 means the grant no longer works. If the refresh shows
+  // the login is gone, the 401 is still the API's answer.
+  try {
+    entry = await refresh(endpoint, entry);
+  } catch (error) {
+    if (error instanceof api.LoginRequired) error.response = response;
+    throw error;
+  }
+
+  response = await send(entry.access_token);
+  if (response.status === 401) {
+    throw new api.LoginRequired('Your login was not accepted', response);
+  }
+  return response;
+};
 
 /**
  * Logs in with the OAuth device flow: shows the link, opens it in the
@@ -185,6 +312,27 @@ export const logIn = async ({
 };
 
 /**
+ * Asks to log in, in a terminal, when a request finds no login. Resolves
+ * with true once logged in, and with false when there is nobody to ask
+ * or no client to log in with. Turned down, it ends the command with exit
+ * code 4. A login that fails ends it with that failure.
+ */
+export const offer = async (
+  error: api.LoginRequired,
+  endpoint: string,
+): Promise<boolean> => {
+  const clientId = oauth.clientIdFor(endpoint);
+  if (!prompt.interactive() || !clientId) return false;
+
+  const agreed = await prompt.session((p) =>
+    p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
+  );
+  if (!agreed) throw new Failed(notLoggedIn(error.message));
+  await logIn({ endpoint, clientId, stderr: true });
+  return true;
+};
+
+/**
  * Starts a login for someone else to approve, and returns at once: what
  * an agent does, having no browser of its own. What `complete` needs to
  * finish it is kept on disk. Resolves with the link and the code to show
@@ -215,7 +363,7 @@ export const start = async ({
 
 /** How a login that was started earlier stands. */
 export type Completion =
-  | { status: 'logged_in'; login: Credentials | null }
+  | { status: 'logged_in'; login: Credentials }
   /** Not approved yet: `complete` can be run again. */
   | { status: 'pending'; waiting: PendingLogin }
   /** Nothing was started, or it was finished or given up on since. */

@@ -6,8 +6,7 @@ import * as agent from './agent.ts';
 import type { Created, Formspree } from './formspree.ts';
 import * as http from './formspree/http.ts';
 import * as log from './log.ts';
-import { logIn } from './login.ts';
-import * as oauth from './oauth.ts';
+import * as login from './login.ts';
 import * as outcome from './outcome.ts';
 import { Failed } from './outcome.ts';
 import type { Result } from './outcome.ts';
@@ -83,23 +82,6 @@ export const created = <T>(
 });
 
 /**
- * Asks to log in, in a terminal, when a request finds no login. Turned
- * down, it ends the command with exit code 4. A login that fails ends it
- * with that failure.
- */
-export const offerLogin: http.LoginOffer = async (error, endpoint) => {
-  const clientId = oauth.clientIdFor(endpoint);
-  if (!prompt.interactive() || !clientId) return false;
-
-  const agreed = await prompt.session((p) =>
-    p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
-  );
-  if (!agreed) throw new Failed(outcome.notLoggedIn(error.message));
-  await logIn({ endpoint, clientId, stderr: true });
-  return true;
-};
-
-/**
  * Runs a command that calls /api/v1, with the Formspree port to call it
  * through, and prints how it ended.
  */
@@ -112,7 +94,7 @@ export const run = <A extends outcome.Mode>(
       args,
       http.connect({
         key: args.key,
-        offerLogin: offers && !args.json ? offerLogin : undefined,
+        offerLogin: offers && !args.json ? login.offer : undefined,
       }),
     ),
   );

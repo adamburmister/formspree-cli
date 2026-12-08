@@ -105,6 +105,16 @@ it('treats an already revoked login as logged out', async () => {
   expect(process.exitCode).toBeUndefined();
 });
 
+it('treats a login whose client the server no longer knows as logged out', async () => {
+  post.mockImplementation(() => response(401, { error: 'invalid_client' }));
+
+  await run(cmd, {});
+
+  expect(stored()[ENDPOINT]).toBeUndefined();
+  expect(output(console.log)).toContain('Logged out');
+  expect(process.exitCode).toBeUndefined();
+});
+
 it('uses FORMSPREE_API_URL', async () => {
   post.mockImplementation(() => response(200, ''));
   process.env.FORMSPREE_API_URL = OTHER;
