@@ -83,6 +83,15 @@ export const describe = (error: unknown, endpoint: string): Failure => {
   }
 };
 
+/**
+ * Whether an OAuth error says the grant is gone: revoked, expired, killed
+ * by a replayed refresh token, or its client was deleted (a review app
+ * redeploy).
+ */
+const grantGone = (error: unknown): boolean =>
+  error instanceof OAuthError &&
+  (error.code === 'invalid_grant' || error.code === 'invalid_client');
+
 /** How the grant of a login that was put aside fared. */
 type Revoked = 'none' | 'revoked' | 'not_revoked';
 
@@ -109,11 +118,7 @@ const replace = async (
         })
         .then(
           () => 'revoked' as const,
-          // invalid_grant: the grant was already revoked or expired.
-          (error: unknown) =>
-            error instanceof OAuthError && error.code === 'invalid_grant'
-              ? 'revoked'
-              : 'not_revoked',
+          (error: unknown) => (grantGone(error) ? 'revoked' : 'not_revoked'),
         );
     }
     return next;
@@ -147,15 +152,6 @@ const EXPIRY_MARGIN = 60 * 1000;
 /** Whether the entry's access token has expired, or is about to. */
 const expired = (entry: Credentials): boolean =>
   Date.now() >= entry.expires_at - EXPIRY_MARGIN;
-
-/**
- * Whether an OAuth error says the grant is gone: revoked, expired, killed
- * by a replayed refresh token, or its client was deleted (a review app
- * redeploy).
- */
-const grantGone = (error: unknown): boolean =>
-  error instanceof OAuthError &&
-  (error.code === 'invalid_grant' || error.code === 'invalid_client');
 
 /**
  * Swaps the refresh token for a new pair and stores it, holding the
