@@ -132,24 +132,20 @@ it.each([
   (_case, args, said) => {
     const shown = cli(args).filter((line) => line.trim());
 
-    // The error first, then the usage and where to look: nothing more.
+    // The error first, then a box with where to look: nothing more.
     expect(shown[0]).toBe(`✕ ${said}`);
-    expect(shown.length).toBeLessThanOrEqual(3);
-    expect(shown.at(-1)).toMatch(
-      /^ {2}Run formspree .*--help to see what it takes\.$/,
-    );
+    expect(shown.length).toBeLessThanOrEqual(5);
+    expect(shown.join('\n')).toMatch(/Next steps[\s\S]*formspree .*--help/);
     expect(shown.join('\n')).not.toContain('Options:');
     expect(bannerAt(cli(args))).toBe(-1);
   },
 );
 
 it('points at the help of the command that was being run', () => {
-  const shown = cli(['forms', 'create', '--emial', 'x']);
+  const shown = cli(['forms', 'create', '--emial', 'x'], PIPED);
 
-  expect(shown).toContain('  Usage: formspree forms create [name]');
-  expect(shown).toContain(
-    '  Run formspree forms create --help to see what it takes.',
-  );
+  expect(shown).toContain('  - See what the command takes, with examples.');
+  expect(shown).toContain('    formspree forms create --help');
 });
 
 it.each([

@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { output } from './helpers/oauth.ts';
-import {
-  EXIT,
-  UsageError,
-  body,
-  exitFor,
-  exitForStatus,
-  report,
-} from '../src/failure.ts';
+import { EXIT, body, exitFor, exitForStatus, report } from '../src/failure.ts';
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -155,25 +148,5 @@ describe('report', () => {
     report({ json: true }, failure, human);
 
     expect(human).not.toHaveBeenCalled();
-  });
-});
-
-describe('UsageError', () => {
-  it('is INVALID_USAGE with nothing to do next, unless told', () => {
-    const error = new UsageError('Nothing to change');
-
-    expect(error.code).toBe('INVALID_USAGE');
-    expect(error.next).toEqual([]);
-  });
-
-  it('carries its reason and next steps', () => {
-    const next = [{ step: 'confirm', detail: 'Add --yes.' }];
-    const error = new UsageError('Pass --yes', {
-      code: 'CONFIRMATION_REQUIRED',
-      next,
-    });
-
-    expect(error.code).toBe('CONFIRMATION_REQUIRED');
-    expect(error.next).toEqual(next);
   });
 });

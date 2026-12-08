@@ -4,6 +4,7 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
+import { Failed } from '../../outcome.ts';
 import * as spinner from '../../spinner.ts';
 import type { SubmissionExport } from '../../types.ts';
 import { sleep } from '../../util.ts';
@@ -87,19 +88,17 @@ const begin = async (
 ): Promise<SubmissionExport> => {
   if (args.id) return (await formspree.getExport(args.id)).export;
   if (!args.form) {
-    throw new v1.UsageError(
-      'Say which form to export: formspree submissions export <form>',
-      {
-        code: 'MISSING_ARGUMENT',
-        next: [
-          {
-            step: 'list_forms',
-            detail: 'List the forms to find the one to export, by its id.',
-            command: 'formspree forms list --json',
-          },
-        ],
-      },
-    );
+    throw new Failed({
+      code: 'MISSING_ARGUMENT',
+      message: 'Say which form to export: formspree submissions export <form>',
+      next: [
+        {
+          step: 'list_forms',
+          detail: 'List the forms to find the one to export, by its id.',
+          command: 'formspree forms list --json',
+        },
+      ],
+    });
   }
   const started = await formspree.exportSubmissions(
     { form: args.form, format: args.format },

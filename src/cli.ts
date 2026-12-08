@@ -11,9 +11,9 @@ import { command as open } from './cmds/open.ts';
 import { command as projects } from './cmds/projects.ts';
 import { command as submissions } from './cmds/submissions.ts';
 import { command as whoami } from './cmds/whoami.ts';
-import * as agent from './agent.ts';
-import * as failure from './failure.ts';
 import * as log from './log.ts';
+import * as outcome from './outcome.ts';
+import { Failed } from './outcome.ts';
 import * as terminal from './terminal.ts';
 import { commandOf, explain } from './usage.ts';
 import { version } from './version.ts';
@@ -27,6 +27,12 @@ terminal.assumeWidth(process.stdout);
 terminal.assumeWidth(process.stderr);
 
 const argv = hideBin(process.argv);
+
+// JSON or text, decided once for the whole run. An agent reading the output
+// gets JSON without asking for it; --json and --no-json say which, whoever
+// is asking. It is decided before yargs parses, so a command line that
+// yargs refuses is reported the same way.
+const json = outcome.json(argv);
 
 const cli = yargs(argv)
   .scriptName('formspree')
@@ -68,9 +74,7 @@ const cli = yargs(argv)
     describe: 'Skip checking the npm registry for updates',
   })
   .middleware((args) => {
-    // An agent reading the output gets JSON without asking for it.
-    // --json and --no-json say which, whoever is asking.
-    if (args.json === undefined && agent.prefersJson()) args.json = true;
+    args.json = json;
 
     const dressed = terminal.styled(process.stdout);
 
@@ -130,12 +134,6 @@ cli.showHelp = (level?: string | ((message: string) => void)) => {
 /** Thrown out of yargs once what it refused has been reported. */
 class Reported extends Error {}
 
-// With --json, a command line yargs refuses is reported as JSON too. So
-// it is for an agent, which gets JSON unless it says --no-json.
-const json =
-  argv.includes('--json') ||
-  (!argv.includes('--no-json') && agent.prefersJson());
-
 /**
  * The help for the command being run, read for what an error needs: its
  * line of usage, and the names of the options it takes.
@@ -166,19 +164,25 @@ cli.fail((message, error) => {
   // Something a command threw, not something about the command line.
   if (!message && error) {
     if (!json) throw error;
-    failure.report({ json }, { code: 'UNEXPECTED', message: error.message });
+    outcome.report(
+      { json },
+      new Failed({ code: 'UNEXPECTED', message: error.message }),
+    );
     throw new Reported();
   }
 
   const { usage, options } = helpFacts();
   const command = usage ? commandOf(usage) : 'formspree';
-  const said = explain(message, options, usage);
 
-  failure.report(
+  if (!json && namesNoCommand()) {
+    cli.showHelp('error');
+    console.error('');
+  }
+  outcome.report(
     { json },
-    {
+    new Failed({
       code: 'INVALID_USAGE',
-      message: said,
+      message: explain(message, options, usage),
       next: [
         {
           step: 'see_help',
@@ -186,21 +190,7 @@ cli.fail((message, error) => {
           command: `${command} --help`,
         },
       ],
-    },
-    () => {
-      if (namesNoCommand()) {
-        cli.showHelp('error');
-        console.error('');
-        console.error(said);
-        return;
-      }
-      log.error(said);
-      console.error('');
-      if (usage && !said.includes(usage)) console.error(`  Usage: ${usage}`);
-      console.error(
-        `  Run ${log.variable(`${command} --help`)} to see what it takes.`,
-      );
-    },
+    }),
   );
   throw new Reported();
 });

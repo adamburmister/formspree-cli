@@ -1,6 +1,7 @@
 import chalk from 'chalk';
 import * as log from './log.ts';
 import * as prompt from './prompt.ts';
+import type { Step } from './failure.ts';
 import type { NextStep } from './types.ts';
 
 /** A step for the agent, said as the CLI commands that do it. */
@@ -74,6 +75,13 @@ const lines = (step: NextStep, project: string, key: string): string[] => {
   ];
 };
 
+/** Prints lines in the Next steps box, and a blank line after it. */
+const show = (shown: readonly string[], stderr: boolean): void => {
+  if (!shown.length) return;
+  prompt.box(shown.join('\n'), 'Next steps', { stderr });
+  (stderr ? console.error : console.log)('');
+};
+
 /**
  * Prints the steps that a response says are left, in a box, in the API's
  * order. `project` is the project that the response is about, for a
@@ -91,9 +99,26 @@ export const print = (
 ): void => {
   // A placeholder, never the key itself.
   const key = withKey ? ' --key <key>' : '';
-  const shown = (steps ?? []).flatMap((step) => lines(step, project, key));
-  if (!shown.length) return;
+  show(
+    (steps ?? []).flatMap((step) => lines(step, project, key)),
+    stderr,
+  );
+};
 
-  prompt.box(shown.join('\n'), 'Next steps', { stderr });
-  (stderr ? console.error : console.log)('');
+/**
+ * A step of the CLI's own: what to do, then the command or the page that
+ * does it. A person runs the command without --json.
+ */
+const own = ({ detail, command, url }: Step): string[] => [
+  `- ${detail}`,
+  ...(command ? [`  ${log.variable(command.replace(/ --json\b/, ''))}`] : []),
+  ...(url ? [`  ${chalk.cyan(url)}`] : []),
+];
+
+/**
+ * Prints the steps of a failure that the CLI reports itself, in the same
+ * box as the API's, on stderr with the failure.
+ */
+export const printOwn = (steps: readonly Step[]): void => {
+  show(steps.flatMap(own), true);
 };

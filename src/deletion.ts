@@ -1,6 +1,6 @@
 import type { Step } from './failure.ts';
-import { UsageError } from './failure.ts';
 import * as log from './log.ts';
+import { Failed } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import * as v1 from './v1.ts';
@@ -96,24 +96,23 @@ export const run = async <C extends { id: string }, T extends Target>(
   const attended = prompt.interactive();
 
   if (id === undefined && (args.json || !attended)) {
-    throw new UsageError(
-      `Say which ${noun} to delete: formspree ${noun}s delete <${noun}>`,
-      { code: 'MISSING_ARGUMENT', next: [resource.find] },
-    );
+    throw new Failed({
+      code: 'MISSING_ARGUMENT',
+      message: `Say which ${noun} to delete: formspree ${noun}s delete <${noun}>`,
+      next: [resource.find],
+    });
   }
   if (!args.yes && !attended) {
-    throw new UsageError(
-      `Pass --yes to delete a ${noun} when nobody can confirm it`,
-      {
-        code: 'CONFIRMATION_REQUIRED',
-        next: [
-          {
-            step: 'confirm',
-            detail: `Run the command again with --yes. ${resource.lost}`,
-          },
-        ],
-      },
-    );
+    throw new Failed({
+      code: 'CONFIRMATION_REQUIRED',
+      message: `Pass --yes to delete a ${noun} when nobody can confirm it`,
+      next: [
+        {
+          step: 'confirm',
+          detail: `Run the command again with --yes. ${resource.lost}`,
+        },
+      ],
+    });
   }
 
   const target =

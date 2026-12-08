@@ -1,6 +1,7 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import { Failed } from '../../outcome.ts';
 import * as submissions from '../../submissions.ts';
 import * as v1 from '../../v1.ts';
 
@@ -44,10 +45,11 @@ const builder = (yargs: Argv) =>
 const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   submissions.checkLimit(args.limit);
   if (args.cursor && (args.after ?? args.before) !== undefined) {
-    throw new v1.UsageError(
-      '--cursor keeps the dates of its first page. Leave out --after and --before, or start again without --cursor',
-      { code: 'INVALID_INPUT' },
-    );
+    throw new Failed({
+      code: 'INVALID_INPUT',
+      message:
+        '--cursor keeps the dates of its first page. Leave out --after and --before, or start again without --cursor',
+    });
   }
   const time = (flag: string, text: string | undefined) =>
     text === undefined ? undefined : submissions.parseTime(flag, text);

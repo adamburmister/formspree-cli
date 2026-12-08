@@ -64,6 +64,8 @@ const bearers = () =>
 const refreshes = () => post.mock.calls.map(parseCall);
 
 beforeEach(() => {
+  // Piped: the steps of a failure are plain lines on console.error.
+  vi.stubEnv('FORCE_COLOR', '0');
   credentialsFile = useTempConfigDir();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -71,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   request.mockReset();
   post.mockReset();
@@ -422,7 +425,7 @@ describe('the login hint', () => {
   it('is plain formspree login on the default endpoint', async () => {
     await run(cmd, {});
 
-    expect(hint()).toBe('Run $ formspree login');
+    expect(hint()).toBe('formspree login');
   });
 
   it('is plain formspree login when FORMSPREE_API_URL picked the endpoint', async () => {
@@ -430,6 +433,6 @@ describe('the login hint', () => {
 
     await run(cmd, {});
 
-    expect(hint()).toBe('Run $ formspree login');
+    expect(hint()).toBe('formspree login');
   });
 });

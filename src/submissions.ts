@@ -1,6 +1,7 @@
 import chalk from 'chalk';
 import type { Formspree, SubmissionsQuery } from './formspree.ts';
 import * as log from './log.ts';
+import { Failed } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import type { Submission } from './types.ts';
@@ -42,10 +43,10 @@ export const parseTime = (flag: string, text: string): Date => {
     !Number.isNaN(date.getTime()) &&
     new Date(`${day}T00:00Z`).toISOString().startsWith(day);
   if (!real) {
-    throw new v1.UsageError(
-      `${flag} must be a date or a time, like 2026-12-01 or 2026-12-01T09:00:00Z`,
-      { code: 'INVALID_INPUT' },
-    );
+    throw new Failed({
+      code: 'INVALID_INPUT',
+      message: `${flag} must be a date or a time, like 2026-12-01 or 2026-12-01T09:00:00Z`,
+    });
   }
   return date;
 };
@@ -117,10 +118,10 @@ const showPage = (submissions: readonly Submission[]): void => {
 /** Refuses a page size the API would refuse. */
 export const checkLimit = (limit: number): void => {
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
-    throw new v1.UsageError(
-      `--limit must be a whole number from 1 to ${MAX_PAGE_SIZE}`,
-      { code: 'INVALID_INPUT' },
-    );
+    throw new Failed({
+      code: 'INVALID_INPUT',
+      message: `--limit must be a whole number from 1 to ${MAX_PAGE_SIZE}`,
+    });
   }
 };
 

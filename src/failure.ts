@@ -86,6 +86,8 @@ export interface Failure {
   retryable?: boolean;
   /** More to put in the JSON, like a deploy's list of errors. */
   extra?: Record<string, unknown>;
+  /** The same facts as `extra`, as lines for a person, under the message. */
+  details?: readonly string[];
 }
 
 /** The exit code for a failure the CLI reports itself. */
@@ -147,25 +149,6 @@ export const report = (
     log.error(failure.message);
   }
 };
-
-/** Thrown for input the CLI can't use, before anything is sent. */
-export class UsageError extends Error {
-  readonly code: Reason;
-  readonly next: readonly Step[];
-
-  constructor(
-    message: string,
-    {
-      code = 'INVALID_USAGE',
-      next = [],
-    }: { code?: Reason; next?: readonly Step[] } = {},
-  ) {
-    super(message);
-    this.name = 'UsageError';
-    this.code = code;
-    this.next = next;
-  }
-}
 
 /** Ends a command whose failure is already printed, with its exit code set. */
 export class AlreadyReported extends Error {

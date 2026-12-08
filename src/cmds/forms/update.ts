@@ -3,6 +3,7 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
 import * as log from '../../log.ts';
+import { Failed } from '../../outcome.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -21,9 +22,10 @@ const builder = (yargs: Argv) =>
 const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   const data = forms.body(args);
   if (!Object.keys(data).length) {
-    throw new v1.UsageError(
-      'Nothing to change. Pass at least one option; see --help',
-    );
+    throw new Failed({
+      code: 'INVALID_USAGE',
+      message: 'Nothing to change. Pass at least one option; see --help',
+    });
   }
 
   const updated = await formspree.updateForm(args.form, data);

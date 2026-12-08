@@ -1,7 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AlreadyReported } from '../src/failure.ts';
-import { Refused, RequestFailed } from '../src/formspree.ts';
-import { Cancelled } from '../src/prompt.ts';
 import * as v1 from '../src/v1.ts';
 import {
   oauthError,
@@ -10,7 +7,6 @@ import {
   useTempConfigDir,
 } from './helpers/oauth.ts';
 import { answer, login, post, problem, request } from './helpers/v1.ts';
-import { notFound } from './helpers/formspree.ts';
 
 vi.mock('axios');
 
@@ -21,6 +17,8 @@ const listProjects = v1.run<v1.CommonArgs>(async (_args, formspree) => {
 let credentialsFile: string;
 
 beforeEach(() => {
+  // Piped: the steps of a failure are plain lines on console.error.
+  vi.stubEnv('FORCE_COLOR', '0');
   credentialsFile = useTempConfigDir();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -28,54 +26,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   request.mockReset();
   post.mockReset();
   process.exitCode = undefined;
-});
-
-describe('a command that was stopped', () => {
-  it('ends with exit code 1', async () => {
-    await v1.run(async () => {
-      throw new AlreadyReported();
-    })({});
-
-    expect(process.exitCode).toBe(1);
-  });
-
-  it('keeps the exit code that whatever stopped it set', async () => {
-    await v1.run(async () => {
-      process.exitCode = 4;
-      throw new AlreadyReported();
-    })({});
-
-    expect(process.exitCode).toBe(4);
-  });
-});
-
-describe('a command that fails', () => {
-  it.each([
-    ['a cancelled prompt', new Cancelled(), 130],
-    ['input it cannot use', new v1.UsageError('Bad flag'), 2],
-    ['a refusal', new Refused(404, notFound.form), 3],
-    ['no answer', new RequestFailed('https://formspree.io', new Error()), 1],
-  ])('ends after %s with exit code %i', async (_, error, code) => {
-    await v1.run(async () => {
-      throw error;
-    })({});
-
-    expect(process.exitCode).toBe(code);
-  });
-
-  it('lets an error it does not know through', async () => {
-    const bug = new TypeError('a bug');
-
-    await expect(
-      v1.run(async () => {
-        throw bug;
-      })({}),
-    ).rejects.toBe(bug);
-  });
 });
 
 describe('a command with no login it can use', () => {

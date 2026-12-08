@@ -2,11 +2,11 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as deletion from '../../deletion.ts';
-import { AlreadyReported } from '../../failure.ts';
 import * as forms from '../../forms.ts';
 import { optional, Refused } from '../../formspree.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
+import { Failed, Unfinished } from '../../outcome.ts';
 import * as projects from '../../projects.ts';
 import * as spinner from '../../spinner.ts';
 import type { FormSummary, Project } from '../../types.ts';
@@ -112,8 +112,8 @@ const waitOut = async (
 
 /**
  * Deletes the forms, saying so for each one. Resolves with the ids of
- * those deleted. When one can't be deleted it reports why, then how far
- * it got, and rejects with AlreadyReported.
+ * those deleted. When one can't be deleted it rejects with why, and with
+ * how far it got.
  */
 const empty = async (
   args: DeleteArgs,
@@ -126,11 +126,10 @@ const empty = async (
     try {
       await formspree.deleteForm(form.id);
     } catch (error) {
-      if (!v1.report(args, error)) throw error;
-      console.error(
-        `  ${deleted.length} of ${count(inside)} deleted. The project was not deleted.`,
+      throw new Unfinished(
+        error,
+        `${deleted.length} of ${count(inside)} deleted. The project was not deleted.`,
       );
-      throw new AlreadyReported();
     }
     deleted.push(form.id);
     if (!args.json) log.success(`Form deleted: ${forms.line(form)}`);
@@ -141,7 +140,8 @@ const empty = async (
 /**
  * Deletes the project, and its forms first when the API says it has some.
  * Resolves with the ids of the forms deleted. When the project can't be
- * deleted it reports why, and rejects with AlreadyReported.
+ * deleted it rejects with the refusal, and with when to try again if the
+ * refusal says to.
  */
 const remove = async (
   args: DeleteArgs,
@@ -159,17 +159,13 @@ const remove = async (
   }
   if (refusal) refusal = await waitOut(formspree, id, refusal);
 
-  if (refusal) {
-    v1.refused(args, refusal);
-    if (!args.json && refusal.retryable) {
-      console.error(
-        `  Run ${log.variable(
-          `formspree projects delete ${id}`,
-        )} again in a moment.`,
-      );
-    }
-    throw new AlreadyReported();
+  if (refusal?.retryable) {
+    throw new Unfinished(
+      refusal,
+      `Run ${log.variable(`formspree projects delete ${id}`)} again in a moment.`,
+    );
   }
+  if (refusal) throw refusal;
   return { forms: deleted };
 };
 
@@ -200,19 +196,17 @@ const handler = v1.run((args: DeleteArgs, formspree) =>
     // agrees to them only with --forms.
     withYes: ({ title, inside }) => {
       if (!inside.length || args.forms) return;
-      throw new v1.UsageError(
-        `Project ${title} has ${count(inside)}. Pass --forms to delete them and their submissions too`,
-        {
-          code: 'CONFIRMATION_REQUIRED',
-          next: [
-            {
-              step: 'confirm_forms',
-              detail:
-                "Run the command again with --yes --forms. The project's forms and their submissions are deleted for good.",
-            },
-          ],
-        },
-      );
+      throw new Failed({
+        code: 'CONFIRMATION_REQUIRED',
+        message: `Project ${title} has ${count(inside)}. Pass --forms to delete them and their submissions too`,
+        next: [
+          {
+            step: 'confirm_forms',
+            detail:
+              "Run the command again with --yes --forms. The project's forms and their submissions are deleted for good.",
+          },
+        ],
+      });
     },
     delete: (target) => remove(args, formspree, target),
   }),

@@ -6,6 +6,7 @@ import type { Formspree } from '../../src/formspree.ts';
 import { AlreadyReported } from '../../src/failure.ts';
 import { optional, Refused, RequestFailed } from '../../src/formspree.ts';
 import { connect } from '../../src/formspree/http.ts';
+import { Failed } from '../../src/outcome.ts';
 import { Cancelled } from '../../src/prompt.ts';
 import * as v1 from '../../src/v1.ts';
 import { sleep } from '../../src/util.ts';
@@ -498,16 +499,19 @@ describe('an operation that finds no login, in a terminal', () => {
     serveLogin();
     answerPrompts([false]);
 
-    await expect(
-      connect({ offerLogin: v1.offerLogin }).listProjects(),
-    ).rejects.toThrow(AlreadyReported);
+    const stopped = connect({ offerLogin: v1.offerLogin }).listProjects();
 
+    await expect(stopped).rejects.toThrow(Failed);
+    await expect(stopped).rejects.toMatchObject({
+      failure: {
+        code: 'NOT_LOGGED_IN',
+        message: 'Not logged in',
+        next: [{ command: 'formspree login --json' }, { step: 'or_use_key' }],
+      },
+    });
     expect(post).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
     expect(browser.open).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain('Not logged in');
-    expect(output(console.error)).toContain('formspree login');
-    expect(process.exitCode).toBe(4);
   });
 
   it('stops on Ctrl+C', async () => {
@@ -576,7 +580,7 @@ describe('an operation that finds no login, in a terminal', () => {
 
     await expect(
       optional(connect({ offerLogin: v1.offerLogin }).getProject(project.id)),
-    ).rejects.toThrow(AlreadyReported);
+    ).rejects.toThrow(Failed);
   });
 
   it('asks on the first request only', async () => {
