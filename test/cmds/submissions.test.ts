@@ -521,7 +521,7 @@ describe('submissions delete', () => {
   describe('with no submission named', () => {
     const other: FormDetail = {
       ...form,
-      id: 'form_8kq4m7wvxh3c9',
+      id: 'form_7kq4m7wvxh3c9',
       hashid: 'newslett',
       name: 'Newsletter',
     };

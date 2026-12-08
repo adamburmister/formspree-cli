@@ -124,7 +124,7 @@ afterEach(() => {
 
 const other: FormDetail = {
   ...form,
-  id: 'form_8kq4m7wvxh3c9',
+  id: 'form_7kq4m7wvxh3c9',
   name: 'Newsletter',
   hashid: 'mnopqrst',
   url: 'https://formspree.io/f/mnopqrst',
@@ -143,7 +143,7 @@ describe('forms list', () => {
   it('lists forms in a table, under column headers', async () => {
     const loose: FormDetail = {
       ...form,
-      id: 'form_8kq4m7wvxh3c9',
+      id: 'form_7kq4m7wvxh3c9',
       name: null,
       hashid: 'mnopqrst',
       url: 'https://formspree.io/f/mnopqrst',
@@ -160,7 +160,7 @@ describe('forms list', () => {
         '',
         '  Name           ID                  Form POST URL                    Project',
         '  Contact form   form_2pn3z4prqzza1  https://formspree.io/f/xyzabcde  proj_2pn3r0jq7zz0t',
-        '  Untitled form  form_8kq4m7wvxh3c9  https://formspree.io/f/mnopqrst  -',
+        '  Untitled form  form_7kq4m7wvxh3c9  https://formspree.io/f/mnopqrst  -',
         '',
       ].join('\n'),
     );
@@ -174,13 +174,13 @@ describe('forms list', () => {
   });
 
   it('narrows to one project with --project', async () => {
-    formspree.projects = [{ ...marketingProject, id: 'proj_empty000000' }];
+    formspree.projects = [{ ...marketingProject, id: 'proj_000000000empt' }];
     formspree.forms = [form];
 
-    await run(list, { project: 'proj_empty000000' });
+    await run(list, { project: 'proj_000000000empt' });
 
     expect(formspree.calls).toEqual([
-      { operation: 'listForms', args: [{ project: 'proj_empty000000' }] },
+      { operation: 'listForms', args: [{ project: 'proj_000000000empt' }] },
     ]);
     expect(output(console.log)).toContain('No forms yet');
     expect(output(console.log)).not.toContain('Contact form');
@@ -837,7 +837,7 @@ describe('forms create, asking', () => {
     id: 'proj_2pn3r0jq7zz0t',
     name: 'Marketing site',
   };
-  const docs: ListedProject = { id: 'proj_docs000000000', name: 'Docs' };
+  const docs: ListedProject = { id: 'proj_0000000000dcs', name: 'Docs' };
 
   // The questions, as the stand-in for clack records them.
   const NAME = {
@@ -941,7 +941,7 @@ describe('forms create, asking', () => {
         { app: 'slack' },
         { app: 'mailchimp' },
       ],
-      project_id: 'proj_docs000000000',
+      project_id: 'proj_0000000000dcs',
     });
     expect(spinner.start).toHaveBeenCalledWith('Creating the form');
     // The spinner leaves no line of its own: the note says it was created.
@@ -1056,7 +1056,7 @@ describe('forms create, asking', () => {
   });
 
   it('offers the default project once, starting on it when it exists', async () => {
-    const standing = { id: 'proj_default000000', name: 'Default Project' };
+    const standing = { id: 'proj_0000000000def', name: 'Default Project' };
     seed({ projects: [marketing, standing] });
     const { asked } = answerPrompts([]);
 
@@ -1070,7 +1070,7 @@ describe('forms create, asking', () => {
     expect(createdBody()).toEqual({
       captcha: null,
       name: 'New Form',
-      project_id: 'proj_default000000',
+      project_id: 'proj_0000000000def',
     });
   });
 
@@ -1434,16 +1434,16 @@ describe('forms delete', () => {
         {
           kind: 'confirm',
           message:
-            'Delete form Newsletter (form_8kq4m7wvxh3c9) and its submissions?',
+            'Delete form Newsletter (form_7kq4m7wvxh3c9) and its submissions?',
         },
       ]);
       expect(formspree.calls).toEqual([
         { operation: 'listForms', args: [] },
-        { operation: 'deleteForm', args: ['form_8kq4m7wvxh3c9'] },
+        { operation: 'deleteForm', args: ['form_7kq4m7wvxh3c9'] },
       ]);
       expect(formspree.forms).toEqual([form]);
       expect(output(console.log)).toContain(
-        'Form deleted: Newsletter (form_8kq4m7wvxh3c9)',
+        'Form deleted: Newsletter (form_7kq4m7wvxh3c9)',
       );
       // One question and a confirmation aren't a form: no banner.
       expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
@@ -1555,7 +1555,7 @@ describe('forms delete', () => {
   });
 
   it('reports a form that is not there', async () => {
-    await run(del, { form: 'nope', yes: true });
+    await run(del, { form: 'form_2pn3z4prqzzzz', yes: true });
 
     expect(output(console.error)).toContain(notFound.form.detail);
     expect(output(console.log)).not.toContain('Form deleted');
@@ -1674,9 +1674,36 @@ describe('forms validate', () => {
   });
 
   it('reports a form that is not there', async () => {
-    await run(validate, { form: 'nope', fields: [] });
+    await run(validate, { form: 'form_2pn3z4prqzzzz', fields: [] });
 
     expect(output(console.error)).toContain(notFound.form.detail);
     expect(process.exitCode).toBe(3);
+  });
+
+  it("refuses an id that can't be a form's, and says how to list them", async () => {
+    const { framed } = answerPrompts();
+
+    await run(validate, { form: 'nope', fields: [] });
+
+    // The API checks an id's shape before it looks the id up.
+    expect(output(console.error)).toContain(
+      'form_id: That is not a form id. form_id must be a form id, like form_2pn3z4prqzza1.',
+    );
+    expect(framed.map(({ message }) => message)).toEqual([
+      ['- List the forms that you can use', '  formspree forms list'].join(
+        '\n',
+      ),
+    ]);
+    expect(formspree.sent('validateSubmission')).toHaveLength(1);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('says which kind of id it was given in place of a project id', async () => {
+    await run(validate, { form: 'proj_2pn3r0jq7zz0t', fields: [] });
+
+    expect(output(console.error)).toContain(
+      'form_id: That is a project id. form_id must be a form id, like form_2pn3z4prqzza1.',
+    );
+    expect(process.exitCode).toBe(1);
   });
 });

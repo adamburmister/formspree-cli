@@ -138,7 +138,7 @@ describe('open', () => {
   });
 
   it('reports a form that is not there, and opens nothing', async () => {
-    await run(open, { target: 'nope' });
+    await run(open, { target: 'form_2pn3z4prqzzzz' });
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(output(console.error)).toContain(notFound.form.detail);

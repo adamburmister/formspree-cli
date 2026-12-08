@@ -611,7 +611,7 @@ describe('projects delete', () => {
   };
   const newsletter: FormDetail = {
     ...contact,
-    id: 'form_8kq4m7wvxh3c9',
+    id: 'form_7kq4m7wvxh3c9',
     name: 'Newsletter',
     hashid: 'mnopqrst',
     url: 'https://formspree.io/f/mnopqrst',
@@ -710,13 +710,14 @@ describe('projects delete', () => {
   });
 
   it('reports a project that is not there', async () => {
+    const MISSING = 'proj_2pn3r0jq7zzzz';
     formspree.projects = [];
 
-    await run(del, { project: 'nope', yes: true });
+    await run(del, { project: MISSING, yes: true });
 
     expect(called()).toEqual([
-      ['getProject', 'nope'],
-      ['listForms', { project: 'nope' }],
+      ['getProject', MISSING],
+      ['listForms', { project: MISSING }],
     ]);
     expect(output(console.error)).toContain(notFound.project.detail);
     expect(output(console.log)).not.toContain('Project deleted');
@@ -739,7 +740,7 @@ describe('projects delete', () => {
         '- Contact form (form_2pn3z4prqzza1)',
       );
       expect(output(console.error)).toContain(
-        '- Newsletter (form_8kq4m7wvxh3c9)',
+        '- Newsletter (form_7kq4m7wvxh3c9)',
       );
       expect(plain(asked[0]?.message ?? '')).toBe(
         `Delete project ${TITLE}, its 2 forms and their submissions?`,
@@ -749,7 +750,7 @@ describe('projects delete', () => {
         ['listForms', { project: ID }],
         ['deleteProject', ID],
         ['deleteForm', 'form_2pn3z4prqzza1'],
-        ['deleteForm', 'form_8kq4m7wvxh3c9'],
+        ['deleteForm', 'form_7kq4m7wvxh3c9'],
         ['deleteProject', ID],
       ]);
       expect(formspree.forms).toEqual([]);
@@ -758,7 +759,7 @@ describe('projects delete', () => {
         'Form deleted: Contact form (form_2pn3z4prqzza1)',
       );
       expect(output(console.log)).toContain(
-        'Form deleted: Newsletter (form_8kq4m7wvxh3c9)',
+        'Form deleted: Newsletter (form_7kq4m7wvxh3c9)',
       );
       expect(output(console.log)).toContain(`Project deleted: ${TITLE}`);
       expect(process.exitCode).toBeUndefined();
@@ -798,7 +799,7 @@ describe('projects delete', () => {
       expect(called().slice(2)).toEqual([
         ['deleteProject', ID],
         ['deleteForm', 'form_2pn3z4prqzza1'],
-        ['deleteForm', 'form_8kq4m7wvxh3c9'],
+        ['deleteForm', 'form_7kq4m7wvxh3c9'],
         ['deleteProject', ID],
       ]);
       expect(formspree.forms).toEqual([]);
@@ -811,7 +812,7 @@ describe('projects delete', () => {
 
       expect(JSON.parse(output(console.log))).toEqual({
         deleted: ID,
-        forms: ['form_2pn3z4prqzza1', 'form_8kq4m7wvxh3c9'],
+        forms: ['form_2pn3z4prqzza1', 'form_7kq4m7wvxh3c9'],
       });
     });
 
@@ -851,7 +852,7 @@ describe('projects delete', () => {
       expect(called().slice(2)).toEqual([
         ['deleteProject', ID],
         ['deleteForm', 'form_2pn3z4prqzza1'],
-        ['deleteForm', 'form_8kq4m7wvxh3c9'],
+        ['deleteForm', 'form_7kq4m7wvxh3c9'],
       ]);
       expect(formspree.forms).toEqual([newsletter]);
       expect(formspree.projects).toEqual([project]);
@@ -948,7 +949,11 @@ describe('projects delete', () => {
   });
 
   describe('with no project named', () => {
-    const other: Project = { ...project, id: 'proj_other', name: 'Docs site' };
+    const other: Project = {
+      ...project,
+      id: 'proj_2pn3r0jq7zz2b',
+      name: 'Docs site',
+    };
     const PICKER = {
       kind: 'select',
       message: 'Project to delete',
@@ -972,16 +977,19 @@ describe('projects delete', () => {
         })),
       ).toEqual([
         PICKER,
-        { kind: 'confirm', message: 'Delete project Docs site (proj_other)?' },
+        {
+          kind: 'confirm',
+          message: 'Delete project Docs site (proj_2pn3r0jq7zz2b)?',
+        },
       ]);
       expect(called()).toEqual([
         ['listProjects'],
-        ['listForms', { project: 'proj_other' }],
-        ['deleteProject', 'proj_other'],
+        ['listForms', { project: 'proj_2pn3r0jq7zz2b' }],
+        ['deleteProject', 'proj_2pn3r0jq7zz2b'],
       ]);
       expect(formspree.projects).toEqual([project]);
       expect(output(console.log)).toContain(
-        'Project deleted: Docs site (proj_other)',
+        'Project deleted: Docs site (proj_2pn3r0jq7zz2b)',
       );
     });
 

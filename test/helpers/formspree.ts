@@ -100,6 +100,120 @@ const deleteForms: NextStep = {
     'To list the forms, call GET /api/v1/forms?project_id=<project_id>. To delete each form, call DELETE /api/v1/forms/<form_id>.',
 };
 
+/** An agent's step that lists the ids of one kind. */
+const lister = (
+  step: string,
+  title: string,
+  id: string,
+  path: string,
+): NextStep => ({
+  step,
+  title,
+  actor: 'agent',
+  detail: 'The list shows every id that you can use.',
+  operation: { id, method: 'GET', href: `${API}${path}` },
+});
+
+// Crockford base32 in lowercase, after a prefix: 13 characters, the first
+// at most 7 so that the number fits in 63 bits. Read in either case.
+const publicId = (prefix: string): RegExp =>
+  new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{12}$`, 'i');
+
+/**
+ * The kinds of id whose shape the API checks before it looks one up, as
+ * check_id names them, and the step that lists the right ones.
+ */
+const ID_KINDS = {
+  acct: {
+    name: 'an account id',
+    example: 'acct_7d3f9a2c8e1b4f6a0c55',
+    shaped: (id: string) => /^(acct_)?[0-9a-f]{20}$/i.test(id),
+    step: lister(
+      'list_accounts',
+      'List the accounts that this API key can use',
+      'listAccounts',
+      '/accounts',
+    ),
+  },
+  proj: {
+    name: 'a project id',
+    example: 'proj_2pn3r0jq7zz0t',
+    // Or the bare number that older callers send.
+    shaped: (id: string) =>
+      publicId('proj').test(id) || (/^\d+$/.test(id) && Number(id) > 0),
+    step: lister(
+      'list_projects',
+      'List the projects that this API key can use',
+      'listProjects',
+      '/projects',
+    ),
+  },
+  form: {
+    name: 'a form id',
+    example: 'form_2pn3z4prqzza1',
+    // Or a hashid. The fake can't decode one, so any 8 letters and digits
+    // pass, as every hashid has today.
+    shaped: (id: string) =>
+      publicId('form').test(id) || /^[a-z0-9]{8}$/i.test(id),
+    step: lister(
+      'list_forms',
+      'List the forms that this API key can use',
+      'listForms',
+      '/forms',
+    ),
+  },
+  sub: {
+    name: 'a submission id',
+    example: 'sub_2pbfeqrs7zzbx',
+    shaped: (id: string) => publicId('sub').test(id),
+    step: listSubmissions,
+  },
+};
+type IdKind = keyof typeof ID_KINDS;
+
+/** The kind of id that a value looks like: its prefix, or a hashid's shape. */
+const kindOf = (id: string): IdKind | undefined => {
+  const [prefix = ''] = id.toLowerCase().split('_');
+  if (id.includes('_')) {
+    return Object.hasOwn(ID_KINDS, prefix) ? (prefix as IdKind) : undefined;
+  }
+  return ID_KINDS.form.shaped(id) ? 'form' : undefined;
+};
+
+/**
+ * Refuses an id that can't be one of `kind`, with the 422 that the server
+ * sends before it looks anything up. `param` is the name that the API
+ * gives the id.
+ */
+const checkId = (param: string, kind: IdKind, id: string): void => {
+  const wanted = ID_KINDS[kind];
+  if (wanted.shaped(id)) return;
+  const sent = kindOf(id);
+  const what =
+    sent && sent !== kind
+      ? `That is ${ID_KINDS[sent].name}`
+      : `That is not ${wanted.name}`;
+  throw new Refused(
+    422,
+    problemBody(
+      'invalid-request',
+      422,
+      'The request is not valid',
+      'validation',
+      'Fix each field in errors, then send the request again.',
+      {
+        errors: [
+          {
+            path: param,
+            message: `${what}. ${param} must be ${wanted.name}, like ${wanted.example}.`,
+          },
+        ],
+        steps: [wanted.step],
+      },
+    ),
+  );
+};
+
 const missing = (detail: string, steps: NextStep[] = []) =>
   problemBody('not-found', 404, 'Not found', 'not_found', detail, { steps });
 
@@ -271,13 +385,17 @@ export class FakeFormspree implements Formspree {
   }
 
   listProjects(query?: { account?: string | undefined }) {
-    return this.#serve('listProjects', [query], () => ({
-      projects: this.projects
-        .filter(
-          (project) => !query?.account || project.account_id === query.account,
-        )
-        .map((project) => this.#sentProject(project)),
-    }));
+    return this.#serve('listProjects', [query], () => {
+      if (query?.account) checkId('account_id', 'acct', query.account);
+      return {
+        projects: this.projects
+          .filter(
+            (project) =>
+              !query?.account || project.account_id === query.account,
+          )
+          .map((project) => this.#sentProject(project)),
+      };
+    });
   }
 
   getProject(id: string) {
@@ -570,7 +688,8 @@ export class FakeFormspree implements Formspree {
   }
 
   #newProject(name: string | null, account?: string): Project {
-    const id = `proj_${++this.#made}`;
+    if (account) checkId('account_id', 'acct', account);
+    const id = `proj_${String(++this.#made).padStart(13, '0')}`;
     const project: Project = {
       id,
       account_id: account ?? this.#account(),
@@ -597,18 +716,21 @@ export class FakeFormspree implements Formspree {
   }
 
   #project(id: string): Project {
+    checkId('project_id', 'proj', id);
     const project = this.projects.find((p) => p.id === id);
     if (!project) throw new Refused(404, notFound.project);
     return project;
   }
 
   #form(id: string): FormDetail {
+    checkId('form_id', 'form', id);
     const form = this.forms.find((f) => f.id === id || f.hashid === id);
     if (!form) throw new Refused(404, notFound.form);
     return form;
   }
 
   #submission(id: string): Submission {
+    checkId('submission_id', 'sub', id);
     const submission = this.submissions.find((s) => s.id === id);
     if (!submission) throw new Refused(404, notFound.submission);
     return submission;
