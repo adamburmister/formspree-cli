@@ -162,6 +162,17 @@ describe('projects get', () => {
     expect(process.exitCode).toBe(3);
   });
 
+  it('carries --key into the commands that it suggests, but not the key', async () => {
+    const { framed } = answerPrompts();
+
+    await run(get, { project: 'proj_2pn3r0jq7zzzz', key: 'sk_test_secret' });
+
+    // Without it, the command would run as the saved login instead.
+    expect(framed[0]?.message).toContain('formspree projects list --key <key>');
+    expect(output(console.error)).not.toContain('sk_test_secret');
+    expect(process.exitCode).toBe(3);
+  });
+
   it('says to log in again when the login lacks a scope', async () => {
     formspree.fail(
       'getProject',

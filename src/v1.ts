@@ -85,7 +85,11 @@ const detail = (line: string): void => {
  * Says why the API refused a request. v1 answers with an RFC 9457 problem;
  * a few older errors are still { ok: false, error }.
  */
-const reportProblem = (status: number, data: unknown): void => {
+const reportProblem = (
+  status: number,
+  data: unknown,
+  withKey: boolean,
+): void => {
   const body: Problem = isObject(data) ? data : {};
   const legacy = isObject(body.error) ? body.error.message : body.error;
   const reason = body.detail || legacy || 'Request failed';
@@ -116,7 +120,7 @@ const reportProblem = (status: number, data: unknown): void => {
     console.error('');
   }
 
-  steps.print(body.next_steps, { stderr: true });
+  steps.print(body.next_steps, { withKey, stderr: true });
 };
 
 /** What there is to do about having no login the API will take. */
@@ -193,7 +197,7 @@ const requestFailed = (
 
 export const refused = (args: CommonArgs, { status, body }: Refused): void => {
   if (!args.json) {
-    reportProblem(status, body);
+    reportProblem(status, body, Boolean(args.key));
   } else if (isObject(body)) {
     console.log(JSON.stringify(body, null, 2));
   } else {

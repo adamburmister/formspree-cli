@@ -259,7 +259,7 @@ A step that comes from the API has no `command` field. Its `actor` is `user` or 
 | `list_submissions` | `formspree submissions list <form>`                  |
 | `create_form`      | `formspree forms create --project <project>`         |
 
-In a terminal, the box of next steps shows each `user` step with its link. It shows each `agent` step in the table as its command. It does not show the other `agent` steps.
+In a terminal, the box of next steps shows each `user` step with its link. It shows each `agent` step in the table as its command. It does not show the other `agent` steps. If you gave `--key`, each command ends with `--key <key>`. The box never shows the key itself.
 
 ## Development
 

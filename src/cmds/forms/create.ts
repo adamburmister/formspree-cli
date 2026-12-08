@@ -57,7 +57,7 @@ const show = (
     if (close) close();
     else console.log('');
     forms.embed(form);
-    steps.print(next_steps);
+    steps.print(next_steps, { withKey: Boolean(args.key) });
   });
 
 const handler = v1.run(async (args: CreateArgs, formspree) => {

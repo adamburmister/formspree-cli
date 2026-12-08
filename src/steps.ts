@@ -53,12 +53,20 @@ const AGENT_STEPS = new Map<string, (project: string) => Commands>(
   }),
 );
 
+/** What the command that got the steps knows, for the commands it names. */
+interface Known {
+  /** The project that the response is about. */
+  project: string;
+  /** Whether it was given --key, which the commands it names need too. */
+  withKey: boolean;
+}
+
 /**
  * A step's lines in the box. A user's step is the API's title, its detail
  * and its page. An agent's step is the CLI's title and commands, or no
  * lines when the CLI has none for it.
  */
-const lines = (step: NextStep, project: string): string[] => {
+const lines = (step: NextStep, { project, withKey }: Known): string[] => {
   if (step.actor === 'user') {
     return [
       `- ${step.title}`,
@@ -68,26 +76,30 @@ const lines = (step: NextStep, project: string): string[] => {
   }
   const shown = AGENT_STEPS.get(step.step)?.(project);
   if (!shown) return [];
+  // A placeholder, never the key itself.
+  const key = withKey ? ' --key <key>' : '';
   return [
     `- ${shown.title}`,
-    ...shown.commands.map((command) => `  ${log.variable(command)}`),
+    ...shown.commands.map((command) => `  ${log.variable(command + key)}`),
   ];
 };
 
 /**
  * Prints the steps that a response says are left, in a box, in the API's
- * order. `project` is the project that the response is about, for a
- * command that names it. With `stderr` the box goes there, for the steps
- * that come with an error.
+ * order. With `stderr` the box goes there, for the steps that come with
+ * an error.
  */
 export const print = (
   steps: readonly NextStep[] | undefined,
   {
     project = '<project>',
+    withKey = false,
     stderr = false,
-  }: { project?: string; stderr?: boolean } = {},
+  }: Partial<Known> & { stderr?: boolean } = {},
 ): void => {
-  const shown = (steps ?? []).flatMap((step) => lines(step, project));
+  const shown = (steps ?? []).flatMap((step) =>
+    lines(step, { project, withKey }),
+  );
   if (!shown.length) return;
 
   prompt.box(shown.join('\n'), 'Next steps', { stderr });

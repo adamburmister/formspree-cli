@@ -44,7 +44,10 @@ const show = (
     projects.note(project, { guide: Boolean(close) });
     if (close) close();
     else console.log('');
-    steps.print(next_steps, { project: project.id });
+    steps.print(next_steps, {
+      project: project.id,
+      withKey: Boolean(args.key),
+    });
   });
 
 const handler = v1.run(async (args: CreateArgs, formspree) => {

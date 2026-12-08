@@ -103,6 +103,26 @@ describe('print', () => {
     );
   });
 
+  it('adds a --key placeholder to each command after --key', () => {
+    const { framed } = answerPrompts();
+
+    print(
+      [agentStep('list_resources', 'List what this API key can use'), verify],
+      { withKey: true },
+    );
+
+    expect(boxed(framed)).toBe(
+      [
+        '- List the projects and forms that you can use',
+        '  formspree projects list --key <key>',
+        '  formspree forms list --key <key>',
+        '- Verify the notification address',
+        `  ${verify.detail}`,
+        '  https://formspree.io/account',
+      ].join('\n'),
+    );
+  });
+
   it("shows a user's step as the API wrote it, with its page", () => {
     const { framed } = answerPrompts();
 
