@@ -6,8 +6,10 @@ import * as agent from './agent.ts';
 import * as api from './api.ts';
 import * as failure from './failure.ts';
 import type { Failure } from './failure.ts';
-import { UsageError } from './failure.ts';
-import type { ApiRequest, ApiResponse } from './api.ts';
+import { AlreadyReported, UsageError } from './failure.ts';
+import type { Created, Formspree } from './formspree.ts';
+import { Refused, RequestFailed } from './formspree.ts';
+import * as http from './formspree/http.ts';
 import * as log from './log.ts';
 import { logIn } from './login.ts';
 import * as messages from './messages.ts';
@@ -17,17 +19,6 @@ import type { NextStep, Problem } from './types.ts';
 import { errorCode, isObject } from './util.ts';
 
 export { UsageError } from './failure.ts';
-
-/**
- * Thrown to end a command early, once why has been said and the exit code
- * set: a login that was offered and turned down, or that didn't work.
- */
-export class Stopped extends Error {
-  constructor() {
-    super('Stopped');
-    this.name = 'Stopped';
-  }
-}
 
 /** What every command that calls /api/v1 is given. */
 export interface CommonArgs {
@@ -84,18 +75,6 @@ export const asks = (
   prompt.interactive() &&
   contents.every((value) => value === undefined);
 
-export const idempotencyHeaders = (args: {
-  idempotencyKey?: string | undefined;
-}): Record<string, string> | undefined =>
-  args.idempotencyKey ? { 'Idempotency-Key': args.idempotencyKey } : undefined;
-
-/**
- * Whether the response repeats an earlier request with the same
- * Idempotency-Key, so nothing new was created.
- */
-export const replayed = (response: ApiResponse): boolean =>
-  String(response.headers?.['idempotent-replayed']).toLowerCase() === 'true';
-
 /** Writes an indented line to stderr. */
 const detail = (line: string): void => {
   console.error(`  ${line}`);
@@ -108,11 +87,6 @@ const detail = (line: string): void => {
  * without a link are left out, unless `rewrite` has a line for them: those
  * are the agent's steps, which name routes and tools. With `stderr` the box
  * goes there, for the steps that come with an error.
- *
- * `linkedOnly` reads `url` and not `actor`. The server gives every user's
- * step a `url` and no agent's step one, so the two tests agree wherever
- * there is an `actor`, and `url` is the only one of them a body from before
- * formspree-server#2338 has.
  */
 export const nextSteps = (
   steps: readonly NextStep[] | undefined,
@@ -149,14 +123,14 @@ export const nextSteps = (
  * Says why the API refused a request. v1 answers with an RFC 9457 problem;
  * a few older errors are still { ok: false, error }.
  */
-const reportProblem = (response: ApiResponse): void => {
-  const body: Problem = isObject(response.data) ? response.data : {};
+const reportProblem = (status: number, data: unknown): void => {
+  const body: Problem = isObject(data) ? data : {};
   const legacy = isObject(body.error) ? body.error.message : body.error;
   const reason = body.detail || legacy || 'Request failed';
   const errors = Array.isArray(body.errors) ? body.errors : [];
   const accounts = Array.isArray(body.accounts) ? body.accounts : [];
 
-  log.error(`${reason} ${chalk.gray(`(${response.status})`)}`);
+  log.error(`${reason} ${chalk.gray(`(${status})`)}`);
   if (!errors.length && !accounts.length && !body.next_steps) return;
   console.error('');
 
@@ -211,20 +185,19 @@ const notLoggedIn = (reason: string): Failure => ({
   ],
 });
 
-/**
- * Reports a request that got no answer from the API to act on: there was
- * no credential to send, the key was refused, or the request failed.
- */
-const reportFailure = (
+const credentialRefused = (
   args: CommonArgs,
-  error: unknown,
-  endpoint: string,
+  error: api.LoginRequired | api.InvalidKey,
 ): void => {
-  if (error instanceof api.LoginRequired) {
+  const body = error.response?.data;
+  if (args.json && isObject(body)) {
+    process.exitCode = failure.EXIT.auth;
+    console.log(JSON.stringify(body, null, 2));
+  } else if (error instanceof api.LoginRequired) {
     failure.report(args, notLoggedIn(error.message), () =>
       messages.loginRequired(error.message),
     );
-  } else if (error instanceof api.InvalidKey) {
+  } else {
     const fix = 'Check the --key flag or the FORMSPREE_API_KEY env variable.';
     failure.report(
       args,
@@ -242,68 +215,80 @@ const reportFailure = (
         );
       },
     );
-  } else {
-    const cause =
-      errorCode(error) ?? (error instanceof Error ? error.message : 'error');
-    failure.report(
-      args,
-      {
-        code: 'REQUEST_FAILED',
-        message: `Request failed unexpectedly (${cause} from ${endpoint})`,
-        // Nothing reached the API, or nothing came back: worth another try.
-        retryable: true,
-      },
-      () =>
-        log.error(
-          `Request failed unexpectedly ${chalk.gray(`(${cause} from ${endpoint})`)}`,
-        ),
-    );
   }
 };
 
-/** The 401 a refused credential's error carries, if it has a body. */
-const refusal = (error: unknown): unknown =>
-  error instanceof api.LoginRequired || error instanceof api.InvalidKey
-    ? error.response?.data
-    : undefined;
+const requestFailed = (
+  args: CommonArgs,
+  { cause, endpoint }: RequestFailed,
+): void => {
+  const why =
+    errorCode(cause) ?? (cause instanceof Error ? cause.message : 'error');
+  failure.report(
+    args,
+    {
+      code: 'REQUEST_FAILED',
+      message: `Request failed unexpectedly (${why} from ${endpoint})`,
+      // Nothing reached the API, or nothing came back: worth another try.
+      retryable: true,
+    },
+    () =>
+      log.error(
+        `Request failed unexpectedly ${chalk.gray(`(${why} from ${endpoint})`)}`,
+      ),
+  );
+};
 
-/**
- * Reports a response the API refused, and sets the exit code from its
- * status. With --json its body goes to stdout as it came, so a script
- * gets the problem's `errors` and `next_steps`. A refusal with no JSON
- * body, like a proxy's error page, is reported as the CLI's own failures
- * are.
- */
-export const refused = (args: CommonArgs, response: ApiResponse): void => {
+export const refused = (args: CommonArgs, { status, body }: Refused): void => {
   if (!args.json) {
-    reportProblem(response);
-  } else if (isObject(response.data)) {
-    console.log(JSON.stringify(response.data, null, 2));
+    reportProblem(status, body);
+  } else if (isObject(body)) {
+    console.log(JSON.stringify(body, null, 2));
   } else {
     failure.report(args, {
       code: 'REQUEST_FAILED',
-      message: `Request failed (${response.status})`,
-      retryable: response.status >= 500,
-      extra: { status: response.status },
+      message: `Request failed (${status})`,
+      retryable: status >= 500,
+      extra: { status },
     });
   }
-  process.exitCode = failure.exitForStatus(response.status);
+  process.exitCode = failure.exitForStatus(status);
 };
 
-/**
- * Offers to log in, for a command that found no login it can use, then
- * logs in. Resolves with true once there's a login to send the request
- * with, and with false when it's not the place to ask: with --json, off a
- * terminal, or on a server the CLI has no client id for. A login that's
- * turned down, or that fails, ends the command.
- */
-const offerLogin = async (
+export const print = <T>(
   args: CommonArgs,
-  error: api.LoginRequired,
-  endpoint: string,
-): Promise<boolean> => {
+  data: T,
+  render: (data: T) => void,
+): void => {
+  if (args.json) {
+    console.log(JSON.stringify(data, null, 2));
+  } else {
+    render(data);
+  }
+};
+
+/** Prints what a create answered, saying first when it was a replay. */
+export const printCreated = <T>(
+  args: CommonArgs,
+  { body, replayed }: Created<T>,
+  render: (data: T) => void,
+): void =>
+  print(args, body, (data) => {
+    if (replayed) {
+      log.meta(
+        'An earlier request used this idempotency key. Nothing new was created.',
+      );
+    }
+    render(data);
+  });
+
+/**
+ * Asks to log in, in a terminal, when a request finds no login. Turned
+ * down, or failed, it ends the command with exit code 4.
+ */
+export const offerLogin: http.LoginOffer = async (error, endpoint) => {
   const clientId = oauth.clientIdFor(endpoint);
-  if (args.json || !prompt.interactive() || !clientId) return false;
+  if (!prompt.interactive() || !clientId) return false;
 
   const agreed = await prompt.session((p) =>
     p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
@@ -311,157 +296,60 @@ const offerLogin = async (
   if (!agreed) {
     messages.loginRequired(error.message);
     process.exitCode = failure.EXIT.auth;
-    throw new Stopped();
+    throw new AlreadyReported();
   }
-
-  // On stderr, with the question: stdout is the command's own output.
   if (!(await logIn({ endpoint, clientId, stderr: true }))) {
-    throw new Stopped();
+    throw new AlreadyReported();
   }
   return true;
 };
 
-let announced: string | null = null;
-
 /**
- * Sends a v1 request with the API key or stored login, or with no
- * credential when `anonymous`. Resolves with the response when it's a 2xx.
- * Anything else is reported, the exit code is set, and it resolves with
- * null.
- *
- * In a terminal, a request that finds no login it can use offers to log
- * in first, and is sent once that's done. Turning the login down ends the
- * command: it rejects with Stopped, which `run` takes care of.
- *
- * An `optional` request is one the command can do without: when it fails
- * it resolves with null and nothing else happens.
- *
- * `settled` is called once the request is over, with the response or with
- * null, before anything is reported: the moment to stop a spinner.
- *
- * `accept` names a refusal the command handles itself: a response it
- * returns true for is resolved with like a 2xx, and nothing is reported.
- *
- * `quiet` keeps stdout for what the command prints itself, as --json
- * does: the note about which server is in use goes to stderr.
- *
- * `asksToLogIn: false` is for a command whose answer is whether there's a
- * login: it reports that there's none, without offering one.
+ * Reports how a command failed, as `run` does, for a command that has more
+ * to say after the report. False for an error it does not know: a bug.
  */
-export const call = async <T>(
-  args: CommonArgs,
-  request: ApiRequest,
-  {
-    anonymous = false,
-    optional = false,
-    settled,
-    accept,
-    quiet = false,
-    asksToLogIn = true,
-  }: {
-    anonymous?: boolean;
-    optional?: boolean;
-    settled?: ((response: ApiResponse<T> | null) => void) | undefined;
-    accept?: ((response: ApiResponse) => boolean) | undefined;
-    quiet?: boolean;
-    asksToLogIn?: boolean;
-  } = {},
-): Promise<ApiResponse<T> | null> => {
-  const endpoint = oauth.endpoint();
-  let response: ApiResponse<T>;
-
-  // Once per command, however many requests it sends.
-  if (announced !== endpoint) {
-    messages.usingEndpoint(endpoint, { stderr: args.json || quiet });
-    announced = endpoint;
-  }
-
-  const send = (): Promise<ApiResponse<T>> =>
-    anonymous
-      ? api.anonymous<T>(endpoint, request)
-      : api.request<T>(endpoint, request, { key: api.apiKey(args.key) });
-
-  try {
-    try {
-      response = await send();
-    } catch (error) {
-      // With `settled` a spinner is running: no place for a question.
-      const offered =
-        error instanceof api.LoginRequired &&
-        asksToLogIn &&
-        !settled &&
-        (await offerLogin(args, error, endpoint));
-      if (!offered) throw error;
-      response = await send();
-    }
-  } catch (error) {
-    if (error instanceof Stopped || error instanceof prompt.Cancelled) {
-      throw error;
-    }
-    if (optional) return null;
-    settled?.(null);
-    // A refused credential is the API's answer too: with --json it goes
-    // to stdout like any other refusal.
-    const body = refusal(error);
-    if (args.json && isObject(body)) {
-      process.exitCode = failure.EXIT.auth;
-      console.log(JSON.stringify(body, null, 2));
-    } else {
-      reportFailure(args, error, endpoint);
-    }
-    return null;
-  }
-
-  const succeeded = response.status >= 200 && response.status < 300;
-  if (succeeded || accept?.(response)) {
-    settled?.(response);
-    return response;
-  }
-  if (optional) return null;
-
-  settled?.(null);
-  refused(args, response);
-  return null;
-};
-
-/** Prints a successful response: as JSON with --json, else with `render`. */
-export const print = <T>(
-  args: CommonArgs,
-  response: ApiResponse<T>,
-  render: (data: T) => void,
-): void => {
-  if (args.json) {
-    console.log(JSON.stringify(response.data, null, 2));
+export const report = (args: CommonArgs, error: unknown): boolean => {
+  if (error instanceof prompt.Cancelled) {
+    // The prompt has already said so.
+    process.exitCode = 130;
+  } else if (error instanceof AlreadyReported) {
+    // So has whatever stopped the command.
+    process.exitCode ??= 1;
+  } else if (error instanceof UsageError) {
+    failure.report(args, {
+      code: error.code,
+      message: error.message,
+      next: error.next,
+    });
+  } else if (error instanceof Refused) {
+    refused(args, error);
+  } else if (
+    error instanceof api.LoginRequired ||
+    error instanceof api.InvalidKey
+  ) {
+    credentialRefused(args, error);
+  } else if (error instanceof RequestFailed) {
+    requestFailed(args, error);
   } else {
-    render(response.data);
+    return false;
   }
+  return true;
 };
 
-/**
- * Wraps a command's handler, reporting input the CLI can't use and a
- * prompt that was abandoned.
- */
 export const run =
-  <A>(handler: (args: A) => Promise<void>) =>
+  <A extends CommonArgs>(
+    handler: (args: A, formspree: Formspree) => Promise<void>,
+    { offerLogin: offers = true }: { offerLogin?: boolean } = {},
+  ) =>
   async (args: A): Promise<void> => {
+    const formspree = http.connect({
+      key: args.key,
+      offerLogin: offers && !args.json ? offerLogin : undefined,
+    });
     try {
-      await handler(args);
+      await handler(args, formspree);
     } catch (error) {
-      if (error instanceof prompt.Cancelled) {
-        // The prompt has already said so.
-        process.exitCode = 130;
-      } else if (error instanceof Stopped) {
-        // So has whatever stopped the command.
-        process.exitCode ??= 1;
-      } else if (error instanceof UsageError) {
-        failure.report(args as CommonArgs, {
-          code: error.code,
-          message: error.message,
-          next: error.next,
-        });
-      } else {
-        throw error;
-      }
+      if (!report(args, error)) throw error;
     }
   };
 
@@ -557,6 +445,3 @@ export const rows = (pairs: Pairs, minWidth = 0): void => {
   for (const line of lines) console.log(`  ${line}`);
   if (lines.length) console.log('');
 };
-
-/** A path segment for an id the user typed. */
-export const segment = (id: string): string => encodeURIComponent(id);

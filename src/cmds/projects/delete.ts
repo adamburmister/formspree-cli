@@ -1,19 +1,16 @@
 import type { Argv } from 'yargs';
-import type { ApiResponse } from '../../api.ts';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import { AlreadyReported } from '../../failure.ts';
 import * as forms from '../../forms.ts';
+import { optional, Refused } from '../../formspree.ts';
+import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
 import * as prompt from '../../prompt.ts';
 import * as spinner from '../../spinner.ts';
-import type {
-  FormsResponse,
-  FormSummary,
-  ProjectResponse,
-  ProjectsResponse,
-} from '../../types.ts';
-import { isObject, sleep } from '../../util.ts';
+import type { FormSummary } from '../../types.ts';
+import { sleep } from '../../util.ts';
 import * as v1 from '../../v1.ts';
 
 // A deleted form is hidden at once, but the server removes it in the
@@ -52,25 +49,16 @@ interface Target {
 const count = (items: readonly unknown[]): string =>
   items.length === 1 ? '1 form' : `${items.length} forms`;
 
-/**
- * Asks which project to delete, for when no id was given. Resolves with
- * undefined when there's nothing to pick: the projects couldn't be listed,
- * which has been reported by then, or there are none.
- */
-const pick = async (args: DeleteArgs): Promise<Target | undefined> => {
-  const listed = await v1.call<ProjectsResponse>(args, {
-    method: 'get',
-    path: '/api/v1/projects',
-  });
-  if (!listed) return undefined;
+const pick = async (formspree: Formspree): Promise<Target | undefined> => {
+  const listed = await formspree.listProjects();
 
-  if (!listed.data.projects.length) {
+  if (!listed.projects.length) {
     log.meta('No projects to delete');
     return undefined;
   }
 
   const project = await prompt.session((p) =>
-    projects.pick(p, 'Project to delete', listed.data.projects),
+    projects.pick(p, 'Project to delete', listed.projects),
   );
   return { id: project.id, title: projects.line(project) };
 };
@@ -80,97 +68,78 @@ const pick = async (args: DeleteArgs): Promise<Target | undefined> => {
  * read. When it can't, the id stands in: listing its forms comes next,
  * and says what's wrong with the id if anything is.
  */
-const named = async (args: DeleteArgs, id: string): Promise<Target> => {
-  const found = await v1.call<ProjectResponse>(
-    args,
-    { method: 'get', path: `/api/v1/projects/${v1.segment(id)}` },
-    { optional: true },
-  );
-  return { id, title: found ? projects.line(found.data.project) : id };
+const named = async (formspree: Formspree, id: string): Promise<Target> => {
+  const found = await optional(formspree.getProject(id));
+  return { id, title: found ? projects.line(found.project) : id };
 };
 
 /**
- * Whether the API refused to delete a project because it has forms, or
- * has deleted forms that are still being removed.
+ * Asks the API to delete the project. Resolves with null once it's gone,
+ * or with the refusal over the forms it still has.
  */
-const notEmpty = (response: ApiResponse): boolean =>
-  response.status === 409 &&
-  isObject(response.data) &&
-  String(response.data.type).endsWith('/project-not-empty');
-
-/** Whether the project's only forms are deleted ones, soon to be gone. */
-const emptying = (response: ApiResponse): boolean =>
-  notEmpty(response) &&
-  isObject(response.data) &&
-  response.data.retryable === true;
-
-/**
- * Asks the API to delete the project. Resolves with its answer when that's
- * the delete or a refusal over the project's forms, which is the caller's
- * to handle. Any other answer is reported, and it resolves with null.
- */
-const send = (
-  args: DeleteArgs,
+const tryDelete = async (
+  formspree: Formspree,
   id: string,
-  settled?: (response: ApiResponse | null) => void,
-): Promise<ApiResponse | null> =>
-  v1.call(
-    args,
-    { method: 'delete', path: `/api/v1/projects/${v1.segment(id)}` },
-    { accept: notEmpty, settled },
-  );
-
-/**
- * Deletes the project, waiting while forms deleted a moment ago are still
- * being removed. Resolves as `send` does: with the refusal over its forms
- * when the wait runs out, or when the project has forms that aren't
- * deleted.
- */
-const remove = async (
-  args: DeleteArgs,
-  id: string,
-): Promise<ApiResponse | null> => {
-  let waiting: { clear(): void } | undefined;
-  const stop = (): void => {
-    waiting?.clear();
-    waiting = undefined;
-  };
-
-  for (let attempt = 1; ; attempt += 1) {
-    // An answer that gets reported is written where the spinner was.
-    const response = await send(args, id, (settled) => {
-      if (!settled) stop();
-    });
-    if (!response || !emptying(response) || attempt === ATTEMPTS) {
-      stop();
-      return response;
+): Promise<Refused | null> => {
+  try {
+    await formspree.deleteProject(id);
+    return null;
+  } catch (error) {
+    if (error instanceof Refused && error.problem === 'project-not-empty') {
+      return error;
     }
-    waiting ??= spinner.start('Waiting for the deleted forms to be removed');
-    await sleep(PAUSE);
+    throw error;
   }
 };
 
 /**
+ * Asks again while `refusal` is over forms deleted a moment ago that are
+ * still being removed, up to ATTEMPTS asks in all. Resolves as `tryDelete`.
+ */
+const waitOut = async (
+  formspree: Formspree,
+  id: string,
+  refusal: Refused,
+): Promise<Refused | null> => {
+  if (!refusal.retryable) return refusal;
+  const waiting = spinner.start('Waiting for the deleted forms to be removed');
+  let current: Refused | null = refusal;
+  try {
+    for (
+      let attempt = 2;
+      current?.retryable && attempt <= ATTEMPTS;
+      attempt++
+    ) {
+      await sleep(PAUSE);
+      current = await tryDelete(formspree, id);
+    }
+  } finally {
+    waiting.clear();
+  }
+  return current;
+};
+
+/**
  * Deletes the forms, saying so for each one. Resolves with the ids of
- * those deleted, or with null once one can't be: the reason has been
- * reported by then, with how far it got.
+ * those deleted. When one can't be deleted it reports why, then how far
+ * it got, and rejects with AlreadyReported.
  */
 const empty = async (
   args: DeleteArgs,
+  formspree: Formspree,
   inside: readonly FormSummary[],
-): Promise<string[] | null> => {
+): Promise<string[]> => {
   const deleted: string[] = [];
 
   for (const form of inside) {
-    const response = await v1.call(args, {
-      method: 'delete',
-      path: `/api/v1/forms/${v1.segment(form.id)}`,
-    });
-    if (!response) {
+    try {
+      await formspree.deleteForm(form.id);
+    } catch (error) {
+      if (!v1.report(args, error)) throw error;
       console.error(
         `  ${deleted.length} of ${count(inside)} deleted. The project was not deleted.`,
       );
-      return null;
+      throw new AlreadyReported();
     }
     deleted.push(form.id);
     if (!args.json) log.success(`Form deleted: ${forms.line(form)}`);
@@ -227,16 +196,12 @@ const report = (
   target: Target,
   deleted: readonly string[],
 ): void => {
-  if (args.json) {
-    console.log(
-      JSON.stringify({ deleted: target.id, forms: deleted }, null, 2),
-    );
-  } else {
-    log.success(`Project deleted: ${target.title}`);
-  }
+  v1.print(args, { deleted: target.id, forms: deleted }, () =>
+    log.success(`Project deleted: ${target.title}`),
+  );
 };
 
-const handler = v1.run(async (args: DeleteArgs) => {
+const handler = v1.run(async (args: DeleteArgs, formspree) => {
   const attended = prompt.interactive();
   if (args.project === undefined && (args.json || !attended)) {
     throw new v1.UsageError(
@@ -271,50 +236,31 @@ const handler = v1.run(async (args: DeleteArgs) => {
 
   const target =
     args.project === undefined
-      ? await pick(args)
-      : await named(args, args.project);
+      ? await pick(formspree)
+      : await named(formspree, args.project);
   if (!target) return;
 
-  const listed = await v1.call<FormsResponse>(args, {
-    method: 'get',
-    path: '/api/v1/forms',
-    params: { project_id: target.id },
-  });
-  if (!listed) return;
-  const inside = listed.data.forms;
+  const { forms: inside } = await formspree.listForms({ project: target.id });
 
   if (!(await agreed(args, target, inside))) {
     log.meta('Nothing deleted');
     return;
   }
 
+  // The API only deletes an empty project, so its forms go after the first
+  // ask. That ask comes before any form goes, so a login or key that may
+  // not delete the project is refused while the forms are all still there.
+  let refusal = await tryDelete(formspree, target.id);
   let deleted: string[] = [];
-  if (inside.length) {
-    // The API only deletes an empty project, so its forms go first. But
-    // no form goes unless the project can: asking for the delete now gets
-    // a login or key that may not delete it refused while the forms are
-    // all still there.
-    const allowed = await send(args, target.id);
-    if (!allowed) return;
-
-    // Anything but that refusal is the delete itself: the forms went
-    // between being listed and now.
-    if (notEmpty(allowed)) {
-      const emptied = await empty(args, inside);
-      if (!emptied) return;
-      deleted = emptied;
-    } else {
-      report(args, target, deleted);
-      return;
-    }
+  if (refusal && inside.length) {
+    deleted = await empty(args, formspree, inside);
+    refusal = await tryDelete(formspree, target.id);
   }
+  if (refusal) refusal = await waitOut(formspree, target.id, refusal);
 
-  const response = await remove(args, target.id);
-  if (!response) return;
-
-  if (notEmpty(response)) {
-    v1.refused(args, response);
-    if (!args.json && emptying(response)) {
+  if (refusal) {
+    v1.refused(args, refusal);
+    if (!args.json && refusal.retryable) {
       console.error(
         `  Run ${log.variable(
           `formspree projects delete ${target.id}`,

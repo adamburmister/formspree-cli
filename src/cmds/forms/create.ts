@@ -1,16 +1,11 @@
 import type { Argv } from 'yargs';
-import type { ApiResponse } from '../../api.ts';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
-import * as log from '../../log.ts';
+import { optional } from '../../formspree.ts';
+import type { Created, Formspree } from '../../formspree.ts';
 import * as prompt from '../../prompt.ts';
-import type {
-  AccountsResponse,
-  CreateFormBody,
-  FormResponse,
-  ProjectsResponse,
-} from '../../types.ts';
+import type { CreateFormBody, FormResponse } from '../../types.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -38,57 +33,34 @@ const builder = (yargs: Argv) =>
 
 type CreateArgs = Args<typeof builder>;
 
-/** The questions a create was asked through, for it to finish off. */
-interface Session {
-  /** Stops the spinner, which says so if the form wasn't created. */
-  settled(response: ApiResponse<FormResponse> | null): void;
-  /** Ends the questions, once the form's details are under them. */
-  close(): void;
-}
-
-/**
- * Creates the form and prints it: its details in a note, the HTML for it
- * bare, so it copies clean, and what's left to do in a box. With a
- * `session` the note is drawn as the last part of the questions.
- */
-const create = async (args: CreateArgs, session?: Session): Promise<void> => {
+const send = (args: CreateArgs, formspree: Formspree) => {
   const data: CreateFormBody = forms.body(args);
   if (args.project !== undefined) data.project_id = args.project;
   if (args.projectName !== undefined) data.project = args.projectName;
   if (args.account !== undefined) data.account_id = args.account;
+  return formspree.createForm(data, { idempotencyKey: args.idempotencyKey });
+};
 
-  const response = await v1.call<FormResponse>(
-    args,
-    {
-      method: 'post',
-      path: '/api/v1/forms',
-      data,
-      headers: v1.idempotencyHeaders(args),
-    },
-    { settled: session?.settled },
-  );
-  if (!response) return;
-
-  v1.print(args, response, ({ form, next_steps }) => {
-    if (v1.replayed(response)) {
-      log.meta(
-        'An earlier request used this idempotency key. Nothing new was created.',
-      );
-    }
-    if (session) {
-      forms.note(form, { guide: true });
-      session.close();
-    } else {
-      forms.note(form);
-      console.log('');
-    }
+/**
+ * Prints the new form: its details in a note, the HTML for it bare, so it
+ * copies clean, and what's left to do in a box. With `close` the note is
+ * drawn as the last part of the questions, which `close` ends.
+ */
+const show = (
+  args: CreateArgs,
+  created: Created<FormResponse>,
+  close?: () => void,
+): void =>
+  v1.printCreated(args, created, ({ form, next_steps }) => {
+    forms.note(form, { guide: Boolean(close) });
+    if (close) close();
+    else console.log('');
     forms.embed(form);
     // The snippet is how to wire the endpoint, so that step isn't repeated.
     v1.nextSteps(next_steps, { rewrite: { wire_endpoint: null } });
   });
-};
 
-const handler = v1.run(async (args: CreateArgs) => {
+const handler = v1.run(async (args: CreateArgs, formspree) => {
   // The options that say what the form is. With none of them, in a
   // terminal, the command asks instead. --project, --project-name and
   // --account only say where it goes: each answers its own question, and
@@ -104,26 +76,16 @@ const handler = v1.run(async (args: CreateArgs) => {
     args.stdin,
   ];
   if (!v1.asks(args, contents)) {
-    await create(args);
+    show(args, await send(args, formspree));
     return;
   }
 
-  const owners = await v1.call<AccountsResponse>(args, {
-    method: 'get',
-    path: '/api/v1/accounts',
-  });
-  if (!owners) return;
+  const { accounts } = await formspree.listAccounts();
 
   // The projects are only for the project question. A login that can't
   // list them can still name one.
   const placed = args.project !== undefined || args.projectName !== undefined;
-  const listed = placed
-    ? null
-    : await v1.call<ProjectsResponse>(
-        args,
-        { method: 'get', path: '/api/v1/projects' },
-        { optional: true },
-      );
+  const listed = placed ? null : await optional(formspree.listProjects());
 
   await prompt.session(async (p) => {
     p.intro('New form');
@@ -132,26 +94,18 @@ const handler = v1.run(async (args: CreateArgs) => {
       project: args.project,
       projectName: args.projectName,
       account: args.account,
-      accounts: owners.data.accounts,
-      projects: listed?.data.projects ?? [],
+      accounts,
+      projects: listed?.projects ?? [],
     });
 
-    const spinner = p.spinner({ guide: false });
-    spinner.start('Creating the form');
-    await create(
-      { ...args, ...answers },
-      {
-        settled: (response) => {
-          // The note under it says so: no line of the spinner's own.
-          if (response) {
-            spinner.clear();
-          } else {
-            spinner.error('The form was not created');
-          }
-        },
-        // The snippet is printed outside the prompts, so it copies clean.
-        close: () => p.outro('Add it to your site with the HTML below.'),
-      },
+    const created = await prompt.spinning(
+      p,
+      'Creating the form',
+      'The form was not created',
+      () => send({ ...args, ...answers }, formspree),
+    );
+    show(args, created, () =>
+      p.outro('Add it to your site with the HTML below.'),
     );
   });
 });

@@ -1,8 +1,9 @@
 import chalk from 'chalk';
+import type { Formspree, SubmissionsQuery } from './formspree.ts';
 import * as log from './log.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
-import type { Submission, SubmissionsResponse } from './types.ts';
+import type { Submission } from './types.ts';
 import * as v1 from './v1.ts';
 
 /**
@@ -113,37 +114,6 @@ const showPage = (submissions: readonly Submission[]): void => {
   console.log('');
 };
 
-/** Which page of submissions to ask for. */
-export interface PageOptions {
-  limit: number;
-  cursor?: string | undefined;
-  /** False leaves out each submission's fields. */
-  content: boolean;
-  /** Only submissions from this time on. */
-  after?: Date | undefined;
-  /** Only submissions before this time, not at it. */
-  before?: Date | undefined;
-}
-
-/** Asks for one page of a form's submissions. */
-export const page = (
-  args: v1.CommonArgs,
-  form: string,
-  { limit, cursor, content, after, before }: PageOptions,
-) =>
-  v1.call<SubmissionsResponse>(args, {
-    method: 'get',
-    path: '/api/v1/submissions',
-    params: {
-      form_id: form,
-      limit: String(limit),
-      ...(cursor ? { cursor } : {}),
-      ...(content ? {} : { exclude: 'content' }),
-      ...(after ? { created_after: after.toISOString() } : {}),
-      ...(before ? { created_before: before.toISOString() } : {}),
-    },
-  });
-
 /** Refuses a page size the API would refuse. */
 export const checkLimit = (limit: number): void => {
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
@@ -172,16 +142,15 @@ const end = (date: Date): string => {
 };
 
 /** The date window in the reader's time zone, like `since … and before …`. */
-const windowText = ({ after, before }: PageOptions): string =>
+const windowText = ({ after, before }: SubmissionsQuery): string =>
   [after && `since ${end(after)}`, before && `before ${end(before)}`]
     .filter(Boolean)
     .join(' and ');
 
 /** The command that lists the page after `cursor`, with the same options. */
 const nextCommand = (
-  form: string,
   cursor: string,
-  { limit, content }: PageOptions,
+  { form, limit, content }: SubmissionsQuery,
 ): string =>
   [
     `formspree submissions list ${form}`,
@@ -198,25 +167,24 @@ const nextCommand = (
  */
 export const list = async (
   args: v1.CommonArgs,
-  form: string,
-  options: PageOptions & { all?: boolean | undefined },
+  formspree: Formspree,
+  query: SubmissionsQuery,
+  { all = false }: { all?: boolean | undefined } = {},
 ): Promise<void> => {
-  let cursor = options.cursor;
+  let { cursor } = query;
   const gathered: Submission[] = [];
 
   for (let first = true; ; first = false) {
-    const response = await page(args, form, { ...options, cursor });
-    if (!response) return;
-    const data = response.data;
+    const data = await formspree.listSubmissions({ ...query, cursor });
 
     if (args.json) {
-      if (!options.all) {
+      if (!all) {
         console.log(JSON.stringify(data, null, 2));
         return;
       }
       gathered.push(...data.submissions);
     } else if (first && !data.submissions.length) {
-      const window = windowText(options);
+      const window = windowText(query);
       log.meta(
         cursor
           ? 'No more submissions'
@@ -231,7 +199,7 @@ export const list = async (
         log.meta(
           [
             `${count} ${count === 1 ? 'submission' : 'submissions'}`,
-            windowText(options),
+            windowText(query),
           ]
             .filter(Boolean)
             .join(' '),
@@ -242,15 +210,15 @@ export const list = async (
 
     if (!data.has_more || !data.next_cursor) break;
     cursor = data.next_cursor;
-    if (options.all) continue;
+    if (all) continue;
 
     if (!prompt.attended()) {
-      log.meta(`More submissions: ${nextCommand(form, cursor, options)}`);
+      log.meta(`More submissions: ${nextCommand(cursor, query)}`);
       return;
     }
     const more = await prompt.session((p) =>
       p.confirm({
-        message: `Show the next ${options.limit}?`,
+        message: `Show the next ${query.limit}?`,
         initialValue: true,
       }),
     );

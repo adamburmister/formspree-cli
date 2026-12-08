@@ -20,9 +20,9 @@ Run this command to log in through your browser:
 formspree login
 ```
 
-The CLI prints a link and a code, and opens the link in your browser. In the browser, make sure that the code is the same as the code in your terminal. Then approve the login. If you use SSH or the `--no-browser` flag, the CLI only prints the link. You open the link yourself.
+The CLI prints a link and a code, and opens the link in your browser. In the browser, make sure that the code is the same as the code in your terminal. Then approve the login. If you use SSH or the `--no-browser` flag, the CLI prints only the link. You open the link yourself.
 
-The CLI stores the token in `~/.config/formspree/credentials.json`. If `$XDG_CONFIG_HOME` is set, the CLI stores the token in `$XDG_CONFIG_HOME/formspree` instead. The CLI refreshes the token in the background. If the login is revoked or expires, run `formspree login` again.
+The CLI stores the token in `~/.config/formspree/credentials.json`. If `$XDG_CONFIG_HOME` is set, the CLI stores the token in `$XDG_CONFIG_HOME/formspree` instead. When the token expires, the CLI refreshes it on the next request. If the login is revoked or expires, run `formspree login` again.
 
 You do not have to log in first. In a terminal, a command that needs a login and finds none offers to log in now. If you say yes, the command continues after you log in. If you say no, the command stops. Outside a terminal, the command stops and does not ask.
 
@@ -36,9 +36,9 @@ In CI (continuous integration) and in scripts, nobody can approve a login in a b
 FORMSPREE_API_KEY=<your-api-key> formspree whoami
 ```
 
-The CLI uses a key as it is and does not refresh it. If the server rejects the key, fix or replace the key. A new login does not fix this problem. A key needs no login, so `formspree login` does not accept a key. While `FORMSPREE_API_KEY` is set, the CLI uses the key instead of any login.
+The CLI uses a key as it is and does not refresh it. If the server rejects the key, fix or replace the key. A new login does not fix this problem. A key needs no login, so `formspree login` does not accept a key.
 
-`formspree deploy` uses neither a login nor an API key. It still uses a deploy key.
+`formspree deploy` uses a deploy key, not a login or an API key. You find the deploy key under **Settings** in the dashboard. Give it with the `--key` (`-k`) flag, or set the `FORMSPREE_DEPLOY_KEY` environment variable. The CLI also reads `FORMSPREE_DEPLOY_KEY` from a `.env` file in the folder where you run the command.
 
 ## Projects and forms
 
@@ -106,7 +106,7 @@ formspree forms create --from contact.json --project <project-id>
 
 `forms delete` asks before it deletes. Where nobody can answer, give `--yes`. If you run the command in a terminal without a form ID, it lists your forms so that you can pick one.
 
-`projects delete` works the same way, with one difference. Formspree only deletes a project that has no forms, so the command deletes the forms of the project first. In a terminal, the command names the forms and asks once for all of them. With `--yes`, the command also needs `--forms` before it deletes anything:
+`projects delete` works the same way, with one difference. Formspree deletes a project only when it has no forms, so the command deletes the forms of the project first. In a terminal, the command names the forms and asks once for all of them. With `--yes`, the command also needs `--forms` before it deletes anything:
 
 ```bash
 formspree projects delete <project-id> --yes --forms
@@ -129,7 +129,7 @@ formspree open <project-id>  # a project's page
 formspree open docs          # the help site
 ```
 
-The command also prints the link. With `--url`, it prints only the link and opens nothing. If no browser is available, the command does the same. This happens over SSH, or when the output of the command is piped.
+The command also prints the link. With `--url`, it prints only the link and opens nothing. It does the same when no browser is available, for example over SSH or when its output is piped.
 
 ### Reading submissions
 
@@ -193,7 +193,7 @@ If a script runs the CLI, these rules apply:
 
 When an AI coding agent runs a command, the command prints JSON without a flag. On success, it prints the result. On failure, it prints the error with its `next_steps`. Give `--no-json` to get plain text instead.
 
-The CLI uses two conditions to detect an agent. First, the output does not go to a terminal. Second, an agent environment variable is set. `AI_AGENT` is a shared variable that agents are starting to use. Many agents also set their own variable, for example `CLAUDECODE`, `CURSOR_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI`, or `OPENCODE`. A person who types in a terminal gets the usual output, also inside the session of an agent.
+The CLI detects an agent only when two conditions are both true. The output does not go to a terminal, and an agent environment variable is set. `AI_AGENT` is the variable that any agent can set. Many agents also set their own variable, for example `CLAUDECODE`, `CURSOR_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI`, or `OPENCODE`. A person who types in a terminal gets the usual output, even inside the session of an agent.
 
 The `--help` output of every command ends with examples. An agent learns a command from these examples. If an option is mistyped, the CLI gives a short error that names the option that was probably meant.
 
@@ -240,9 +240,12 @@ With `--json`, a failure also prints JSON on stdout, with an exit code from the 
 
 The fields have these meanings:
 
-- `error.code` is a stable name that your code can branch on. The codes from the CLI are `INVALID_USAGE`, `MISSING_ARGUMENT`, `CONFIRMATION_REQUIRED`, `INVALID_INPUT`, `NOT_LOGGED_IN`, `INVALID_KEY`, and `REQUEST_FAILED`. Some other codes are for `login`, `deploy`, `logout`, and the local `formspree.json` file.
+- `error.code` is a stable name that your code can branch on. If the API refused the request, the code comes from the API. If the CLI stopped the command, the code is one of these:
+  - Exit code 2: `INVALID_USAGE`, `MISSING_ARGUMENT`, `CONFIRMATION_REQUIRED`, `INVALID_INPUT`, and `NO_PENDING_LOGIN`.
+  - Exit code 4: `NOT_LOGGED_IN`, `INVALID_KEY`, `DEPLOY_KEY_REQUIRED`, and `INVALID_DEPLOY_KEY`.
+  - Exit code 1: `REQUEST_FAILED`, `ALREADY_EXISTS`, `CONFIG_MISSING`, `CONFIG_INVALID`, `DEPLOY_FAILED`, `LOGOUT_FAILED`, `REVOKE_FAILED`, `NO_DASHBOARD_LINK`, `LOGIN_PENDING`, `LOGIN_EXPIRED`, `LOGIN_DENIED`, `LOGIN_FAILED`, `LOGIN_UNAVAILABLE`, and `UNEXPECTED`.
 - `retryable` is a boolean. If it is `true`, the same command can succeed later without changes.
-- If a step in `next_steps` is a command that you can run as it is, the step has a `command` field. An example is `formspree login`. This command is never the same as the command that you typed.
+- If a step in `next_steps` is a command that you can run as it is, the step has a `command` field, for example `formspree login`. The field never repeats the command that you typed, so it never holds a key that you gave on the command line.
 
 ## Development
 
@@ -259,4 +262,5 @@ These scripts are available:
 - `npm run typecheck` finds type errors in the source and in the tests.
 - `npm run build` compiles `src/` to `dist/`. npm publishes `dist/`. `npm pack` and `npm publish` run the build first.
 - `npm run format` formats all files with Prettier.
+- `npm run openapi` saves the production API's OpenAPI document to `test/helpers/openapi.json`. The command tests run on a fake Formspree, and the fake fails a test when it sends a body that this document does not allow. Run the script when the API changes, and commit the file.
 - `npm run release` publishes a new version.
