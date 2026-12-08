@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plain } from './helpers/oauth.ts';
 import { box, note } from '../src/prompt.ts';
+import { assumeWidth } from '../src/terminal.ts';
 
 // The real @clack/prompts: these check what it draws for the CLI.
 
@@ -94,17 +95,14 @@ describe('note', () => {
 });
 
 describe('in a terminal that reports 0 columns', () => {
-  let logged: string[];
-
   beforeEach(() => {
     Object.defineProperty(process.stdout, 'columns', {
       value: 0,
       configurable: true,
+      writable: true,
     });
-    logged = [];
-    vi.spyOn(console, 'log').mockImplementation((line: string) => {
-      logged.push(line);
-    });
+    // As the CLI does when it starts.
+    assumeWidth(process.stdout);
   });
 
   afterEach(() => {
@@ -112,18 +110,26 @@ describe('in a terminal that reports 0 columns', () => {
   });
 
   // clack fits a frame to the width, and throws when the width is 0.
-  it('prints a box as plain text instead of drawing it', () => {
+  it('draws a box', () => {
     box('- Upgrade the plan.', 'Next steps');
 
-    expect(logged).toEqual(['  Next steps:', '  - Upgrade the plan.']);
-    expect(stdout).toBe('');
+    expect(lines(stdout)).toEqual([
+      '╭─ Next steps ───────────╮',
+      '│  - Upgrade the plan.   │',
+      '╰────────────────────────╯',
+    ]);
   });
 
-  it('prints a note as plain text instead of drawing it', () => {
+  it('draws a note, a line to each line of text', () => {
     note('reCAPTCHA  off', 'Form details');
 
-    expect(logged).toEqual(['Form details', '', '  reCAPTCHA  off']);
-    expect(stdout).toBe('');
+    expect(lines(stdout)).toEqual([
+      '◇  Form details ───╮',
+      '│                  │',
+      '│  reCAPTCHA  off  │',
+      '│                  │',
+      '╰──────────────────╯',
+    ]);
   });
 });
 

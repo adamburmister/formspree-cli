@@ -592,34 +592,14 @@ describe('forms create', () => {
   });
 
   it("says an error's agent step as the CLI command for it", async () => {
-    formspree.fail(
-      'createForm',
-      new Refused(
-        422,
-        problem(422, 'project_id is not a project id.', {
-          next_steps: [
-            {
-              step: 'list_projects',
-              title: 'List the projects that this API key can use',
-              actor: 'agent',
-              detail: 'The list shows every id that you can use.',
-              operation: {
-                id: 'listProjects',
-                method: 'GET',
-                href: 'https://formspree.io/api/v1/projects',
-              },
-            },
-          ],
-        }),
-      ),
-    );
-
     const { framed } = answerPrompts();
 
     await run(create, { project: 'nope' });
 
     // The step's API call is said as the command that makes it.
-    expect(output(console.error)).toContain('is not a project id. (422)');
+    expect(output(console.error)).toContain(
+      'project_id: That is not a project id. project_id must be a project id, like proj_2pn3r0jq7zz0t.',
+    );
     expect(framed).toEqual([
       {
         kind: 'box',

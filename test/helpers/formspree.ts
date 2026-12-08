@@ -81,25 +81,6 @@ const listResources: NextStep = {
   detail:
     'GET /api/v1/projects and GET /api/v1/forms return every id that you can use.',
 };
-const listSubmissions: NextStep = {
-  step: 'list_submissions',
-  title: "List the form's submissions",
-  actor: 'agent',
-  detail: 'The list shows every id that you can use.',
-  operation: {
-    id: 'listSubmissions',
-    method: 'GET',
-    href: `${API}/submissions`,
-  },
-};
-const deleteForms: NextStep = {
-  step: 'delete_forms',
-  title: "Delete the project's forms",
-  actor: 'agent',
-  detail:
-    'To list the forms, call GET /api/v1/forms?project_id=<project_id>. To delete each form, call DELETE /api/v1/forms/<form_id>.',
-};
-
 /** An agent's step that lists the ids of one kind. */
 const lister = (
   step: string,
@@ -113,6 +94,20 @@ const lister = (
   detail: 'The list shows every id that you can use.',
   operation: { id, method: 'GET', href: `${API}${path}` },
 });
+
+const listSubmissions = lister(
+  'list_submissions',
+  "List the form's submissions",
+  'listSubmissions',
+  '/submissions',
+);
+const deleteForms: NextStep = {
+  step: 'delete_forms',
+  title: "Delete the project's forms",
+  actor: 'agent',
+  detail:
+    'To list the forms, call GET /api/v1/forms?project_id=<project_id>. To delete each form, call DELETE /api/v1/forms/<form_id>.',
+};
 
 // Crockford base32 in lowercase, after a prefix: 13 characters, the first
 // at most 7 so that the number fits in 63 bits. Read in either case.

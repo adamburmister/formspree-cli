@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerPrompts } from './helpers/clack.ts';
+import { muteConsole } from './helpers/oauth.ts';
 import { print } from '../src/steps.ts';
 import type { NextStep } from '../src/types.ts';
 
 vi.mock('@clack/prompts', () => import('./helpers/clack.ts'));
 
-// An agent's step, as the server's step registry words it. The CLI shows
-// none of the API's words for it, only its own command.
-const agentStep = (step: string, title: string): NextStep => ({
+// An agent's step. The CLI shows none of the API's words for it, only its
+// own command.
+const agentStep = (step: string): NextStep => ({
   step,
-  title,
+  title: 'List what you can use',
   actor: 'agent',
   detail: 'The list shows every id that you can use.',
 });
@@ -23,10 +24,14 @@ const verify: NextStep = {
   url: 'https://formspree.io/account',
 };
 
-beforeEach(() => {
-  vi.spyOn(console, 'log').mockImplementation(() => {});
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-});
+/** How the box shows `verify`. */
+const VERIFY = [
+  '- Verify the notification address',
+  `  ${verify.detail}`,
+  '  https://formspree.io/account',
+];
+
+beforeEach(muteConsole);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -40,12 +45,10 @@ describe('print', () => {
   it.each([
     [
       'request_scope',
-      'Ask the user for more access',
       ['- Log in again to approve the missing access', '  formspree login'],
     ],
     [
       'list_resources',
-      'List what this API key can use',
       [
         '- List the projects and forms that you can use',
         '  formspree projects list',
@@ -54,36 +57,31 @@ describe('print', () => {
     ],
     [
       'list_accounts',
-      'List the accounts that this API key can use',
       ['- List the accounts that you can use', '  formspree whoami'],
     ],
     [
       'list_projects',
-      'List the projects that this API key can use',
       ['- List the projects that you can use', '  formspree projects list'],
     ],
     [
       'list_forms',
-      'List the forms that this API key can use',
       ['- List the forms that you can use', '  formspree forms list'],
     ],
     [
       'list_submissions',
-      "List the form's submissions",
       ["- List the form's submissions", '  formspree submissions list <form>'],
     ],
     [
       'create_form',
-      'Add a form to the project',
       [
         '- Add a form to the project',
         '  formspree forms create --project <project>',
       ],
     ],
-  ])("says the agent's step %s as a CLI command", (step, title, lines) => {
+  ])("says the agent's step %s as a CLI command", (step, lines) => {
     const { framed } = answerPrompts();
 
-    print([agentStep(step, title)]);
+    print([agentStep(step)]);
 
     expect(boxed(framed)).toBe(lines.join('\n'));
   });
@@ -91,7 +89,7 @@ describe('print', () => {
   it('names the project that the response is about', () => {
     const { framed } = answerPrompts();
 
-    print([agentStep('create_form', 'Add a form to the project')], {
+    print([agentStep('create_form')], {
       project: 'proj_2pn3r0jq7zz0t',
     });
 
@@ -106,19 +104,14 @@ describe('print', () => {
   it('adds a --key placeholder to each command after --key', () => {
     const { framed } = answerPrompts();
 
-    print(
-      [agentStep('list_resources', 'List what this API key can use'), verify],
-      { withKey: true },
-    );
+    print([agentStep('list_resources'), verify], { withKey: true });
 
     expect(boxed(framed)).toBe(
       [
         '- List the projects and forms that you can use',
         '  formspree projects list --key <key>',
         '  formspree forms list --key <key>',
-        '- Verify the notification address',
-        `  ${verify.detail}`,
-        '  https://formspree.io/account',
+        ...VERIFY,
       ].join('\n'),
     );
   });
@@ -128,51 +121,26 @@ describe('print', () => {
 
     print([verify]);
 
-    expect(boxed(framed)).toBe(
-      [
-        '- Verify the notification address',
-        `  ${verify.detail}`,
-        '  https://formspree.io/account',
-      ].join('\n'),
-    );
+    expect(boxed(framed)).toBe(VERIFY.join('\n'));
   });
 
-  it("leaves out an agent's step that the CLI has no command for", () => {
-    const { framed } = answerPrompts();
+  // list_templates has no command yet. constructor is a property that
+  // every object has.
+  it.each(['list_templates', 'constructor'])(
+    "leaves out the agent's step %s, which the CLI has no command for",
+    (step) => {
+      const { framed } = answerPrompts();
 
-    print([
-      agentStep('list_templates', "List the project's templates"),
-      verify,
-    ]);
+      print([agentStep(step), verify]);
 
-    expect(boxed(framed)).toBe(
-      [
-        '- Verify the notification address',
-        `  ${verify.detail}`,
-        '  https://formspree.io/account',
-      ].join('\n'),
-    );
-    expect(boxed(framed)).not.toContain('templates');
-  });
-
-  it('leaves out a step whose id names a property every object has', () => {
-    const { framed } = answerPrompts();
-
-    print([agentStep('constructor', 'Build something'), verify]);
-
-    expect(boxed(framed)).toBe(
-      [
-        '- Verify the notification address',
-        `  ${verify.detail}`,
-        '  https://formspree.io/account',
-      ].join('\n'),
-    );
-  });
+      expect(boxed(framed)).toBe(VERIFY.join('\n'));
+    },
+  );
 
   it('draws no box when no step is left to show', () => {
     const { framed } = answerPrompts();
 
-    print([agentStep('wire_endpoint', 'Connect your form to its endpoint')]);
+    print([agentStep('wire_endpoint')]);
     print(undefined);
 
     expect(framed).toEqual([]);
@@ -182,16 +150,7 @@ describe('print', () => {
   it("keeps the API's order, and goes to stderr with an error", () => {
     const { framed } = answerPrompts();
 
-    print(
-      [
-        agentStep(
-          'list_projects',
-          'List the projects that this API key can use',
-        ),
-        verify,
-      ],
-      { stderr: true },
-    );
+    print([agentStep('list_projects'), verify], { stderr: true });
 
     expect(framed).toEqual([
       {
@@ -200,9 +159,7 @@ describe('print', () => {
         message: [
           '- List the projects that you can use',
           '  formspree projects list',
-          '- Verify the notification address',
-          `  ${verify.detail}`,
-          '  https://formspree.io/account',
+          ...VERIFY,
         ].join('\n'),
         stderr: true,
         guide: false,
