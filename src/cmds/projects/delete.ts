@@ -1,13 +1,13 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as deletion from '../../deletion.ts';
 import { AlreadyReported } from '../../failure.ts';
 import * as forms from '../../forms.ts';
 import { optional, Refused } from '../../formspree.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
-import * as prompt from '../../prompt.ts';
 import * as spinner from '../../spinner.ts';
 import type { FormSummary } from '../../types.ts';
 import { sleep } from '../../util.ts';
@@ -40,27 +40,21 @@ const builder = (yargs: Argv) =>
 
 type DeleteArgs = Args<typeof builder>;
 
-/** The project to delete, and what to call it when asking and reporting. */
-interface Target {
-  id: string;
-  title: string;
+/** The project to delete, with the forms that go with it. */
+interface Target extends deletion.Target {
+  inside: readonly FormSummary[];
 }
 
 const count = (items: readonly unknown[]): string =>
   items.length === 1 ? '1 form' : `${items.length} forms`;
 
-const pick = async (formspree: Formspree): Promise<Target | undefined> => {
-  const listed = await formspree.listProjects();
-
-  if (!listed.projects.length) {
-    log.meta('No projects to delete');
-    return undefined;
-  }
-
-  const project = await prompt.session((p) =>
-    projects.pick(p, 'Project to delete', listed.projects),
-  );
-  return { id: project.id, title: projects.line(project) };
+const withForms = async (
+  formspree: Formspree,
+  id: string,
+  title: string,
+): Promise<Target> => {
+  const { forms: inside } = await formspree.listForms({ project: id });
+  return { id, title, inside };
 };
 
 /**
@@ -70,7 +64,7 @@ const pick = async (formspree: Formspree): Promise<Target | undefined> => {
  */
 const named = async (formspree: Formspree, id: string): Promise<Target> => {
   const found = await optional(formspree.getProject(id));
-  return { id, title: found ? projects.line(found.project) : id };
+  return withForms(formspree, id, found ? projects.line(found.project) : id);
 };
 
 /**
@@ -148,129 +142,86 @@ const empty = async (
 };
 
 /**
- * Whether to go ahead: --yes says so, with --forms for a project that has
- * any; otherwise it's asked, naming the forms that would go.
+ * Deletes the project, and its forms first when the API says it has some.
+ * Resolves with the ids of the forms deleted. When the project can't be
+ * deleted it reports why, and rejects with AlreadyReported.
  */
-const agreed = async (
+const remove = async (
   args: DeleteArgs,
-  target: Target,
-  inside: readonly FormSummary[],
-): Promise<boolean> => {
-  if (args.yes) {
-    if (inside.length && !args.forms) {
-      throw new v1.UsageError(
-        `Project ${target.title} has ${count(inside)}. Pass --forms to delete them and their submissions too`,
-        {
-          code: 'CONFIRMATION_REQUIRED',
-          next: [
-            {
-              step: 'confirm_forms',
-              detail:
-                "Run the command again with --yes --forms. The project's forms and their submissions are deleted for good.",
-            },
-          ],
-        },
-      );
-    }
-    return true;
-  }
-
-  if (inside.length) {
-    console.error('');
-    console.error(`  ${target.title} has ${count(inside)}:`);
-    for (const form of inside) console.error(`  - ${forms.line(form)}`);
-    console.error('');
-  }
-  return prompt.session((p) =>
-    p.confirm({
-      message: inside.length
-        ? `Delete project ${target.title}, its ${count(inside)} and their submissions?`
-        : `Delete project ${target.title}?`,
-      initialValue: false,
-    }),
-  );
-};
-
-const report = (
-  args: DeleteArgs,
-  target: Target,
-  deleted: readonly string[],
-): void => {
-  v1.print(args, { deleted: target.id, forms: deleted }, () =>
-    log.success(`Project deleted: ${target.title}`),
-  );
-};
-
-const handler = v1.run(async (args: DeleteArgs, formspree) => {
-  const attended = prompt.interactive();
-  if (args.project === undefined && (args.json || !attended)) {
+  formspree: Formspree,
+  { id, title, inside }: Target,
+): Promise<{ forms: string[] }> => {
+  // The question names the forms, so a yes to it agrees to them. --yes
+  // skips the question, and agrees to them only with --forms.
+  if (args.yes && inside.length && !args.forms) {
     throw new v1.UsageError(
-      'Say which project to delete: formspree projects delete <project>',
-      {
-        code: 'MISSING_ARGUMENT',
-        next: [
-          {
-            step: 'list_projects',
-            detail: 'List the projects to find the one to delete, by its id.',
-            command: 'formspree projects list --json',
-          },
-        ],
-      },
-    );
-  }
-  if (!args.yes && !attended) {
-    throw new v1.UsageError(
-      'Pass --yes to delete a project when nobody can confirm it',
+      `Project ${title} has ${count(inside)}. Pass --forms to delete them and their submissions too`,
       {
         code: 'CONFIRMATION_REQUIRED',
         next: [
           {
-            step: 'confirm',
+            step: 'confirm_forms',
             detail:
-              'Run the command again with --yes. The project is deleted for good.',
+              "Run the command again with --yes --forms. The project's forms and their submissions are deleted for good.",
           },
         ],
       },
     );
-  }
-
-  const target =
-    args.project === undefined
-      ? await pick(formspree)
-      : await named(formspree, args.project);
-  if (!target) return;
-
-  const { forms: inside } = await formspree.listForms({ project: target.id });
-
-  if (!(await agreed(args, target, inside))) {
-    log.meta('Nothing deleted');
-    return;
   }
 
   // The API only deletes an empty project, so its forms go after the first
   // ask. That ask comes before any form goes, so a login or key that may
   // not delete the project is refused while the forms are all still there.
-  let refusal = await tryDelete(formspree, target.id);
+  let refusal = await tryDelete(formspree, id);
   let deleted: string[] = [];
   if (refusal && inside.length) {
     deleted = await empty(args, formspree, inside);
-    refusal = await tryDelete(formspree, target.id);
+    refusal = await tryDelete(formspree, id);
   }
-  if (refusal) refusal = await waitOut(formspree, target.id, refusal);
+  if (refusal) refusal = await waitOut(formspree, id, refusal);
 
   if (refusal) {
     v1.refused(args, refusal);
     if (!args.json && refusal.retryable) {
       console.error(
         `  Run ${log.variable(
-          `formspree projects delete ${target.id}`,
+          `formspree projects delete ${id}`,
         )} again in a moment.`,
       );
     }
-    return;
+    throw new AlreadyReported();
   }
-  report(args, target, deleted);
-});
+  return { forms: deleted };
+};
+
+const handler = v1.run((args: DeleteArgs, formspree) =>
+  deletion.run(args, args.project, {
+    noun: 'project',
+    find: {
+      step: 'list_projects',
+      detail: 'List the projects to find the one to delete, by its id.',
+      command: 'formspree projects list --json',
+    },
+    lost: 'The project is deleted for good.',
+    list: async () => (await formspree.listProjects()).projects,
+    pick: projects.pick,
+    chosen: (project) =>
+      withForms(formspree, project.id, projects.line(project)),
+    named: (id) => named(formspree, id),
+    above: ({ title, inside }) =>
+      inside.length
+        ? [
+            `${title} has ${count(inside)}:`,
+            ...inside.map((form) => `- ${forms.line(form)}`),
+          ]
+        : [],
+    question: ({ title, inside }) =>
+      inside.length
+        ? `Delete project ${title}, its ${count(inside)} and their submissions?`
+        : `Delete project ${title}?`,
+    delete: (target) => remove(args, formspree, target),
+  }),
+);
 
 export const command: Command<typeof builder> = {
   command: 'delete [project]',
