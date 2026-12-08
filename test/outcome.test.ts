@@ -51,7 +51,7 @@ describe('a command that does what was asked', () => {
   });
 
   it('ends with exit code 1 when what it found is a failure', async () => {
-    await outcome.run(() => ({ ...result, failed: true }))({ json: true });
+    await outcome.run(() => ({ ...result, exit: 1 }))({ json: true });
 
     expect(JSON.parse(output(console.log))).toEqual({ id: 'form_1' });
     expect(process.exitCode).toBe(1);

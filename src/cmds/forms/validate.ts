@@ -2,6 +2,7 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as log from '../../log.ts';
+import { EXIT } from '../../failure.ts';
 import { Failed } from '../../outcome.ts';
 import * as v1 from '../../v1.ts';
 
@@ -92,7 +93,7 @@ const handler = v1.run(async (args: ValidateArgs, formspree) => {
       }
       console.error('');
     },
-    failed: !result.valid,
+    exit: result.valid ? undefined : EXIT.failure,
   };
 });
 

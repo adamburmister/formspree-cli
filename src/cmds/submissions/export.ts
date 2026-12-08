@@ -4,6 +4,7 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
+import { EXIT } from '../../failure.ts';
 import { Failed } from '../../outcome.ts';
 import type { Result } from '../../outcome.ts';
 import * as spinner from '../../spinner.ts';
@@ -81,7 +82,7 @@ const result = (latest: SubmissionExport): Result => ({
       log.meta(`The export is still being made. Check on it: ${again}`);
     }
   },
-  failed: latest.status === 'error',
+  exit: latest.status === 'error' ? EXIT.failure : undefined,
 });
 
 /** Starts an export of the form's submissions, or checks on one. */

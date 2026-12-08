@@ -24,17 +24,14 @@ export interface Mode {
   key?: string | undefined;
 }
 
-/** What a command did. */
+/** How a command ends: what it did, or how it failed. */
 export interface Result {
   /** What --json prints. An API body is printed unchanged (docs/adr/0001). */
   json(): unknown;
-  /** Prints it for a person, on stdout. It can ask for more, as paging does. */
+  /** Prints it for a person. It can ask for more, as paging does. */
   text(): void | Promise<void>;
-  /**
-   * Whether what the command found is a failure, like a submission that is
-   * not valid. It ends with exit code 1.
-   */
-  failed?: boolean | undefined;
+  /** The exit code, when it is not 0. */
+  exit?: number | undefined;
 }
 
 /** Thrown to end a command with a failure that the CLI words itself. */
@@ -88,24 +85,31 @@ const detail = (line: string): void => {
   console.error(`  ${line}`);
 };
 
-/** Prints a failure that the CLI words itself, and sets its exit code. */
-export const failed = (mode: Mode, failure: Failure): void => {
-  exit(exitFor(failure.code));
+/** A failure that the CLI words itself, as how the command ends. */
+const failure = (said: Failure): Result => ({
+  json: () => body(said),
+  text: () => {
+    log.error(said.message);
+    const { details = [], next = [] } = said;
+    if (!details.length && !next.length) return;
+    console.error('');
 
-  if (mode.json) {
-    print(body(failure));
-    return;
-  }
+    for (const line of details) detail(line);
+    if (details.length) console.error('');
 
-  log.error(failure.message);
-  const { details = [], next = [] } = failure;
-  if (!details.length && !next.length) return;
-  console.error('');
+    steps.printOwn(next);
+  },
+  exit: exitFor(said.code),
+});
 
-  for (const line of details) detail(line);
-  if (details.length) console.error('');
-
-  steps.printOwn(next);
+/**
+ * Prints a bug in a command as --json reports it. yargs hands the bug to
+ * cli.ts, which can't wait for `run`, so this prints at once. The bug
+ * still ends the run, with its stack on stderr.
+ */
+export const unexpected = (bug: Error): void => {
+  print(body({ code: 'UNEXPECTED', message: bug.message }));
+  exit(exitFor('UNEXPECTED'));
 };
 
 /**
@@ -146,22 +150,23 @@ const problem = (status: number, data: unknown, withKey: boolean): void => {
   steps.print(body.next_steps, { withKey, stderr: true });
 };
 
-/** Prints what the API refused with, and sets the exit code for it. */
-const refused = (mode: Mode, { status, body }: Refused): void => {
-  if (!mode.json) {
-    problem(status, body, Boolean(mode.key));
-  } else if (isObject(body)) {
-    print(body);
-  } else {
-    failed(mode, {
-      code: 'REQUEST_FAILED',
-      message: `Request failed (${status})`,
-      retryable: status >= 500,
-      extra: { status },
-    });
-  }
-  exit(exitForStatus(status));
-};
+/** What the API refused with: its body as it came, when it is JSON. */
+const refused = (
+  { status, body: answer }: Refused,
+  withKey: boolean,
+): Result => ({
+  json: () =>
+    isObject(answer)
+      ? answer
+      : body({
+          code: 'REQUEST_FAILED',
+          message: `Request failed (${status})`,
+          retryable: status >= 500,
+          extra: { status },
+        }),
+  text: () => problem(status, answer, withKey),
+  exit: exitForStatus(status),
+});
 
 /** What there is to do about having no login the API will take. */
 export const notLoggedIn = (reason: string): Failure => ({
@@ -181,31 +186,29 @@ export const notLoggedIn = (reason: string): Failure => ({
 });
 
 /**
- * Prints why the credential was refused. With --json, the API's own 401 is
+ * Why the credential was refused. With --json, the API's own 401 is
  * printed as it came, when there is one.
  */
 const credentialRefused = (
-  mode: Mode,
   error: api.LoginRequired | api.InvalidKey,
-): void => {
-  const answer = error.response?.data;
-  if (mode.json && isObject(answer)) {
-    print(answer);
-    exit(EXIT.auth);
-  } else if (error instanceof api.LoginRequired) {
-    failed(mode, notLoggedIn(error.message));
-  } else {
-    failed(mode, {
-      code: 'INVALID_KEY',
-      message: error.message,
-      next: [
-        {
-          step: 'check_key',
-          detail: 'Check the --key flag or the FORMSPREE_API_KEY env variable.',
+): Result => {
+  const said = failure(
+    error instanceof api.LoginRequired
+      ? notLoggedIn(error.message)
+      : {
+          code: 'INVALID_KEY',
+          message: error.message,
+          next: [
+            {
+              step: 'check_key',
+              detail:
+                'Check the --key flag or the FORMSPREE_API_KEY env variable.',
+            },
+          ],
         },
-      ],
-    });
-  }
+  );
+  const answer = error.response?.data;
+  return isObject(answer) ? { ...said, json: () => answer } : said;
 };
 
 const requestFailed = ({ cause, endpoint }: RequestFailed): Failure => {
@@ -220,37 +223,33 @@ const requestFailed = ({ cause, endpoint }: RequestFailed): Failure => {
 };
 
 /**
- * Prints how a command failed, and sets its exit code. False for an error
- * it does not know: a bug, which is for the caller to throw.
+ * How a command that threw `error` ends. Undefined for an error it does
+ * not know: a bug, which is for the caller to throw.
  */
-const report = (mode: Mode, error: unknown): boolean => {
-  if (error instanceof Cancelled) {
-    // The prompt has already said so.
-    exit(EXIT.interrupted);
-  } else if (error instanceof Failed) {
-    failed(mode, error.failure);
-  } else if (error instanceof Unfinished) {
-    if (!report(mode, error.cause)) return false;
-    detail(error.note);
-  } else if (error instanceof Refused) {
-    refused(mode, error);
-  } else if (
-    error instanceof api.LoginRequired ||
-    error instanceof api.InvalidKey
-  ) {
-    credentialRefused(mode, error);
-  } else if (error instanceof RequestFailed) {
-    failed(mode, requestFailed(error));
-  } else {
-    return false;
+const ending = (mode: Mode, error: unknown): Result | undefined => {
+  if (error instanceof Failed) return failure(error.failure);
+  if (error instanceof Refused) return refused(error, Boolean(mode.key));
+  if (error instanceof api.LoginRequired || error instanceof api.InvalidKey) {
+    return credentialRefused(error);
   }
-  return true;
+  if (error instanceof RequestFailed) return failure(requestFailed(error));
+  return undefined;
+};
+
+/** Prints how a command ended, as JSON or as text, and sets its exit code. */
+const end = async (mode: Mode, result: Result): Promise<void> => {
+  if (mode.json) {
+    print(await result.json());
+  } else {
+    await result.text();
+  }
+  if (result.exit) exit(result.exit);
 };
 
 /**
  * Runs a command's handler and prints how it ended: the result it returns,
- * as JSON or as text, or the failure it throws. A handler that returns
- * nothing has said all it has to say.
+ * or the failure it throws. A handler that returns nothing has said all it
+ * has to say.
  */
 export const run =
   <A extends Mode>(
@@ -259,16 +258,18 @@ export const run =
   async (args: A): Promise<void> => {
     try {
       const result = await handler(args);
-      if (!result) return;
-      if (args.json) {
-        print(await result.json());
-      } else {
-        await result.text();
-      }
-      if (result.failed) exit(EXIT.failure);
+      if (result) await end(args, result);
     } catch (error) {
-      if (report(args, error)) return;
-      // A bug, which cli.ts reports with its own message.
-      throw error instanceof Unfinished ? error.cause : error;
+      const cause = error instanceof Unfinished ? error.cause : error;
+      if (cause instanceof Cancelled) {
+        // The prompt has already said so.
+        exit(EXIT.interrupted);
+      } else {
+        const result = ending(args, cause);
+        // A bug, which cli.ts reports with its own message.
+        if (!result) throw cause;
+        await end(args, result);
+      }
+      if (error instanceof Unfinished) detail(error.note);
     }
   };

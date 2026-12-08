@@ -13,6 +13,7 @@ import { command as submissions } from './cmds/submissions.ts';
 import { command as whoami } from './cmds/whoami.ts';
 import * as log from './log.ts';
 import * as outcome from './outcome.ts';
+import { Failed } from './outcome.ts';
 import * as terminal from './terminal.ts';
 import { commandOf, explain } from './usage.ts';
 import { version } from './version.ts';
@@ -110,9 +111,6 @@ const namesNoCommand = (): boolean => {
   return first === undefined || (words.length === 1 && groups.includes(first));
 };
 
-/** Thrown out of yargs once what it refused has been reported. */
-class Reported extends Error {}
-
 /**
  * The help for the command being run, read for what an error needs: its
  * line of usage, and the names of the options it takes.
@@ -139,11 +137,11 @@ const helpFacts = (): { usage: string | undefined; options: string[] } => {
 // prints JSON with --json. Naming no command at all still gets the help:
 // that's what was asked for, more or less.
 cli.fail((message, error) => {
-  // Something a command threw, not something about the command line.
+  // A bug in a command. yargs ignores what this throws, and parse()
+  // rejects with the bug itself, which ends the run with its stack.
   if (!message && error) {
-    if (!json) throw error;
-    outcome.failed({ json }, { code: 'UNEXPECTED', message: error.message });
-    throw new Reported();
+    if (json) outcome.unexpected(error);
+    return;
   }
 
   const { usage, options } = helpFacts();
@@ -153,25 +151,20 @@ cli.fail((message, error) => {
     cli.showHelp('error');
     console.error('');
   }
-  outcome.failed(
-    { json },
-    {
-      code: 'INVALID_USAGE',
-      message: explain(message, options, usage),
-      next: [
-        {
-          step: 'see_help',
-          detail: 'See what the command takes, with examples.',
-          command: `${command} --help`,
-        },
-      ],
-    },
-  );
-  throw new Reported();
+  throw new Failed({
+    code: 'INVALID_USAGE',
+    message: explain(message, options, usage),
+    next: [
+      {
+        step: 'see_help',
+        detail: 'See what the command takes, with examples.',
+        command: `${command} --help`,
+      },
+    ],
+  });
 });
 
-try {
+// What yargs refused is reported as a command's failure is.
+await outcome.run(async () => {
   await cli.parse();
-} catch (error) {
-  if (!(error instanceof Reported)) throw error;
-}
+})({ json });
