@@ -363,7 +363,7 @@ export const start = async ({
 
 /** How a login that was started earlier stands. */
 export type Completion =
-  | { status: 'logged_in'; login: Credentials | null }
+  | { status: 'logged_in'; login: Credentials }
   /** Not approved yet: `complete` can be run again. */
   | { status: 'pending'; waiting: PendingLogin }
   /** Nothing was started, or it was finished or given up on since. */
