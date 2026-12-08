@@ -6,12 +6,14 @@ import * as agent from './agent.ts';
 import * as api from './api.ts';
 import * as failure from './failure.ts';
 import type { Failure } from './failure.ts';
-import { UsageError } from './failure.ts';
+import { AlreadyReported, UsageError } from './failure.ts';
 import type { Formspree } from './formspree.ts';
-import { Refused, RequestFailed, AlreadyReported } from './formspree.ts';
+import { Refused, RequestFailed } from './formspree.ts';
 import * as http from './formspree/http.ts';
 import * as log from './log.ts';
+import { logIn } from './login.ts';
 import * as messages from './messages.ts';
+import * as oauth from './oauth.ts';
 import * as prompt from './prompt.ts';
 import type { NextStep, Problem } from './types.ts';
 import { errorCode, isObject } from './util.ts';
@@ -270,10 +272,29 @@ export const print = <T>(
   }
 };
 
-export type Connect = (
-  args: CommonArgs,
-  options: { offerLogin: boolean },
-) => Formspree;
+/**
+ * Asks to log in, in a terminal, when a request finds no login. Turned
+ * down, or failed, it ends the command with exit code 4.
+ */
+export const offerLogin: http.LoginOffer = async (error, endpoint) => {
+  const clientId = oauth.clientIdFor(endpoint);
+  if (!prompt.interactive() || !clientId) return false;
+
+  const agreed = await prompt.session((p) =>
+    p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
+  );
+  if (!agreed) {
+    messages.loginRequired(error.message);
+    process.exitCode = failure.EXIT.auth;
+    throw new AlreadyReported();
+  }
+  if (!(await logIn({ endpoint, clientId, stderr: true }))) {
+    throw new AlreadyReported();
+  }
+  return true;
+};
+
+export type Connect = (options: http.ConnectOptions) => Formspree;
 
 let connect: Connect = http.connect;
 
@@ -284,12 +305,16 @@ export const connectWith = (factory: Connect): void => {
 export const run =
   <A>(
     handler: (args: A, formspree: Formspree) => Promise<void>,
-    { offerLogin = true }: { offerLogin?: boolean } = {},
+    { offerLogin: offers = true }: { offerLogin?: boolean } = {},
   ) =>
   async (args: A): Promise<void> => {
     const common = args as CommonArgs;
+    const formspree = connect({
+      key: common.key,
+      offerLogin: offers && !common.json ? offerLogin : undefined,
+    });
     try {
-      await handler(args, connect(common, { offerLogin }));
+      await handler(args, formspree);
     } catch (error) {
       if (error instanceof prompt.Cancelled) {
         // The prompt has already said so.

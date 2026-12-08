@@ -1,16 +1,22 @@
 import * as api from '../api.ts';
 import type { ApiRequest, ApiResponse } from '../api.ts';
-import * as failure from '../failure.ts';
 import type { Formspree, Idempotent } from '../formspree.ts';
-import { Refused, RequestFailed, AlreadyReported } from '../formspree.ts';
-import { logIn } from '../login.ts';
+import { Refused, RequestFailed } from '../formspree.ts';
 import * as messages from '../messages.ts';
 import * as oauth from '../oauth.ts';
-import * as prompt from '../prompt.ts';
 
-export interface ConnectArgs {
+/**
+ * Offers a login to a request that found none. Resolves with true once
+ * there is a login to send the request again with.
+ */
+export type LoginOffer = (
+  error: api.LoginRequired,
+  endpoint: string,
+) => Promise<boolean>;
+
+export interface ConnectOptions {
   key?: string | undefined;
-  json?: boolean | undefined;
+  offerLogin?: LoginOffer | undefined;
 }
 
 const segment = (id: string): string => encodeURIComponent(id);
@@ -22,33 +28,10 @@ const idempotencyHeaders = ({ idempotencyKey }: Idempotent = {}):
 const replayed = (response: ApiResponse): boolean =>
   String(response.headers?.['idempotent-replayed']).toLowerCase() === 'true';
 
-const offerLogin = async (
-  args: ConnectArgs,
-  error: api.LoginRequired,
-  endpoint: string,
-): Promise<boolean> => {
-  const clientId = oauth.clientIdFor(endpoint);
-  if (args.json || !prompt.interactive() || !clientId) return false;
-
-  const agreed = await prompt.session((p) =>
-    p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
-  );
-  if (!agreed) {
-    messages.loginRequired(error.message);
-    process.exitCode = failure.EXIT.auth;
-    throw new AlreadyReported();
-  }
-
-  if (!(await logIn({ endpoint, clientId, stderr: true }))) {
-    throw new AlreadyReported();
-  }
-  return true;
-};
-
-export const connect = (
-  args: ConnectArgs,
-  { offerLogin: offers = true }: { offerLogin?: boolean } = {},
-): Formspree => {
+export const connect = ({
+  key,
+  offerLogin,
+}: ConnectOptions = {}): Formspree => {
   let first = true;
 
   const send = async <T>(
@@ -56,37 +39,39 @@ export const connect = (
     { anonymous = false }: { anonymous?: boolean } = {},
   ): Promise<ApiResponse<T>> => {
     const endpoint = oauth.endpoint();
-    const asks = first && offers;
+    // Only a command's first request offers a login. It is the one that
+    // finds there is none, and nothing is on the screen yet for the
+    // question to break into, such as a spinner.
+    const offer = first ? offerLogin : undefined;
     if (first) messages.usingEndpoint(endpoint, { stderr: true });
     first = false;
 
-    const attempt = (): Promise<ApiResponse<T>> =>
-      anonymous
-        ? api.anonymous<T>(endpoint, request)
-        : api.request<T>(endpoint, request, { key: api.apiKey(args.key) });
+    const attempt = async (): Promise<ApiResponse<T>> => {
+      try {
+        return anonymous
+          ? await api.anonymous<T>(endpoint, request)
+          : await api.request<T>(endpoint, request, { key: api.apiKey(key) });
+      } catch (error) {
+        if (
+          error instanceof api.LoginRequired ||
+          error instanceof api.InvalidKey
+        ) {
+          throw error;
+        }
+        throw new RequestFailed(endpoint, error);
+      }
+    };
 
     let response: ApiResponse<T>;
     try {
-      try {
-        response = await attempt();
-      } catch (error) {
-        const offered =
-          asks &&
-          error instanceof api.LoginRequired &&
-          (await offerLogin(args, error, endpoint));
-        if (!offered) throw error;
-        response = await attempt();
-      }
+      response = await attempt();
     } catch (error) {
-      if (
-        error instanceof api.LoginRequired ||
-        error instanceof api.InvalidKey ||
-        error instanceof AlreadyReported ||
-        error instanceof prompt.Cancelled
-      ) {
-        throw error;
-      }
-      throw new RequestFailed(endpoint, error);
+      const loggedIn =
+        offer &&
+        error instanceof api.LoginRequired &&
+        (await offer(error, endpoint));
+      if (!loggedIn) throw error;
+      response = await attempt();
     }
 
     if (response.status >= 200 && response.status < 300) return response;

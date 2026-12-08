@@ -1,4 +1,4 @@
-import { Cancelled } from './prompt.ts';
+import * as api from './api.ts';
 import type {
   AccountsResponse,
   CreateFormBody,
@@ -47,11 +47,10 @@ export interface Created<T> {
  * Each operation is named after the API's operationId and resolves with
  * the API body as it came, which --json prints unchanged (docs/adr/0001).
  *
- * An operation that fails rejects: with Refused when Formspree says no,
- * with RequestFailed when no answer came back, with api.LoginRequired or
- * api.InvalidKey when the credential is missing or refused, with
- * AlreadyReported when a login it offered was turned down or failed, or
- * with prompt.Cancelled when that offer was abandoned.
+ * An operation that fails rejects with a Failed: Refused when Formspree
+ * says no, RequestFailed when no answer came back, and api.LoginRequired
+ * or api.InvalidKey when the credential is missing or refused. A login
+ * offer that the runner passes in can also end it in its own way.
  */
 export interface Formspree {
   listAccounts(): Promise<AccountsResponse>;
@@ -120,19 +119,20 @@ export class RequestFailed extends Error {
   }
 }
 
-export class AlreadyReported extends Error {
-  constructor() {
-    super('AlreadyReported');
-    this.name = 'AlreadyReported';
-  }
-}
+export type Failed =
+  Refused | RequestFailed | api.LoginRequired | api.InvalidKey;
+
+export const failed = (error: unknown): error is Failed =>
+  error instanceof Refused ||
+  error instanceof RequestFailed ||
+  error instanceof api.LoginRequired ||
+  error instanceof api.InvalidKey;
 
 export const optional = async <T>(request: Promise<T>): Promise<T | null> => {
   try {
     return await request;
   } catch (error) {
-    if (error instanceof AlreadyReported || error instanceof Cancelled)
-      throw error;
-    return null;
+    if (failed(error)) return null;
+    throw error;
   }
 };

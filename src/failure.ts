@@ -166,3 +166,11 @@ export class UsageError extends Error {
     this.next = next;
   }
 }
+
+/** Ends a command whose failure is already printed, with its exit code set. */
+export class AlreadyReported extends Error {
+  constructor() {
+    super('AlreadyReported');
+    this.name = 'AlreadyReported';
+  }
+}

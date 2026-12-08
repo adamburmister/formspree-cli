@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AlreadyReported, Refused, RequestFailed } from '../src/formspree.ts';
+import { AlreadyReported } from '../src/failure.ts';
+import { Refused, RequestFailed } from '../src/formspree.ts';
 import { Cancelled } from '../src/prompt.ts';
 import * as v1 from '../src/v1.ts';
 import {
