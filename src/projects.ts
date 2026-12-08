@@ -49,11 +49,6 @@ export const details = (project: Project): layout.Pairs => {
   ];
 };
 
-/** Prints one project's details. */
-export const show = (project: Project): void => {
-  layout.rows(details(project));
-};
-
 /**
  * Asks which of `choices` is meant, with `message` saying what for.
  * Resolves with the project.

@@ -19,7 +19,7 @@ const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
     json: () => found,
     text: () => {
       layout.block([projects.line(found.project)]);
-      projects.show(found.project);
+      layout.rows(projects.details(found.project));
     },
   };
 });

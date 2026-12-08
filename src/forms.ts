@@ -81,11 +81,6 @@ export const details = (form: FormDetail): layout.Pairs => {
   ];
 };
 
-/** Prints one form's details. */
-export const show = (form: FormDetail): void => {
-  layout.rows(details(form));
-};
-
 const escape = (value: string): string =>
   value
     .replaceAll('&', '&amp;')
