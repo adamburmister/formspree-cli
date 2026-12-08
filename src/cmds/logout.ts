@@ -21,7 +21,7 @@ const handler = outcome.run(async (args: Args<typeof builder>) => {
   let found = false;
   let revokeFailed = false;
 
-  messages.usingEndpoint(endpoint, { stderr: args.json });
+  messages.usingEndpoint(endpoint, outcome.progress(args));
 
   try {
     // Revoke under the lock, so a concurrent refresh can't rotate the

@@ -820,13 +820,19 @@ describe('projects delete', () => {
       expect(output(console.log)).toContain(`Project deleted: ${TITLE}`);
     });
 
-    it('prints only what was deleted with --json', async () => {
+    it('prints only what was deleted with --json, and each form on stderr', async () => {
       await run(del, { project: ID, yes: true, forms: true, json: true });
 
       expect(JSON.parse(output(console.log))).toEqual({
         deleted: ID,
         forms: ['form_2pn3z4prqzza1', 'form_7kq4m7wvxh3c9'],
       });
+      expect(output(console.error)).toContain(
+        'Form deleted: Contact form (form_2pn3z4prqzza1)',
+      );
+      expect(output(console.error)).toContain(
+        'Form deleted: Newsletter (form_7kq4m7wvxh3c9)',
+      );
     });
 
     it('deletes no form when the project may not be deleted', async () => {

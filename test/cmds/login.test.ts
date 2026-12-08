@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as browser from '../../src/browser.ts';
+import * as spin from '../../src/spinner.ts';
 import { sleep } from '../../src/util.ts';
 import { command as cmd } from '../../src/cmds/login.ts';
 import { run, post } from '../helpers/v1.ts';
@@ -620,6 +621,18 @@ describe('a login handed over to someone else to approve', () => {
     expect(stored()['https://formspree.io'].access_token).toBe('fso_access_1');
     expect(fs.existsSync(pendingFile())).toBe(false);
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it('shows the wait on stderr with --json too', async () => {
+    serve({ polls: [() => tokenResponse()] });
+    await run(cmd, { json: true });
+    vi.mocked(spin.start).mockClear();
+
+    await run(cmd, { complete: true, json: true, wait: 60 });
+
+    expect(spin.start).toHaveBeenCalledWith(
+      'Waiting for you to approve in the browser',
+    );
   });
 
   it('says it is still waiting when the approval has not come, and can be run again', async () => {

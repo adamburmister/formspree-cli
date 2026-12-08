@@ -90,15 +90,12 @@ const handOver = async (
 
 /** Finishes a login that was handed over, once it has been approved. */
 const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
-  // With --json there's nobody watching a spinner.
-  const spinner = args.json
-    ? undefined
-    : spin.start('Waiting for you to approve in the browser');
+  const spinner = spin.start('Waiting for you to approve in the browser');
   const completion = await login.complete({
     endpoint,
     wait: args.wait ?? 60,
   });
-  spinner?.clear();
+  spinner.clear();
 
   switch (completion.status) {
     case 'logged_in':
@@ -174,7 +171,7 @@ const handler = outcome.run(async (args: LoginArgs) => {
     });
   }
 
-  messages.usingEndpoint(endpoint, { stderr: args.json });
+  messages.usingEndpoint(endpoint, outcome.progress(args));
 
   if (args.complete) return finish(args, endpoint);
 

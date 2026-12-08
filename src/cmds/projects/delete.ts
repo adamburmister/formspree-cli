@@ -6,6 +6,7 @@ import * as forms from '../../forms.ts';
 import { optional, Refused } from '../../formspree.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
+import * as outcome from '../../outcome.ts';
 import { Failed, Unfinished } from '../../outcome.ts';
 import * as projects from '../../projects.ts';
 import * as spinner from '../../spinner.ts';
@@ -116,9 +117,9 @@ const waitOut = async (
  * how far it got.
  */
 const empty = async (
-  args: DeleteArgs,
   formspree: Formspree,
   inside: readonly FormSummary[],
+  say: log.Print,
 ): Promise<string[]> => {
   const deleted: string[] = [];
 
@@ -132,7 +133,7 @@ const empty = async (
       );
     }
     deleted.push(form.id);
-    if (!args.json) log.success(`Form deleted: ${forms.line(form)}`);
+    log.success(`Form deleted: ${forms.line(form)}`, say);
   }
   return deleted;
 };
@@ -144,9 +145,9 @@ const empty = async (
  * refusal says to.
  */
 const remove = async (
-  args: DeleteArgs,
   formspree: Formspree,
   { id, inside }: Target,
+  say: log.Print,
 ): Promise<{ forms: string[] }> => {
   // The API only deletes an empty project, so its forms go after the first
   // ask. That ask comes before any form goes, so a login or key that may
@@ -154,7 +155,7 @@ const remove = async (
   let refusal = await tryDelete(formspree, id);
   let deleted: string[] = [];
   if (refusal && inside.length) {
-    deleted = await empty(args, formspree, inside);
+    deleted = await empty(formspree, inside, say);
     refusal = await tryDelete(formspree, id);
   }
   if (refusal) refusal = await waitOut(formspree, id, refusal);
@@ -208,7 +209,7 @@ const handler = v1.run((args: DeleteArgs, formspree) =>
         ],
       });
     },
-    delete: (target) => remove(args, formspree, target),
+    delete: (target) => remove(formspree, target, outcome.progress(args)),
   }),
 );
 

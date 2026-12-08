@@ -233,3 +233,19 @@ describe('json', () => {
     expect(outcome.json(['forms', 'list'])).toBe(false);
   });
 });
+
+describe('progress', () => {
+  it('goes to stdout for a person', () => {
+    outcome.progress({})('Form deleted');
+
+    expect(output(console.log)).toBe('Form deleted');
+    expect(output(console.error)).toBe('');
+  });
+
+  it('goes to stderr with --json, which keeps stdout for the result', () => {
+    outcome.progress({ json: true })('Form deleted');
+
+    expect(output(console.error)).toBe('Form deleted');
+    expect(output(console.log)).toBe('');
+  });
+});

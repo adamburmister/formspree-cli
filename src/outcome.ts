@@ -15,8 +15,8 @@ import { errorCode, isObject } from './util.ts';
  * How a command ends. A command says what happened: it returns a result,
  * or it throws a failure. This module alone decides how that ending is
  * printed, as JSON or as text, on stdout or stderr, and with which exit
- * code. What a command prints while it works, like a spinner, is decided
- * where it is printed.
+ * code. It also decides where a command's progress lines go, so that with
+ * --json stdout holds the result and nothing else.
  */
 
 /** What every command is given that decides how it ends. */
@@ -25,6 +25,13 @@ export interface Mode {
   /** The --key flag. The steps that a refusal names need it too. */
   key?: string | undefined;
 }
+
+/**
+ * Where a command prints what it says while it works: stdout for a
+ * person, stderr with --json, which keeps stdout for the result.
+ */
+export const progress = (mode: Mode): log.Print =>
+  mode.json ? console.error : console.log;
 
 /**
  * How a command ends: what it did, or how it failed. Only the half for the
