@@ -274,7 +274,7 @@ These scripts are available:
 
 - `npm test` runs the tests with vitest.
 - `npm run typecheck` finds type errors in the source and in the tests.
-- `npm run build` compiles `src/` to `dist/`. npm publishes `dist/`. `npm pack` and `npm publish` run the build first.
+- `npm run build` bundles `src/` into `dist/` with `vp pack` from [Vite+](https://viteplus.dev/guide/pack). The `pack` block in `vite.config.ts` holds its configuration. npm publishes `dist/`. `npm pack` and `npm publish` run the build first.
 - `npm run format` formats all files with Prettier.
 - `npm run openapi` saves the production API's OpenAPI document to `test/helpers/openapi.json`. The command tests run on a fake Formspree, and the fake fails a test when it sends a body that this document does not allow. Run the script when the API changes, and commit the file.
 - `npm run release` publishes a new version.
