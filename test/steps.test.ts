@@ -135,6 +135,20 @@ describe('print', () => {
     expect(boxed(framed)).not.toContain('templates');
   });
 
+  it('leaves out a step whose id names a property every object has', () => {
+    const { framed } = answerPrompts();
+
+    print([agentStep('constructor', 'Build something'), verify]);
+
+    expect(boxed(framed)).toBe(
+      [
+        '- Verify the notification address',
+        `  ${verify.detail}`,
+        '  https://formspree.io/account',
+      ].join('\n'),
+    );
+  });
+
   it('draws no box when no step is left to show', () => {
     const { framed } = answerPrompts();
 

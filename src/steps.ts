@@ -15,39 +15,43 @@ interface Commands {
  * commands do the same. A step with no entry here is not shown. Either the
  * CLI has no command for it, or its output already does it: the HTML that
  * `forms create` prints is the wire_endpoint step.
+ *
+ * A Map, so that an id such as `constructor` finds nothing.
  */
-const AGENT_STEPS: Record<string, (project: string) => Commands> = {
-  // Sent to a login that lacks a scope, never to a key. A login asks for
-  // every scope the CLI's commands need, so a new one has it.
-  request_scope: () => ({
-    title: 'Log in again to approve the missing access',
-    commands: ['formspree login'],
+const AGENT_STEPS = new Map<string, (project: string) => Commands>(
+  Object.entries({
+    // Sent to a login that lacks a scope, never to a key. A login asks for
+    // every scope the CLI's commands need, so a new one has it.
+    request_scope: () => ({
+      title: 'Log in again to approve the missing access',
+      commands: ['formspree login'],
+    }),
+    list_resources: () => ({
+      title: 'List the projects and forms that you can use',
+      commands: ['formspree projects list', 'formspree forms list'],
+    }),
+    list_accounts: () => ({
+      title: 'List the accounts that you can use',
+      commands: ['formspree whoami'],
+    }),
+    list_projects: () => ({
+      title: 'List the projects that you can use',
+      commands: ['formspree projects list'],
+    }),
+    list_forms: () => ({
+      title: 'List the forms that you can use',
+      commands: ['formspree forms list'],
+    }),
+    list_submissions: () => ({
+      title: "List the form's submissions",
+      commands: ['formspree submissions list <form>'],
+    }),
+    create_form: (project: string) => ({
+      title: 'Add a form to the project',
+      commands: [`formspree forms create --project ${project}`],
+    }),
   }),
-  list_resources: () => ({
-    title: 'List the projects and forms that you can use',
-    commands: ['formspree projects list', 'formspree forms list'],
-  }),
-  list_accounts: () => ({
-    title: 'List the accounts that you can use',
-    commands: ['formspree whoami'],
-  }),
-  list_projects: () => ({
-    title: 'List the projects that you can use',
-    commands: ['formspree projects list'],
-  }),
-  list_forms: () => ({
-    title: 'List the forms that you can use',
-    commands: ['formspree forms list'],
-  }),
-  list_submissions: () => ({
-    title: "List the form's submissions",
-    commands: ['formspree submissions list <form>'],
-  }),
-  create_form: (project) => ({
-    title: 'Add a form to the project',
-    commands: [`formspree forms create --project ${project}`],
-  }),
-};
+);
 
 /**
  * A step's lines in the box. A user's step is the API's title, its detail
@@ -62,7 +66,7 @@ const lines = (step: NextStep, project: string): string[] => {
       ...(step.url ? [`  ${chalk.cyan(step.url)}`] : []),
     ];
   }
-  const shown = AGENT_STEPS[step.step]?.(project);
+  const shown = AGENT_STEPS.get(step.step)?.(project);
   if (!shown) return [];
   return [
     `- ${shown.title}`,
