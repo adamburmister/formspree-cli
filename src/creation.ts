@@ -24,20 +24,17 @@ export const interactiveOption = <T>(yargs: Argv<T>) =>
  * Whether a create should ask for its values: none of the options that
  * say what the new thing is were passed, and someone is there to answer.
  * --json and --no-interactive turn it off, as does a script's stdin.
- * Options that only say where it goes (a project, an account) aren't in
- * `contents`: they answer their own question and leave the rest to be
- * asked.
+ * Options that only say where it goes (its placement: a project, an
+ * account) don't count: they answer their own question and leave the
+ * rest to be asked.
  *
- * @param contents The values of the options that say what is created
+ * @param given Whether an option that says what is created was passed
  */
 export const asks = (
   args: { interactive?: boolean | undefined; json?: boolean | undefined },
-  contents: readonly unknown[],
+  given: boolean,
 ): boolean =>
-  args.interactive !== false &&
-  !args.json &&
-  prompt.interactive() &&
-  contents.every((value) => value === undefined);
+  args.interactive !== false && !args.json && prompt.interactive() && !given;
 
 /**
  * What a create answered, as a result: the API's body for --json, and

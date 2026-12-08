@@ -2,13 +2,14 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
+import * as contents from '../../forms/contents.ts';
 import * as log from '../../log.ts';
 import { Failed } from '../../outcome.ts';
 import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  forms
-    .bodyOptions(runner.options(yargs))
+  contents
+    .options(runner.options(yargs))
     .positional('form', {
       type: 'string',
       demandOption: true,
@@ -20,7 +21,7 @@ const builder = (yargs: Argv) =>
     });
 
 const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
-  const data = forms.body(args);
+  const data = contents.body(args);
   if (!Object.keys(data).length) {
     throw new Failed({
       code: 'INVALID_USAGE',

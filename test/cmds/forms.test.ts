@@ -1284,7 +1284,31 @@ describe('forms create, asking', () => {
   });
 
   it.each([
-    ['an option is given', () => ({ email: ['team@acme.example'] })],
+    ['--form-key', { formKey: 'contact' }],
+    ['--email', { email: ['team@acme.example'] }],
+    ['--webhook', { webhook: 'https://acme.example/hook' }],
+    ['--app', { app: ['slack'] }],
+    ['--redirect', { redirect: 'https://acme.example/thanks' }],
+    ['--recaptcha', { recaptcha: true }],
+    ['--no-recaptcha', { recaptcha: false }],
+    ['--stdin', { stdin: true }],
+  ])('asks nothing when %s gives some of the contents', async (_case, args) => {
+    seed({});
+    // What --stdin reads: fd 0, which a test has no input on.
+    const read = fs.readFileSync;
+    vi.spyOn(fs, 'readFileSync').mockImplementation(((
+      file: fs.PathOrFileDescriptor,
+      ...rest: [BufferEncoding]
+    ) => (file === 0 ? '{}' : read(file, ...rest))) as typeof fs.readFileSync);
+    const { asked } = answerPrompts([]);
+
+    await run(create, args);
+
+    expect(asked).toEqual([]);
+    expect(operations()).toEqual(['createForm']);
+  });
+
+  it.each([
     ['--from is given', () => ({ from: jsonFile({ name: 'From the file' }) })],
     ['--no-interactive is given', () => ({ interactive: false })],
     ['--json is given', () => ({ json: true })],
