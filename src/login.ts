@@ -10,9 +10,10 @@ import type { Print } from './log.ts';
 import * as oauth from './oauth.ts';
 import type { DeviceCode, TokenResponse } from './oauth.ts';
 import { OAuthError } from './oauth.ts';
-import { Failed } from './outcome.ts';
+import { Failed, notLoggedIn } from './outcome.ts';
 import * as pending from './pending.ts';
 import type { PendingLogin } from './pending.ts';
+import * as prompt from './prompt.ts';
 import * as spin from './spinner.ts';
 import { errorCode } from './util.ts';
 
@@ -312,6 +313,27 @@ export const logIn = async ({
     spinner?.clear();
     throw new Failed(describe(error, endpoint));
   }
+};
+
+/**
+ * Asks to log in, in a terminal, when a request finds no login. Resolves
+ * with true once logged in, and with false when there is nobody to ask
+ * or no client to log in with. Turned down, it ends the command with exit
+ * code 4. A login that fails ends it with that failure.
+ */
+export const offer = async (
+  error: api.LoginRequired,
+  endpoint: string,
+): Promise<boolean> => {
+  const clientId = oauth.clientIdFor(endpoint);
+  if (!prompt.interactive() || !clientId) return false;
+
+  const agreed = await prompt.session((p) =>
+    p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
+  );
+  if (!agreed) throw new Failed(notLoggedIn(error.message));
+  await logIn({ endpoint, clientId, stderr: true });
+  return true;
 };
 
 /**

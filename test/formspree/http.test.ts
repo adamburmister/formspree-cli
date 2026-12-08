@@ -5,9 +5,9 @@ import * as browser from '../../src/browser.ts';
 import type { Formspree } from '../../src/formspree.ts';
 import { optional, Refused, RequestFailed } from '../../src/formspree.ts';
 import { connect } from '../../src/formspree/http.ts';
+import { offer } from '../../src/login.ts';
 import { Failed } from '../../src/outcome.ts';
 import { Cancelled } from '../../src/prompt.ts';
-import * as v1 from '../../src/v1.ts';
 import { sleep } from '../../src/util.ts';
 import { CTRL_C, answerPrompts, setTTY, unsetTTY } from '../helpers/clack.ts';
 import {
@@ -452,7 +452,7 @@ describe('an operation that finds no login, in a terminal', () => {
     const { asked } = answerPrompts([true]);
 
     await expect(
-      connect({ offerLogin: v1.offerLogin }).listProjects(),
+      connect({ offerLogin: offer }).listProjects(),
     ).resolves.toEqual(listed);
 
     expect(asked).toEqual([QUESTION]);
@@ -467,7 +467,7 @@ describe('an operation that finds no login, in a terminal', () => {
     answerPrompts([]);
 
     await expect(
-      connect({ offerLogin: v1.offerLogin }).listProjects(),
+      connect({ offerLogin: offer }).listProjects(),
     ).resolves.toEqual(listed);
   });
 
@@ -475,7 +475,7 @@ describe('an operation that finds no login, in a terminal', () => {
     serveLogin();
     answerPrompts([true]);
 
-    await connect({ offerLogin: v1.offerLogin }).listProjects();
+    await connect({ offerLogin: offer }).listProjects();
 
     expect(output(console.error)).toContain(LINK);
     expect(output(console.error)).toContain('Logged in');
@@ -487,7 +487,7 @@ describe('an operation that finds no login, in a terminal', () => {
     serveLogin();
     answerPrompts([true]);
 
-    await connect({ offerLogin: v1.offerLogin }).listProjects();
+    await connect({ offerLogin: offer }).listProjects();
 
     expect(browser.open).toHaveBeenCalledWith(LINK);
     expect(browser.available).toHaveBeenCalledWith(process.stderr);
@@ -498,7 +498,7 @@ describe('an operation that finds no login, in a terminal', () => {
     serveLogin();
     answerPrompts([false]);
 
-    const stopped = connect({ offerLogin: v1.offerLogin }).listProjects();
+    const stopped = connect({ offerLogin: offer }).listProjects();
 
     await expect(stopped).rejects.toThrow(Failed);
     await expect(stopped).rejects.toMatchObject({
@@ -517,9 +517,9 @@ describe('an operation that finds no login, in a terminal', () => {
     serveLogin();
     const { cancel } = answerPrompts([CTRL_C]);
 
-    await expect(
-      connect({ offerLogin: v1.offerLogin }).listProjects(),
-    ).rejects.toThrow(Cancelled);
+    await expect(connect({ offerLogin: offer }).listProjects()).rejects.toThrow(
+      Cancelled,
+    );
 
     expect(post).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
@@ -531,7 +531,7 @@ describe('an operation that finds no login, in a terminal', () => {
     answerPrompts([true]);
 
     await expect(
-      connect({ offerLogin: v1.offerLogin }).listProjects(),
+      connect({ offerLogin: offer }).listProjects(),
     ).rejects.toMatchObject({
       failure: {
         code: 'LOGIN_DENIED',
@@ -553,7 +553,7 @@ describe('an operation that finds no login, in a terminal', () => {
     const { asked } = answerPrompts([true]);
 
     await expect(
-      connect({ offerLogin: v1.offerLogin }).listProjects(),
+      connect({ offerLogin: offer }).listProjects(),
     ).resolves.toEqual(listed);
 
     expect(asked).toEqual([
@@ -570,7 +570,7 @@ describe('an operation that finds no login, in a terminal', () => {
     const { asked } = answerPrompts([true]);
 
     await expect(
-      optional(connect({ offerLogin: v1.offerLogin }).getProject(project.id)),
+      optional(connect({ offerLogin: offer }).getProject(project.id)),
     ).resolves.toEqual({ project });
 
     expect(asked).toEqual([QUESTION]);
@@ -581,7 +581,7 @@ describe('an operation that finds no login, in a terminal', () => {
     answerPrompts([false]);
 
     await expect(
-      optional(connect({ offerLogin: v1.offerLogin }).getProject(project.id)),
+      optional(connect({ offerLogin: offer }).getProject(project.id)),
     ).rejects.toThrow(Failed);
   });
 
@@ -595,7 +595,7 @@ describe('an operation that finds no login, in a terminal', () => {
     );
     serveLogin();
     const { asked } = answerPrompts([true]);
-    const formspree = connect({ offerLogin: v1.offerLogin });
+    const formspree = connect({ offerLogin: offer });
 
     await formspree.listProjects();
     await expect(formspree.listProjects()).rejects.toThrow(api.LoginRequired);
@@ -620,21 +620,21 @@ describe('an operation that finds no login, in a terminal', () => {
     it('off a terminal', async () => {
       setTTY(false);
 
-      await notOffered(connect({ offerLogin: v1.offerLogin }));
+      await notOffered(connect({ offerLogin: offer }));
     });
 
     it('on a server the CLI has no client id for', async () => {
       vi.unstubAllEnvs();
       vi.stubEnv('FORMSPREE_API_URL', 'https://review.formspree.io');
 
-      await notOffered(connect({ offerLogin: v1.offerLogin }));
+      await notOffered(connect({ offerLogin: offer }));
     });
 
     it('for an API key the server rejects', async () => {
       answer(401, problem(401, 'This API key was revoked.'));
 
       await notOffered(
-        connect({ key: 'fsk_revoked', offerLogin: v1.offerLogin }),
+        connect({ key: 'fsk_revoked', offerLogin: offer }),
         api.InvalidKey,
       );
     });
