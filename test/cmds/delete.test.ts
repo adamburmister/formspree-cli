@@ -186,6 +186,22 @@ describe.each(kinds)('$noun delete', (kind) => {
     expect(process.exitCode).toBe(2);
   });
 
+  // --json is for a program to read, so it never asks, like the picker.
+  it('asks for --yes with --json, in a terminal too', async () => {
+    setTTY(true);
+    const { asked } = answerPrompts([]);
+
+    await named({ json: true });
+
+    expect(asked).toEqual([]);
+    expect(formspree.calls).toEqual([]);
+    expect(JSON.parse(output(console.log)).error.code).toBe(
+      'CONFIRMATION_REQUIRED',
+    );
+    expect(left()).toBe(1);
+    expect(process.exitCode).toBe(2);
+  });
+
   // An empty id, as from a script's unset variable, is an id: it isn't
   // taken as no id, and it doesn't end the command in silence.
   it('takes an empty id as an id, so asks for --yes', async () => {

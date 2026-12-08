@@ -84,8 +84,8 @@ const agreed = async <C extends { id: string }, T extends Target>(
 
 /**
  * Deletes the one with `id`, or with no id, one picked from a list. It asks
- * first unless --yes says not to. Where nobody can pick or answer, it
- * refuses before any request. Resolves with what was deleted, or with
+ * first unless --yes says not to. Where nobody can pick or answer, or
+ * with --json, it refuses before any request. Resolves with what was deleted, or with
  * nothing when it has said why nothing was.
  */
 export const run = async <C extends { id: string }, T extends Target>(
@@ -94,16 +94,17 @@ export const run = async <C extends { id: string }, T extends Target>(
   resource: Deletable<C, T>,
 ): Promise<Result | void> => {
   const { noun } = resource;
-  const attended = prompt.interactive();
+  // --json is for a program to read, so it never asks, even in a terminal.
+  const asks = !args.json && prompt.interactive();
 
-  if (id === undefined && (args.json || !attended)) {
+  if (id === undefined && !asks) {
     throw new Failed({
       code: 'MISSING_ARGUMENT',
       message: `Say which ${noun} to delete: formspree ${noun}s delete <${noun}>`,
       next: [resource.find],
     });
   }
-  if (!args.yes && !attended) {
+  if (!args.yes && !asks) {
     throw new Failed({
       code: 'CONFIRMATION_REQUIRED',
       message: `Pass --yes to delete a ${noun} when nobody can confirm it`,
