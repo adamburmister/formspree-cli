@@ -134,7 +134,9 @@ const checkSecrets = (config: unknown): void => {
 
 /**
  * The configuration with each $NAME replaced by that variable's value.
- * Variables that aren't defined are reported together.
+ * Variables that aren't defined are reported together. The text already
+ * parses, so every $NAME is inside a JSON string: each value goes in
+ * escaped, so a quote or a backslash in it stays part of that string.
  */
 const withSecrets = (raw: string): unknown => {
   const undefinedEnvRefs: string[] = [];
@@ -142,7 +144,7 @@ const withSecrets = (raw: string): unknown => {
     /\$([A-Za-z0-9_]+)/gi,
     (_match, variableName: string) => {
       const value = process.env[variableName];
-      if (value) return value;
+      if (value) return JSON.stringify(value).slice(1, -1);
       undefinedEnvRefs.push(variableName);
       return 'undefined';
     },
