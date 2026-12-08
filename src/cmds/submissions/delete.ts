@@ -1,6 +1,7 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as deletion from '../../deletion.ts';
 import * as forms from '../../forms.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
@@ -43,86 +44,34 @@ const pickForm = async (formspree: Formspree): Promise<string | undefined> => {
   return form.id;
 };
 
-/**
- * Asks which submission to delete, for when no id was given: first the
- * form, unless --form names it, then one of its newest submissions.
- * Resolves with undefined when there's nothing to pick.
- */
-const pick = async (
-  args: DeleteArgs,
-  formspree: Formspree,
-): Promise<string | undefined> => {
-  if (args.json || !prompt.interactive()) {
-    throw new v1.UsageError(
-      'Say which submission to delete: formspree submissions delete <submission>',
-      {
-        code: 'MISSING_ARGUMENT',
-        next: [
-          {
-            step: 'list_submissions',
-            detail:
-              "List a form's submissions to find the one to delete, by its id.",
-            command: 'formspree submissions list <form> --json',
-          },
-        ],
-      },
-    );
-  }
+const handler = v1.run((args: DeleteArgs, formspree) =>
+  deletion.run(args, args.submission, {
+    noun: 'submission',
+    find: {
+      step: 'list_submissions',
+      detail: "List a form's submissions to find the one to delete, by its id.",
+      command: 'formspree submissions list <form> --json',
+    },
+    lost: 'The submission is deleted for good.',
+    // The form first, unless --form names it, then its newest submissions.
+    list: async () => {
+      const form = args.form ?? (await pickForm(formspree));
+      if (!form) return undefined;
 
-  const form = args.form ?? (await pickForm(formspree));
-  if (!form) return undefined;
-
-  const listed = await formspree.listSubmissions({
-    form,
-    limit: submissions.PAGE_SIZE,
-    content: true,
-  });
-
-  if (!listed.submissions.length) {
-    log.meta('No submissions to delete');
-    return undefined;
-  }
-
-  return prompt.session((p) =>
-    submissions.pick(p, 'Submission to delete', listed.submissions),
-  );
-};
-
-const handler = v1.run(async (args: DeleteArgs, formspree) => {
-  const id = args.submission ?? (await pick(args, formspree));
-  if (!id) return;
-
-  if (!args.yes) {
-    if (!prompt.interactive()) {
-      throw new v1.UsageError(
-        'Pass --yes to delete a submission when nobody can confirm it',
-        {
-          code: 'CONFIRMATION_REQUIRED',
-          next: [
-            {
-              step: 'confirm',
-              detail:
-                'Run the command again with --yes. The submission is deleted for good.',
-            },
-          ],
-        },
-      );
-    }
-    const agreed = await prompt.session((p) =>
-      p.confirm({ message: `Delete submission ${id}?`, initialValue: false }),
-    );
-    if (!agreed) {
-      log.meta('Nothing deleted');
-      return;
-    }
-  }
-
-  await formspree.deleteSubmission(id);
-
-  v1.print(args, { deleted: id }, () =>
-    log.success(`Submission deleted: ${id}`),
-  );
-});
+      const listed = await formspree.listSubmissions({
+        form,
+        limit: submissions.PAGE_SIZE,
+        content: true,
+      });
+      return listed.submissions;
+    },
+    pick: submissions.pick,
+    chosen: ({ id }) => ({ id, title: id }),
+    named: (id) => ({ id, title: id }),
+    question: ({ id }) => `Delete submission ${id}?`,
+    delete: ({ id }) => formspree.deleteSubmission(id),
+  }),
+);
 
 export const command: Command<typeof builder> = {
   command: 'delete [submission]',

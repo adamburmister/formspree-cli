@@ -230,16 +230,19 @@ export const list = async (
   }
 };
 
-/** Asks which of `choices` is meant. Resolves with its id. */
+/**
+ * Asks which of `choices` is meant, with `message` saying what for.
+ * Resolves with the submission.
+ */
 export const pick = (
   p: Prompts,
   message: string,
   choices: readonly Submission[],
-): Promise<string> =>
-  p.select<string>({
+): Promise<Submission> =>
+  p.select<Submission>({
     message,
     options: choices.map((submission) => ({
-      value: submission.id,
+      value: submission,
       label: [when(submission.created_at), preview(submission)]
         .filter(Boolean)
         .join('  '),
