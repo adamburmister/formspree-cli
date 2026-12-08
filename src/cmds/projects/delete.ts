@@ -62,7 +62,7 @@ const withForms = async (
  * read. When it can't, the id stands in: listing its forms comes next,
  * and says what's wrong with the id if anything is.
  */
-const named = async (formspree: Formspree, id: string): Promise<Target> => {
+const byId = async (formspree: Formspree, id: string): Promise<Target> => {
   const found = await optional(formspree.getProject(id));
   return withForms(formspree, id, found ? projects.line(found.project) : id);
 };
@@ -207,7 +207,7 @@ const handler = v1.run((args: DeleteArgs, formspree) =>
     pick: projects.pick,
     chosen: (project) =>
       withForms(formspree, project.id, projects.line(project)),
-    named: (id) => named(formspree, id),
+    named: (id) => byId(formspree, id),
     above: ({ title, inside }) =>
       inside.length
         ? [

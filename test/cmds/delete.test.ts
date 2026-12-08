@@ -179,6 +179,20 @@ describe.each(kinds)('$noun delete', (kind) => {
     expect(process.exitCode).toBe(2);
   });
 
+  // An empty id, as from a script's unset variable, is an id: it isn't
+  // taken as no id, and it doesn't end the command in silence.
+  it('takes an empty id as an id, so asks for --yes', async () => {
+    setTTY(false);
+
+    await run(kind.command, { [kind.positional]: '', json: true } as never);
+
+    expect(formspree.calls).toEqual([]);
+    expect(JSON.parse(output(console.log)).error.code).toBe(
+      'CONFIRMATION_REQUIRED',
+    );
+    expect(process.exitCode).toBe(2);
+  });
+
   it('lists what to pick from, asks, then deletes', async () => {
     setTTY(true);
     const { asked } = answerPrompts(['', true]);
