@@ -1,4 +1,5 @@
-import type { Argv, InferredOptionTypes } from 'yargs';
+import type { Argv } from 'yargs';
+import type { Parsed } from '../command.ts';
 import * as input from '../input.ts';
 import * as prompt from '../prompt.ts';
 import type { Prompts } from '../prompt.ts';
@@ -39,17 +40,8 @@ const OPTIONS = {
   },
 } as const;
 
-type Parsed = InferredOptionTypes<typeof OPTIONS>;
-
-/** `form-key` as `formKey`: the name yargs also gives an option. */
-type Camel<S extends string> = S extends `${infer Head}-${infer Tail}`
-  ? `${Head}${Capitalize<Camel<Tail>>}`
-  : S;
-
 /** What the content options parse to, under the names a handler reads. */
-export type Contents = {
-  [K in keyof Parsed & string as Camel<K>]?: Parsed[K];
-};
+export type Contents = Parsed<typeof OPTIONS>;
 
 /** What a command that takes the content options is given. */
 type ContentArgs = Contents & input.Source;

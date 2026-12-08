@@ -4,7 +4,7 @@ import { withExamples } from '../../command.ts';
 import * as creation from '../../creation.ts';
 import * as forms from '../../forms.ts';
 import * as contents from '../../forms/contents.ts';
-import { optional } from '../../formspree.ts';
+import * as placement from '../../forms/placement.ts';
 import type { Created, Formspree } from '../../formspree.ts';
 import * as layout from '../../layout.ts';
 import * as prompt from '../../prompt.ts';
@@ -14,39 +14,26 @@ import type { CreateFormBody, FormResponse } from '../../types.ts';
 import type { Result } from '../../outcome.ts';
 
 const builder = (yargs: Argv) =>
-  contents
-    .options(
-      creation.interactiveOption(
-        creation.idempotencyOption(runner.options(yargs)),
-      ),
-    )
-    .positional('name', {
-      type: 'string',
-      describe: "The form's name",
-    })
-    .option('project', {
-      type: 'string',
-      describe: 'The project to create it in, by its id',
-    })
-    .option('project-name', {
-      type: 'string',
-      describe:
-        'The project to create it in, by name. Made if missing. Without either, the form lands in "Default Project"',
-    })
-    .option('account', {
-      type: 'string',
-      describe:
-        'The account to create it on, by its acct_ id. Needed only when you can use several',
-    })
-    .conflicts('project', ['project-name', 'account']);
+  placement.options(
+    contents
+      .options(
+        creation.interactiveOption(
+          creation.idempotencyOption(runner.options(yargs)),
+        ),
+      )
+      .positional('name', {
+        type: 'string',
+        describe: "The form's name",
+      }),
+  );
 
 type CreateArgs = Args<typeof builder>;
 
 const send = (args: CreateArgs, formspree: Formspree) => {
-  const data: CreateFormBody = contents.body(args);
-  if (args.project !== undefined) data.project_id = args.project;
-  if (args.projectName !== undefined) data.project = args.projectName;
-  if (args.account !== undefined) data.account_id = args.account;
+  const data: CreateFormBody = {
+    ...contents.body(args),
+    ...placement.body(args),
+  };
   return formspree.createForm(data, { idempotencyKey: args.idempotencyKey });
 };
 
@@ -78,23 +65,11 @@ const handler = runner.run(async (args: CreateArgs, formspree) => {
     return show(args, await send(args, formspree));
   }
 
-  const { accounts } = await formspree.listAccounts();
-
-  // The projects are only for the project question. A login that can't
-  // list them can still name one.
-  const placed = args.project !== undefined || args.projectName !== undefined;
-  const listed = placed ? null : await optional(formspree.listProjects());
+  const choices = await placement.choices(args, formspree);
 
   return prompt.session(async (p) => {
     p.intro('New form');
-    const answers = await forms.ask(p, {
-      name: args.name,
-      project: args.project,
-      projectName: args.projectName,
-      account: args.account,
-      accounts,
-      projects: listed?.projects ?? [],
-    });
+    const answers = await forms.ask(p, { ...args, ...choices });
 
     const created = await prompt.spinning(
       p,
