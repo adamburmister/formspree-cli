@@ -4,10 +4,11 @@ import {
   parseCall,
   response,
   output,
+  post,
 } from '../helpers/oauth.ts';
 import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/logout.ts';
-import { run, post } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');

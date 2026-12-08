@@ -6,10 +6,12 @@ import {
   response,
   output,
   type Reply,
+  post,
 } from '../helpers/oauth.ts';
 import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/whoami.ts';
-import { run, request, post, type SentRequest } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
+import { request, type SentRequest } from '../helpers/http.ts';
 import type { Credentials } from '../../src/credentials.ts';
 import { plainLayout } from '../helpers/terminal.ts';
 

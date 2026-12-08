@@ -21,17 +21,17 @@ import {
   response,
   tokenResponse,
   useTempConfigDir,
+  post,
 } from '../helpers/oauth.ts';
 import {
   ENDPOINT,
   answer,
   headers,
   login,
-  post,
-  problem,
   request,
   requests,
-} from '../helpers/v1.ts';
+} from '../helpers/http.ts';
+import { problem } from '../helpers/formspree.ts';
 
 vi.mock('axios');
 vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));

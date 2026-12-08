@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { output, plain } from '../helpers/oauth.ts';
-import { problem, run } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 import {
   cursorAt,
   fakeFormspree,
   type FakeFormspree,
+  problem,
 } from '../helpers/formspree.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { Refused } from '../../src/formspree.ts';

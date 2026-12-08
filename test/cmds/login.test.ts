@@ -8,6 +8,7 @@ import {
   response,
   output,
   type Reply,
+  post,
 } from '../helpers/oauth.ts';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +17,7 @@ import * as browser from '../../src/browser.ts';
 import * as spin from '../../src/spinner.ts';
 import { sleep } from '../../src/util.ts';
 import { command as cmd } from '../../src/cmds/login.ts';
-import { run, post } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');

@@ -9,8 +9,12 @@ import * as oauth from '../src/oauth.ts';
 import { Failed } from '../src/outcome.ts';
 import { Cancelled } from '../src/prompt.ts';
 import { CTRL_C, answerPrompts, setTTY, unsetTTY } from './helpers/clack.ts';
-import { fakeOAuthServer, output, useTempConfigDir } from './helpers/oauth.ts';
-import { post } from './helpers/v1.ts';
+import {
+  fakeOAuthServer,
+  output,
+  useTempConfigDir,
+  post,
+} from './helpers/oauth.ts';
 
 vi.mock('axios');
 vi.mock('@clack/prompts', () => import('./helpers/clack.ts'));

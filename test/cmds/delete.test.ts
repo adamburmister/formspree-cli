@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { muteConsole, output, plain } from '../helpers/oauth.ts';
-import { run } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
 import {
   CTRL_C,

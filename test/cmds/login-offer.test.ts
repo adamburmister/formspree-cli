@@ -3,8 +3,9 @@ import { command as createForm } from '../../src/cmds/forms/create.ts';
 import { command as listForms } from '../../src/cmds/forms/list.ts';
 import { command as whoami } from '../../src/cmds/whoami.ts';
 import { answerPrompts, setTTY, unsetTTY } from '../helpers/clack.ts';
-import { output, useTempConfigDir } from '../helpers/oauth.ts';
-import { post, request, run } from '../helpers/v1.ts';
+import { output, useTempConfigDir, post } from '../helpers/oauth.ts';
+import { request } from '../helpers/http.ts';
+import { run } from '../helpers/runner.ts';
 
 // Commands on the real HTTP adapter, with no login stored. The adapter
 // offers the login and the runner decides whether it may: each test needs

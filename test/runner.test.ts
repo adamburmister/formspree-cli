@@ -6,8 +6,10 @@ import {
   output,
   tokenResponse,
   useTempConfigDir,
+  post,
 } from './helpers/oauth.ts';
-import { answer, login, post, problem, request } from './helpers/v1.ts';
+import { answer, login, request } from './helpers/http.ts';
+import { problem } from './helpers/formspree.ts';
 import { plainLayout } from './helpers/terminal.ts';
 
 vi.mock('axios');

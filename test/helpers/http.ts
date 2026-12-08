@@ -15,29 +15,12 @@ export interface SentRequest {
 }
 
 /**
- * axios, mocked by the test file with `vi.mock('axios')`. These are its
- * two functions the CLI calls, typed as the mocks they are and by what
- * the tests answer with.
+ * axios.request, mocked by the test file with `vi.mock('axios')`, typed
+ * as the mock it is and by what the tests answer with.
  */
 export const request = axios.request as unknown as Mock<
   (config: SentRequest) => Promise<Reply>
 >;
-export const post = axios.post as unknown as Mock<
-  (
-    url: string,
-    body?: string,
-    config?: { headers?: Record<string, string> },
-  ) => Promise<Reply>
->;
-
-/**
- * Calls a command's handler with only the arguments a test cares about.
- * yargs fills in the rest in real use.
- */
-export const run = <A>(
-  command: { handler: (args: A) => void | Promise<void> },
-  args: Partial<A> = {},
-): void | Promise<void> => command.handler(args as A);
 
 /** Stores a login for formspree.io that hasn't expired. */
 export const login = (credentialsFile: string): void => {
@@ -80,20 +63,3 @@ export const headers = (n = 0): Record<string, string> => {
   if (!call) throw new Error(`There was no request number ${n}`);
   return call[0].headers;
 };
-
-export const problem = (
-  status: number,
-  detail: string,
-  extra: Record<string, unknown> = {},
-) => ({
-  type: 'https://help.formspree.io/articles/api-errors/x',
-  title: 'A problem',
-  status,
-  detail,
-  category: 'validation',
-  retryable: false,
-  owner_action_required: false,
-  ok: false,
-  error: { message: detail, code: 'X' },
-  ...extra,
-});

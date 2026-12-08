@@ -4,9 +4,8 @@ import * as outcome from '../src/outcome.ts';
 import { Failed, Unfinished } from '../src/outcome.ts';
 import { Cancelled } from '../src/prompt.ts';
 import { AGENT_VARIABLES } from '../src/agent.ts';
-import { notFound } from './helpers/formspree.ts';
+import { notFound, problem } from './helpers/formspree.ts';
 import { muteConsole, output } from './helpers/oauth.ts';
-import { problem } from './helpers/v1.ts';
 import { plainLayout } from './helpers/terminal.ts';
 
 beforeEach(() => {
