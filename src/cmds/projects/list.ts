@@ -22,11 +22,7 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
         return;
       }
 
-      console.log('');
-      for (const project of listed.projects) {
-        console.log(`  ${projects.line(project)}`);
-      }
-      console.log('');
+      log.block(listed.projects.map(projects.line));
     },
   };
 });

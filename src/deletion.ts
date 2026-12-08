@@ -78,11 +78,7 @@ const agreed = async <C extends { id: string }, T extends Target>(
   target: T,
 ): Promise<boolean> => {
   const above = resource.above?.(target) ?? [];
-  if (above.length) {
-    console.error('');
-    for (const line of above) console.error(`  ${line}`);
-    console.error('');
-  }
+  if (above.length) log.block(above, console.error);
   return prompt.session((p) =>
     p.confirm({ message: resource.question(target), initialValue: false }),
   );

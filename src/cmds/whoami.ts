@@ -25,15 +25,12 @@ const handler = v1.run(
             ? `Using an API key for ${endpoint}`
             : `Logged in to ${endpoint}`,
         );
-        console.log('');
-        for (const account of listed.accounts) {
-          console.log(
-            `  ${accounts.name(account)} ${chalk.gray(
-              `(${account.kind}, ${account.id})`,
-            )}`,
-          );
-        }
-        console.log('');
+        log.block(
+          listed.accounts.map(
+            (account) =>
+              `${accounts.name(account)} ${chalk.gray(`(${account.kind}, ${account.id})`)}`,
+          ),
+        );
       },
     };
   },

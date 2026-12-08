@@ -23,19 +23,17 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
         return;
       }
 
-      const table = v1.columns(
-        ['Name', 'ID', 'Form POST URL', 'Project'],
-        listed.forms.map((form) => [
-          forms.title(form),
-          form.id,
-          chalk.cyan(form.url),
-          form.project_id ?? '-',
-        ]),
+      log.block(
+        v1.columns(
+          ['Name', 'ID', 'Form POST URL', 'Project'],
+          listed.forms.map((form) => [
+            forms.title(form),
+            form.id,
+            chalk.cyan(form.url),
+            form.project_id ?? '-',
+          ]),
+        ),
       );
-
-      console.log('');
-      for (const line of table) console.log(`  ${line}`);
-      console.log('');
     },
   };
 });

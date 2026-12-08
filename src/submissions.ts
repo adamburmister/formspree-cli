@@ -99,21 +99,21 @@ export const show = (submission: Submission, width = 0): void => {
  * block's values start in the same column, whatever its field names.
  */
 const showPage = (submissions: readonly Submission[]): void => {
-  console.log('');
   if (submissions.some((submission) => submission.fields)) {
+    console.log('');
     const width = nameWidth(submissions);
     for (const submission of submissions) show(submission, width);
     return;
   }
-  const table = v1.columns(
-    ['ID', 'Received'],
-    submissions.map((submission) => [
-      submission.id,
-      when(submission.created_at),
-    ]),
+  log.block(
+    v1.columns(
+      ['ID', 'Received'],
+      submissions.map((submission) => [
+        submission.id,
+        when(submission.created_at),
+      ]),
+    ),
   );
-  for (const line of table) console.log(`  ${line}`);
-  console.log('');
 };
 
 /** Refuses a page size the API would refuse. */

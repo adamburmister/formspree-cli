@@ -2,6 +2,7 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
+import * as log from '../../log.ts';
 import * as prompt from '../../prompt.ts';
 import * as submissions from '../../submissions.ts';
 import * as v1 from '../../v1.ts';
@@ -48,9 +49,7 @@ const handler = v1.run(async (args: GetArgs, formspree) => {
     json: async () =>
       args.submissions ? { ...found, submissions: await page.json() } : found,
     text: async () => {
-      console.log('');
-      console.log(`  ${forms.line(form)}`);
-      console.log('');
+      log.block([forms.line(form)]);
       forms.show(form);
 
       if (await wantsSubmissions(args)) await page.text();

@@ -21,13 +21,7 @@ const errorLines = ({ code, errors = [] }: DeployResponse['data']): string[] =>
   });
 
 const printDeployLog = ({ log: lines }: DeployResponse['data']): void => {
-  if (!lines) return;
-
-  console.log('');
-  lines.forEach((line, index) => {
-    console.log(`  ${index + 1}) ${line}`);
-  });
-  console.log('');
+  if (lines) log.block(lines.map((line, index) => `${index + 1}) ${line}`));
 };
 
 // Keys whose values are secrets, so must come from the environment.

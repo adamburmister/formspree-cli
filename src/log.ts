@@ -57,5 +57,15 @@ export const banner = (): string => {
   return [arm, `${bar}     ${wordmark}`, edge, terminal].join('\n');
 };
 
+/** Prints lines indented under a blank line, with a blank line after. */
+export const block = (
+  lines: readonly string[],
+  print: Print = console.log,
+): void => {
+  print('');
+  for (const line of lines) print(`  ${line}`);
+  print('');
+};
+
 /** Colorizes a variable for display. */
 export const variable = (value: string): string => chalk.cyan.bold(value);

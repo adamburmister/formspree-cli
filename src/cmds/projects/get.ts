@@ -1,6 +1,7 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
 import * as v1 from '../../v1.ts';
 
@@ -17,9 +18,7 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   return {
     json: () => found,
     text: () => {
-      console.log('');
-      console.log(`  ${projects.line(found.project)}`);
-      console.log('');
+      log.block([projects.line(found.project)]);
       projects.show(found.project);
     },
   };
