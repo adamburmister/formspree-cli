@@ -3,10 +3,9 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
 import { optional } from '../../formspree.ts';
-import type { Formspree } from '../../formspree.ts';
-import * as log from '../../log.ts';
+import type { Created, Formspree } from '../../formspree.ts';
 import * as prompt from '../../prompt.ts';
-import type { CreateFormBody } from '../../types.ts';
+import type { CreateFormBody, FormResponse } from '../../types.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -34,58 +33,32 @@ const builder = (yargs: Argv) =>
 
 type CreateArgs = Args<typeof builder>;
 
-/** The questions a create was asked through, for it to finish off. */
-interface Session {
-  /** Stops the spinner, which says so if the form wasn't created. */
-  settled(created: boolean): void;
-  /** Ends the questions, once the form's details are under them. */
-  close(): void;
-}
-
-/**
- * Creates the form and prints it: its details in a note, the HTML for it
- * bare, so it copies clean, and what's left to do in a box. With a
- * `session` the note is drawn as the last part of the questions.
- */
-const create = async (
-  args: CreateArgs,
-  formspree: Formspree,
-  session?: Session,
-): Promise<void> => {
+const send = (args: CreateArgs, formspree: Formspree) => {
   const data: CreateFormBody = forms.body(args);
   if (args.project !== undefined) data.project_id = args.project;
   if (args.projectName !== undefined) data.project = args.projectName;
   if (args.account !== undefined) data.account_id = args.account;
+  return formspree.createForm(data, { idempotencyKey: args.idempotencyKey });
+};
 
-  let created;
-  try {
-    created = await formspree.createForm(data, {
-      idempotencyKey: args.idempotencyKey,
-    });
-  } catch (error) {
-    session?.settled(false);
-    throw error;
-  }
-  session?.settled(true);
-
-  v1.print(args, created.body, ({ form, next_steps }) => {
-    if (created.replayed) {
-      log.meta(
-        'An earlier request used this idempotency key. Nothing new was created.',
-      );
-    }
-    if (session) {
-      forms.note(form, { guide: true });
-      session.close();
-    } else {
-      forms.note(form);
-      console.log('');
-    }
+/**
+ * Prints the new form: its details in a note, the HTML for it bare, so it
+ * copies clean, and what's left to do in a box. With `close` the note is
+ * drawn as the last part of the questions, which `close` ends.
+ */
+const show = (
+  args: CreateArgs,
+  created: Created<FormResponse>,
+  close?: () => void,
+): void =>
+  v1.printCreated(args, created, ({ form, next_steps }) => {
+    forms.note(form, { guide: Boolean(close) });
+    if (close) close();
+    else console.log('');
     forms.embed(form);
     // The snippet is how to wire the endpoint, so that step isn't repeated.
     v1.nextSteps(next_steps, { rewrite: { wire_endpoint: null } });
   });
-};
 
 const handler = v1.run(async (args: CreateArgs, formspree) => {
   // The options that say what the form is. With none of them, in a
@@ -103,7 +76,7 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
     args.stdin,
   ];
   if (!v1.asks(args, contents)) {
-    await create(args, formspree);
+    show(args, await send(args, formspree));
     return;
   }
 
@@ -125,18 +98,15 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
       projects: listed?.projects ?? [],
     });
 
-    const spinner = p.spinner({ guide: false });
-    spinner.start('Creating the form');
-    await create({ ...args, ...answers }, formspree, {
-      settled: (created) => {
-        if (created) {
-          spinner.clear();
-        } else {
-          spinner.error('The form was not created');
-        }
-      },
-      close: () => p.outro('Add it to your site with the HTML below.'),
-    });
+    const created = await prompt.spinning(
+      p,
+      'Creating the form',
+      'The form was not created',
+      () => send({ ...args, ...answers }, formspree),
+    );
+    show(args, created, () =>
+      p.outro('Add it to your site with the HTML below.'),
+    );
   });
 });
 

@@ -17,25 +17,22 @@ const handler = v1.run(
     const endpoint = oauth.endpoint();
     const credential = api.apiKey(args.key) ? 'api_key' : 'login';
 
-    if (args.json) {
-      console.log(JSON.stringify({ endpoint, credential, ...listed }, null, 2));
-      return;
-    }
-
-    log.success(
-      credential === 'api_key'
-        ? `Using an API key for ${endpoint}`
-        : `Logged in to ${endpoint}`,
-    );
-    console.log('');
-    for (const account of listed.accounts) {
-      console.log(
-        `  ${accounts.name(account)} ${chalk.gray(
-          `(${account.kind}, ${account.id})`,
-        )}`,
+    v1.print(args, { endpoint, credential, ...listed }, () => {
+      log.success(
+        credential === 'api_key'
+          ? `Using an API key for ${endpoint}`
+          : `Logged in to ${endpoint}`,
       );
-    }
-    console.log('');
+      console.log('');
+      for (const account of listed.accounts) {
+        console.log(
+          `  ${accounts.name(account)} ${chalk.gray(
+            `(${account.kind}, ${account.id})`,
+          )}`,
+        );
+      }
+      console.log('');
+    });
   },
   { offerLogin: false },
 );

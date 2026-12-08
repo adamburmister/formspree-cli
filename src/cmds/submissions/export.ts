@@ -64,21 +64,18 @@ const finish = async (
 
 const report = (args: ExportArgs, done: SubmissionExport): void => {
   if (done.status === 'error') process.exitCode = 1;
-  if (args.json) {
-    console.log(JSON.stringify({ export: done }, null, 2));
-    return;
-  }
-
-  const again = checkCommand(done.id);
-  if (done.status === 'completed' && done.url) {
-    log.success('Export ready');
-    console.log(`  ${chalk.cyan(done.url)}`);
-    log.meta(`The link works for an hour. For a new one: ${again}`);
-  } else if (done.status === 'error') {
-    log.error('The export failed');
-  } else {
-    log.meta(`The export is still being made. Check on it: ${again}`);
-  }
+  v1.print(args, { export: done }, () => {
+    const again = checkCommand(done.id);
+    if (done.status === 'completed' && done.url) {
+      log.success('Export ready');
+      console.log(`  ${chalk.cyan(done.url)}`);
+      log.meta(`The link works for an hour. For a new one: ${again}`);
+    } else if (done.status === 'error') {
+      log.error('The export failed');
+    } else {
+      log.meta(`The export is still being made. Check on it: ${again}`);
+    }
+  });
 };
 
 /** Starts an export of the form's submissions, or checks on one. */

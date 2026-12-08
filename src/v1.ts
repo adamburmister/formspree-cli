@@ -7,7 +7,7 @@ import * as api from './api.ts';
 import * as failure from './failure.ts';
 import type { Failure } from './failure.ts';
 import { AlreadyReported, UsageError } from './failure.ts';
-import type { Formspree } from './formspree.ts';
+import type { Created, Formspree } from './formspree.ts';
 import { Refused, RequestFailed } from './formspree.ts';
 import * as http from './formspree/http.ts';
 import * as log from './log.ts';
@@ -271,6 +271,21 @@ export const print = <T>(
     render(data);
   }
 };
+
+/** Prints what a create answered, saying first when it was a replay. */
+export const printCreated = <T>(
+  args: CommonArgs,
+  { body, replayed }: Created<T>,
+  render: (data: T) => void,
+): void =>
+  print(args, body, (data) => {
+    if (replayed) {
+      log.meta(
+        'An earlier request used this idempotency key. Nothing new was created.',
+      );
+    }
+    render(data);
+  });
 
 /**
  * Asks to log in, in a terminal, when a request finds no login. Turned

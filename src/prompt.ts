@@ -84,6 +84,29 @@ const prompts: Prompts = {
     guarded(clack.spinner({ ...drawn, withGuide: guide })),
 };
 
+/**
+ * Runs `work` under a spinner among the questions. The spinner is cleared
+ * when the work is done, for the note that comes next, and is left as
+ * `failed` when it rejects.
+ */
+export const spinning = async <T>(
+  p: Prompts,
+  message: string,
+  failed: string,
+  work: () => Promise<T>,
+): Promise<T> => {
+  const spinner = p.spinner({ guide: false });
+  spinner.start(message);
+  try {
+    const result = await work();
+    spinner.clear();
+    return result;
+  } catch (error) {
+    spinner.error(failed);
+    throw error;
+  }
+};
+
 /** Runs `run` with the prompts to ask its questions. */
 export const session = <T>(run: (p: Prompts) => Promise<T>): Promise<T> =>
   run(prompts);

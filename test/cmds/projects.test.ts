@@ -940,9 +940,9 @@ describe('projects delete', () => {
       ]);
       expect(formspree.forms).toEqual([newsletter]);
       expect(formspree.projects).toEqual([project]);
-      expect(output(console.error)).toContain('Not yours. (403)');
-      expect(output(console.error)).toContain(
-        '1 of 2 forms deleted. The project was not deleted.',
+      // Why it stopped comes first, then how far it got.
+      expect(output(console.error)).toMatch(
+        /Not yours\. \(403\)[\s\S]*1 of 2 forms deleted\. The project was not deleted\./,
       );
       expect(output(console.log)).not.toContain('Project deleted');
       expect(process.exitCode).toBe(1);

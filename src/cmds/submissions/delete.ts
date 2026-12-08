@@ -119,11 +119,9 @@ const handler = v1.run(async (args: DeleteArgs, formspree) => {
 
   await formspree.deleteSubmission(id);
 
-  if (args.json) {
-    console.log(JSON.stringify({ deleted: id }, null, 2));
-  } else {
-    log.success(`Submission deleted: ${id}`);
-  }
+  v1.print(args, { deleted: id }, () =>
+    log.success(`Submission deleted: ${id}`),
+  );
 });
 
 export const command: Command<typeof builder> = {

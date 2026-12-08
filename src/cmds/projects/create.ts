@@ -1,11 +1,11 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
-import type { Formspree } from '../../formspree.ts';
+import type { Created, Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
 import * as prompt from '../../prompt.ts';
-import type { CreateProjectBody } from '../../types.ts';
+import type { CreateProjectBody, ProjectResponse } from '../../types.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -23,52 +23,27 @@ const builder = (yargs: Argv) =>
 
 type CreateArgs = Args<typeof builder>;
 
-/** The questions a create was asked through, for it to finish off. */
-interface Session {
-  /** Stops the spinner, which says so if the project wasn't created. */
-  settled(created: boolean): void;
-  /** Ends the questions, once the project's details are under them. */
-  close(): void;
-}
-
-/**
- * Creates the project and prints it: its details in a note, and what's
- * left to do in a box. With a `session` the note is drawn as the last
- * part of the questions.
- */
-const create = async (
-  args: CreateArgs,
-  formspree: Formspree,
-  session?: Session,
-): Promise<void> => {
+const send = (args: CreateArgs, formspree: Formspree) => {
   const data: CreateProjectBody = {};
   if (args.name !== undefined) data.name = args.name;
   if (args.account) data.account_id = args.account;
+  return formspree.createProject(data, { idempotencyKey: args.idempotencyKey });
+};
 
-  let created;
-  try {
-    created = await formspree.createProject(data, {
-      idempotencyKey: args.idempotencyKey,
-    });
-  } catch (error) {
-    session?.settled(false);
-    throw error;
-  }
-  session?.settled(true);
-
-  v1.print(args, created.body, ({ project, next_steps }) => {
-    if (created.replayed) {
-      log.meta(
-        'An earlier request used this idempotency key. Nothing new was created.',
-      );
-    }
-    if (session) {
-      projects.note(project, { guide: true });
-      session.close();
-    } else {
-      projects.note(project);
-      console.log('');
-    }
+/**
+ * Prints the new project: its details in a note, and what's left to do in
+ * a box. With `close` the note is drawn as the last part of the
+ * questions, which `close` ends.
+ */
+const show = (
+  args: CreateArgs,
+  created: Created<ProjectResponse>,
+  close?: () => void,
+): void =>
+  v1.printCreated(args, created, ({ project, next_steps }) => {
+    projects.note(project, { guide: Boolean(close) });
+    if (close) close();
+    else console.log('');
     v1.nextSteps(next_steps, {
       rewrite: {
         create_form: `Add a form to it: ${log.variable(
@@ -77,14 +52,13 @@ const create = async (
       },
     });
   });
-};
 
 const handler = v1.run(async (args: CreateArgs, formspree) => {
   // A project is its name and its account. In a terminal the command asks
   // for whichever wasn't given: --account answers its own question only.
   const missing = args.name === undefined || args.account === undefined;
   if (!missing || !v1.asks(args, [])) {
-    await create(args, formspree);
+    show(args, await send(args, formspree));
     return;
   }
 
@@ -92,7 +66,7 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
 
   const known = { name: args.name, account: args.account, accounts };
   if (!projects.hasQuestions(known)) {
-    await create(args, formspree);
+    show(args, await send(args, formspree));
     return;
   }
 
@@ -100,18 +74,13 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
     p.intro('New project');
     const answers = await projects.ask(p, known);
 
-    const spinner = p.spinner({ guide: false });
-    spinner.start('Creating the project');
-    await create({ ...args, ...answers }, formspree, {
-      settled: (created) => {
-        if (created) {
-          spinner.clear();
-        } else {
-          spinner.error('The project was not created');
-        }
-      },
-      close: () => p.outro('Add a form to it next.'),
-    });
+    const created = await prompt.spinning(
+      p,
+      'Creating the project',
+      'The project was not created',
+      () => send({ ...args, ...answers }, formspree),
+    );
+    show(args, created, () => p.outro('Add a form to it next.'));
   });
 });
 

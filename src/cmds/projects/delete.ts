@@ -1,6 +1,7 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import { AlreadyReported } from '../../failure.ts';
 import * as forms from '../../forms.ts';
 import { optional, Refused } from '../../formspree.ts';
 import type { Formspree } from '../../formspree.ts';
@@ -72,7 +73,11 @@ const named = async (formspree: Formspree, id: string): Promise<Target> => {
   return { id, title: found ? projects.line(found.project) : id };
 };
 
-const refusalToDelete = async (
+/**
+ * Asks the API to delete the project. Resolves with null once it's gone,
+ * or with the refusal over the forms it still has.
+ */
+const tryDelete = async (
   formspree: Formspree,
   id: string,
 ): Promise<Refused | null> => {
@@ -88,32 +93,36 @@ const refusalToDelete = async (
 };
 
 /**
- * Deletes the project, waiting while forms deleted a moment ago are still
- * being removed. Resolves as `refusalToDelete` does: with the refusal over
- * its forms when the wait runs out, or when the project has forms that
- * aren't deleted.
+ * Asks again while `refusal` is over forms deleted a moment ago that are
+ * still being removed, up to ATTEMPTS asks in all. Resolves as `tryDelete`.
  */
-const remove = async (
+const waitOut = async (
   formspree: Formspree,
   id: string,
+  refusal: Refused,
 ): Promise<Refused | null> => {
-  let waiting: { clear(): void } | undefined;
+  if (!refusal.retryable) return refusal;
+  const waiting = spinner.start('Waiting for the deleted forms to be removed');
+  let current: Refused | null = refusal;
   try {
-    for (let attempt = 1; ; attempt += 1) {
-      const refusal = await refusalToDelete(formspree, id);
-      if (!refusal?.retryable || attempt === ATTEMPTS) return refusal;
-      waiting ??= spinner.start('Waiting for the deleted forms to be removed');
+    for (
+      let attempt = 2;
+      current?.retryable && attempt <= ATTEMPTS;
+      attempt++
+    ) {
       await sleep(PAUSE);
+      current = await tryDelete(formspree, id);
     }
   } finally {
-    waiting?.clear();
+    waiting.clear();
   }
+  return current;
 };
 
 /**
  * Deletes the forms, saying so for each one. Resolves with the ids of
- * those deleted. When one can't be deleted it says how far it got, and
- * rejects with why.
+ * those deleted. When one can't be deleted it reports why, then how far
+ * it got, and rejects with AlreadyReported.
  */
 const empty = async (
   args: DeleteArgs,
@@ -126,10 +135,11 @@ const empty = async (
     try {
       await formspree.deleteForm(form.id);
     } catch (error) {
+      if (!v1.report(args, error)) throw error;
       console.error(
         `  ${deleted.length} of ${count(inside)} deleted. The project was not deleted.`,
       );
-      throw error;
+      throw new AlreadyReported();
     }
     deleted.push(form.id);
     if (!args.json) log.success(`Form deleted: ${forms.line(form)}`);
@@ -186,13 +196,9 @@ const report = (
   target: Target,
   deleted: readonly string[],
 ): void => {
-  if (args.json) {
-    console.log(
-      JSON.stringify({ deleted: target.id, forms: deleted }, null, 2),
-    );
-  } else {
-    log.success(`Project deleted: ${target.title}`);
-  }
+  v1.print(args, { deleted: target.id, forms: deleted }, () =>
+    log.success(`Project deleted: ${target.title}`),
+  );
 };
 
 const handler = v1.run(async (args: DeleteArgs, formspree) => {
@@ -241,20 +247,17 @@ const handler = v1.run(async (args: DeleteArgs, formspree) => {
     return;
   }
 
+  // The API only deletes an empty project, so its forms go after the first
+  // ask. That ask comes before any form goes, so a login or key that may
+  // not delete the project is refused while the forms are all still there.
+  let refusal = await tryDelete(formspree, target.id);
   let deleted: string[] = [];
-  if (inside.length) {
-    // The API only deletes an empty project, so its forms go first. But
-    // no form goes unless the project can: asking for the delete now gets
-    // a login or key that may not delete it refused while the forms are
-    // all still there.
-    if (!(await refusalToDelete(formspree, target.id))) {
-      report(args, target, deleted);
-      return;
-    }
+  if (refusal && inside.length) {
     deleted = await empty(args, formspree, inside);
+    refusal = await tryDelete(formspree, target.id);
   }
+  if (refusal) refusal = await waitOut(formspree, target.id, refusal);
 
-  const refusal = await remove(formspree, target.id);
   if (refusal) {
     v1.refused(args, refusal);
     if (!args.json && refusal.retryable) {
