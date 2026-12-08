@@ -166,9 +166,9 @@ describe('forms list', () => {
     expect(output(console.log)).toBe(
       [
         '',
-        '  Name           ID                  Form POST URL                    Project',
-        '  Contact form   form_2pn3z4prqzza1  https://formspree.io/f/xyzabcde  proj_2pn3r0jq7zz0t',
-        '  Untitled form  form_7kq4m7wvxh3c9  https://formspree.io/f/mnopqrst  -',
+        '  Name           ID                  Project             Form POST URL',
+        '  Contact form   form_2pn3z4prqzza1  proj_2pn3r0jq7zz0t  https://formspree.io/f/xyzabcde',
+        '  Untitled form  form_7kq4m7wvxh3c9  -                   https://formspree.io/f/mnopqrst',
         '',
       ].join('\n'),
     );

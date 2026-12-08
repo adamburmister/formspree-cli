@@ -26,12 +26,12 @@ const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
 
       layout.block(
         layout.columns(
-          ['Name', 'ID', 'Form POST URL', 'Project'],
+          ['Name', 'ID', 'Project', 'Form POST URL'],
           listed.forms.map((form) => [
             forms.title(form),
             form.id,
-            chalk.cyan(form.url),
             form.project_id ?? '-',
+            chalk.cyan(form.url),
           ]),
         ),
       );
