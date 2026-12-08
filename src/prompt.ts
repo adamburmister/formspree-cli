@@ -1,5 +1,4 @@
 import * as clack from '@clack/prompts';
-import chalk from 'chalk';
 import type {
   ConfirmOptions,
   MultiSelectOptions,
@@ -110,38 +109,6 @@ export const spinning = async <T>(
 /** Runs `run` with the prompts to ask its questions. */
 export const session = <T>(run: (p: Prompts) => Promise<T>): Promise<T> =>
   run(prompts);
-
-/**
- * Frames a block of a command's output in a titled box, as wide as what's
- * in it. Unlike the prompts it goes to stdout, with the rest of the
- * output, unless it belongs to an error: then `stderr` sends it there.
- *
- * The frame is for a terminal. Piped, the block is plain text.
- */
-export const box = (
-  message: string,
-  title: string,
-  { stderr = false }: { stderr?: boolean } = {},
-): void => {
-  const output = stderr ? process.stderr : process.stdout;
-
-  // Piped somewhere, it's the title and the text, with nothing drawn.
-  if (!terminal.styled(output)) {
-    const print = stderr ? console.error : console.log;
-    print(`  ${title}:`);
-    for (const line of message.split('\n')) print(`  ${line}`);
-    return;
-  }
-
-  // clack's defaults are the terminal's full width and square corners.
-  clack.box(message, ` ${title} `, {
-    output,
-    withGuide: false,
-    width: 'auto',
-    rounded: true,
-    formatBorder: (border) => chalk.gray(border),
-  });
-};
 
 /**
  * Sets a block of a command's output apart as a titled note, on stdout.

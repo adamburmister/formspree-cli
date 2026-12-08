@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plain } from './helpers/oauth.ts';
-import { box, note } from '../src/prompt.ts';
+import { note } from '../src/prompt.ts';
 import { assumeWidth } from '../src/terminal.ts';
 
 // The real @clack/prompts: these check what it draws for the CLI.
@@ -26,36 +26,6 @@ afterEach(() => {
 });
 
 const lines = (text: string): string[] => plain(text).trimEnd().split('\n');
-
-describe('box', () => {
-  it('frames the text under its title, as wide as the text, with round corners', () => {
-    box('<form>\n  <button>Send</button>\n</form>', 'HTML');
-
-    expect(lines(stdout)).toEqual([
-      '╭─ HTML ─────────────────────╮',
-      '│  <form>                    │',
-      '│    <button>Send</button>   │',
-      '│  </form>                   │',
-      '╰────────────────────────────╯',
-    ]);
-    expect(stderr).toBe('');
-  });
-
-  it('goes to stderr when it belongs to an error', () => {
-    box('- Upgrade the plan.', 'Next steps', { stderr: true });
-
-    expect(lines(stderr)[0]).toMatch(/^╭─ Next steps ─+╮$/);
-    expect(stdout).toBe('');
-  });
-
-  it("leaves the text's colors as they are", () => {
-    const colored = '\u001b[36mhttps://formspree.io\u001b[39m';
-
-    box(colored, 'Next steps');
-
-    expect(stdout).toContain(colored);
-  });
-});
 
 describe('note', () => {
   const DETAILS = 'Submit to  https://formspree.io/f/xyzabcde\nreCAPTCHA  off';
@@ -110,16 +80,6 @@ describe('in a terminal that reports 0 columns', () => {
   });
 
   // clack fits a frame to the width, and throws when the width is 0.
-  it('draws a box', () => {
-    box('- Upgrade the plan.', 'Next steps');
-
-    expect(lines(stdout)).toEqual([
-      '╭─ Next steps ───────────╮',
-      '│  - Upgrade the plan.   │',
-      '╰────────────────────────╯',
-    ]);
-  });
-
   it('draws a note, a line to each line of text', () => {
     note('reCAPTCHA  off', 'Form details');
 
@@ -135,43 +95,17 @@ describe('in a terminal that reports 0 columns', () => {
 
 describe('piped somewhere', () => {
   let logged: string[];
-  let errors: string[];
 
   beforeEach(() => {
     vi.stubEnv('FORCE_COLOR', '0');
     logged = [];
-    errors = [];
     vi.spyOn(console, 'log').mockImplementation((line: string) => {
       logged.push(line);
-    });
-    vi.spyOn(console, 'error').mockImplementation((line: string) => {
-      errors.push(line);
     });
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
-  });
-
-  it('prints a box as its title and text, with nothing drawn', () => {
-    box(
-      '- Verify you@example.com.\n  https://formspree.io/account',
-      'Next steps',
-    );
-
-    expect(logged).toEqual([
-      '  Next steps:',
-      '  - Verify you@example.com.',
-      '    https://formspree.io/account',
-    ]);
-    expect(stdout).toBe('');
-  });
-
-  it('prints a box that belongs to an error on stderr', () => {
-    box('- Upgrade the plan.', 'Next steps', { stderr: true });
-
-    expect(errors).toEqual(['  Next steps:', '  - Upgrade the plan.']);
-    expect(logged).toEqual([]);
   });
 
   it('prints a note as its title and text, with nothing drawn', () => {

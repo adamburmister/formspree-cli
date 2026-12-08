@@ -1,6 +1,8 @@
 import { stripVTControlCharacters } from 'node:util';
+import * as clack from '@clack/prompts';
 import chalk from 'chalk';
 import type { Print } from './log.ts';
+import * as terminal from './terminal.ts';
 
 type Cell = string | readonly string[] | null | undefined | false;
 
@@ -56,6 +58,40 @@ export const block = (
   print('');
   for (const line of lines) print(`  ${line}`);
   print('');
+};
+
+/**
+ * Frames lines of a command's output in a titled box, as wide as they
+ * are. It goes to stdout, with the rest of the output, unless it belongs
+ * to an error: then `stderr` sends it there.
+ *
+ * The frame is for a terminal. Piped, it's the title and the lines, with
+ * nothing drawn. A line can hold a newline from the API's text, and each
+ * part of it is indented.
+ */
+export const box = (
+  title: string,
+  lines: readonly string[],
+  { stderr = false }: { stderr?: boolean } = {},
+): void => {
+  const output = stderr ? process.stderr : process.stdout;
+  const message = lines.join('\n');
+
+  if (!terminal.styled(output)) {
+    const print = stderr ? console.error : console.log;
+    print(`  ${title}:`);
+    for (const line of message.split('\n')) print(`  ${line}`);
+    return;
+  }
+
+  // clack's defaults are the terminal's full width and square corners.
+  clack.box(message, ` ${title} `, {
+    output,
+    withGuide: false,
+    width: 'auto',
+    rounded: true,
+    formatBorder: (border) => chalk.gray(border),
+  });
 };
 
 /** Prints label and value pairs as a table, indented, then a blank line. */

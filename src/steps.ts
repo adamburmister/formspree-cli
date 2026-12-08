@@ -1,6 +1,6 @@
 import chalk from 'chalk';
+import * as layout from './layout.ts';
 import * as log from './log.ts';
-import * as prompt from './prompt.ts';
 import type { Step } from './failure.ts';
 import type { NextStep } from './types.ts';
 
@@ -78,7 +78,7 @@ const lines = (step: NextStep, project: string, key: string): string[] => {
 /** Prints lines in the Next steps box, and a blank line after it. */
 const show = (shown: readonly string[], stderr: boolean): void => {
   if (!shown.length) return;
-  prompt.box(shown.join('\n'), 'Next steps', { stderr });
+  layout.box('Next steps', shown, { stderr });
   (stderr ? console.error : console.log)('');
 };
 
