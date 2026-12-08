@@ -595,6 +595,18 @@ describe('projects rename', () => {
     expect(formspree.projects[0]?.name).toBe('Docs site');
     expect(output(console.log)).toContain('Project renamed: Docs site');
   });
+
+  it("says why the API refuses a name that's empty", async () => {
+    formspree.projects = [project];
+
+    await run(rename, { project: 'proj_2pn3r0jq7zz0t', name: '' });
+
+    expect(output(console.error)).toContain(
+      'name: String should have at least 1 character',
+    );
+    expect(formspree.projects[0]?.name).toBe(project.name);
+    expect(process.exitCode).toBe(1);
+  });
 });
 
 describe('projects delete', () => {

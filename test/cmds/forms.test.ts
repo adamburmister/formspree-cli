@@ -300,6 +300,34 @@ describe('forms create', () => {
     });
   });
 
+  it('puts the form in the project with that name, made only if missing', async () => {
+    await run(create, { projectName: 'Marketing site' });
+    await run(create, { projectName: 'Landing pages' });
+    await run(create, { projectName: 'Landing pages' });
+
+    const [first, second, third] = formspree.forms.map(
+      (form) => form.project_id,
+    );
+    expect(first).toBe(marketingProject.id);
+    expect(third).toBe(second);
+    expect(formspree.projects.map((project) => project.name)).toEqual([
+      'Marketing site',
+      'Landing pages',
+    ]);
+  });
+
+  it("puts a form that names no project in the account's Default Project", async () => {
+    await run(create, { name: 'Contact form' });
+    await run(create, { name: 'Newsletter' });
+
+    const [first, second] = formspree.forms.map((form) => form.project_id);
+    expect(second).toBe(first);
+    expect(formspree.projects.map((project) => project.name)).toEqual([
+      'Marketing site',
+      'Default Project',
+    ]);
+  });
+
   it('shows the endpoint and what is left to do', async () => {
     const { framed } = answerPrompts();
 
@@ -424,6 +452,16 @@ describe('forms create', () => {
         { app: 'mailchimp' },
       ],
     });
+  });
+
+  it("says why the API refuses a --from file's field that a form doesn't have", async () => {
+    await run(create, { from: jsonFile({ name: 'Contact form', nmae: 'x' }) });
+
+    expect(output(console.error)).toContain(
+      'nmae: Extra inputs are not permitted',
+    );
+    expect(formspree.forms).toEqual([]);
+    expect(process.exitCode).toBe(1);
   });
 
   it.each([
