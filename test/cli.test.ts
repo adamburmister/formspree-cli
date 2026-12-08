@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_VARIABLES } from '../src/agent.ts';
-import { bannerAt } from './helpers/banner.ts';
+import { BANNER_LINES, bannerAt } from './helpers/banner.ts';
 import { plain } from './helpers/oauth.ts';
 
 // The CLI as it's run in development: Node strips the types itself.
@@ -130,14 +130,18 @@ it.each([
 ])(
   'says what is wrong with %s in a few lines, not the whole help',
   (_case, args, said) => {
-    const shown = cli(args).filter((line) => line.trim());
+    const lines = cli(args);
+    expect(bannerAt(lines)).toBe(1);
+    const shown = lines
+      .slice(1 + BANNER_LINES.length)
+      .filter((line) => line.trim());
 
-    // The error first, then a box with where to look: nothing more.
+    // Under the banner, the error, then a box with where to look: nothing
+    // more.
     expect(shown[0]).toBe(`✕ ${said}`);
     expect(shown.length).toBeLessThanOrEqual(5);
     expect(shown.join('\n')).toMatch(/Next steps[\s\S]*formspree .*--help/);
     expect(shown.join('\n')).not.toContain('Options:');
-    expect(bannerAt(cli(args))).toBe(-1);
   },
 );
 
@@ -181,11 +185,33 @@ it('shows the banner before anything else when logging in', () => {
   expect(preamble).toBeGreaterThan(1);
 });
 
-it('leaves other commands without the banner', () => {
-  const whoami = cli(['whoami']);
+it.each([[['whoami']], [['forms', 'list']]])(
+  'shows the banner before anything else for %j',
+  (args) => {
+    const shown = cli(args);
+    const preamble = shown.findIndex((line) =>
+      line.includes('Formspree CLI v'),
+    );
 
-  expect(bannerAt(whoami)).toBe(-1);
-  expect(whoami.join('\n')).toContain('Formspree CLI v');
+    expect(shown[0]).toBe('');
+    expect(bannerAt(shown)).toBe(1);
+    expect(preamble === -1 || preamble > 1).toBe(true);
+  },
+);
+
+it('shows no banner with --json', () => {
+  const { stdout, stderr } = result(['whoami', '--json']);
+
+  expect(bannerAt(stdout.split('\n'))).toBe(-1);
+  expect(bannerAt(stderr.split('\n'))).toBe(-1);
+});
+
+it('prints the version and nothing else with --version', () => {
+  const { code, stdout, stderr } = result(['--version']);
+
+  expect(stdout).toMatch(/^\d+\.\d+\.\d+\S*\n$/);
+  expect(stderr).toBe('');
+  expect(code).toBe(0);
 });
 
 /** Runs the real CLI. Returns its exit code and both streams, apart. */
@@ -283,7 +309,8 @@ describe('run by an AI agent', () => {
 });
 
 it('exits with 2 for a command line it cannot use', () => {
-  const { code, stdout, stderr } = result(['whoami', '--bogus']);
+  // As a script sees it: in a terminal, stdout has the banner.
+  const { code, stdout, stderr } = result(['whoami', '--bogus'], PIPED);
 
   expect(code).toBe(2);
   expect(stdout).toBe('');

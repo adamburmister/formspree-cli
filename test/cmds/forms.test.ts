@@ -940,8 +940,9 @@ describe('forms create, asking', () => {
     await run(create, {});
 
     expect(intro).toHaveBeenCalledWith('New form', expect.anything());
-    // The banner heads the questions, on stderr with them.
-    expect(bannerAt(output(console.error).split('\n'))).toBe(1);
+    // The CLI prints the banner once, as it starts. The questions don't
+    // print it again.
+    expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
     expect(bannerAt(output(console.log).split('\n'))).toBe(-1);
     expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
     expect(operations()).toEqual([

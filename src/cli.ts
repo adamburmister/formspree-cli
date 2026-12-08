@@ -34,6 +34,16 @@ const argv = hideBin(process.argv);
 // yargs refuses is reported the same way.
 const json = outcome.json(argv);
 
+// In a terminal, every run that prints text starts with the banner: any
+// command, its help, or what was wrong with the command line. JSON is
+// never dressed. Nor are `--version` and `open --url`, which print one
+// value for a script to use as it is. Piped, the output is the command's
+// alone.
+const bare = json || argv.includes('--version') || argv.includes('--url');
+if (!bare && terminal.styled(process.stdout)) {
+  console.log(`\n${log.banner()}\n`);
+}
+
 const cli = yargs(argv)
   .scriptName('formspree')
   .version(version)
@@ -76,17 +86,9 @@ const cli = yargs(argv)
   .middleware((args) => {
     args.json = json;
 
-    const dressed = terminal.styled(process.stdout);
-
-    if (args._[0] === 'login' && dressed && !args.json) {
-      console.log('');
-      console.log(log.banner());
-      console.log('');
-    }
-
     // --json keeps stdout for the response alone, and `open --url` for
     // the link. Piped, it's for the command's output alone too.
-    if (args.json || args.url || !dressed) return;
+    if (args.json || args.url || !terminal.styled(process.stdout)) return;
 
     log.preamble();
 
@@ -109,28 +111,6 @@ const namesNoCommand = (): boolean => {
   return first === undefined || (words.length === 1 && groups.includes(first));
 };
 
-// In a terminal, the banner heads the help wherever it's asked for:
-// `--help`, `-h` or `help`, for the CLI or for one command. It also heads
-// the help that naming no command gets, on stderr: `formspree`, or
-// `formspree forms`. Help that comes with an error, like a mistyped
-// option, goes without, and so does help that's piped somewhere. It's
-// printed ahead of yargs' help, not put in its usage text, where yargs
-// would trim the banner's indent.
-const showHelp = cli.showHelp.bind(cli);
-cli.showHelp = (level?: string | ((message: string) => void)) => {
-  // yargs prints help that was asked for itself, through a function.
-  if (typeof level === 'function') {
-    if (terminal.styled(process.stdout)) {
-      console.log(`\n${log.banner()}\n`);
-    }
-    return showHelp(level);
-  }
-  if (namesNoCommand() && terminal.styled(process.stderr)) {
-    console.error(`\n${log.banner()}\n`);
-  }
-  return level === undefined ? showHelp() : showHelp(level);
-};
-
 /** Thrown out of yargs once what it refused has been reported. */
 class Reported extends Error {}
 
@@ -140,8 +120,7 @@ class Reported extends Error {}
  */
 const helpFacts = (): { usage: string | undefined; options: string[] } => {
   let help = '';
-  // The bound original: asking this way doesn't count as asking for help.
-  showHelp((text) => {
+  cli.showHelp((text) => {
     help = text;
   });
 
