@@ -37,7 +37,7 @@ const wantsSubmissions = async (args: GetArgs): Promise<boolean> => {
 const handler = v1.run(async (args: GetArgs, formspree) => {
   const found = await formspree.getForm(args.form);
   const { form } = found;
-  const page = { limit: submissions.PAGE_SIZE, content: true };
+  const page = { form: form.id, limit: submissions.PAGE_SIZE, content: true };
 
   // One JSON document on stdout: the form, with its first page beside it.
   if (args.json) {
@@ -45,7 +45,7 @@ const handler = v1.run(async (args: GetArgs, formspree) => {
       console.log(JSON.stringify(found, null, 2));
       return;
     }
-    const listed = await formspree.listSubmissions({ form: form.id, ...page });
+    const listed = await formspree.listSubmissions(page);
     console.log(JSON.stringify({ ...found, submissions: listed }, null, 2));
     return;
   }
@@ -56,7 +56,7 @@ const handler = v1.run(async (args: GetArgs, formspree) => {
   forms.show(form);
 
   if (await wantsSubmissions(args)) {
-    await submissions.list(args, formspree, form.id, page);
+    await submissions.list(args, formspree, page);
   }
 });
 

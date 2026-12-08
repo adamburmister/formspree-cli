@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { Refused } from '../../src/formspree.ts';
+import type { Failed } from '../../src/formspree.ts';
 import type {
   Created,
   Formspree,
@@ -113,13 +114,13 @@ export class FakeFormspree implements Formspree {
   readonly calls: { operation: Operation; args: unknown[] }[] = [];
 
   #answers: { operation: Operation; answer: unknown }[] = [];
-  #failures: { operation: Operation; error: Error; id?: string }[] = [];
+  #failures: { operation: Operation; error: Failed; id?: string }[] = [];
   #replays = new Map<string, unknown>();
   #made = 0;
 
   fail(
     operation: Operation,
-    error: Error,
+    error: Failed,
     { id, times = 1 }: { id?: string; times?: number } = {},
   ): void {
     for (let i = 0; i < times; i++) {

@@ -6,6 +6,7 @@ import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import * as spinner from '../../spinner.ts';
 import type { SubmissionExport } from '../../types.ts';
+import { sleep } from '../../util.ts';
 import * as v1 from '../../v1.ts';
 
 /** How often to ask whether the file is made, and for how long. */
@@ -37,14 +38,15 @@ const builder = (yargs: Argv) =>
 
 type ExportArgs = Args<typeof builder>;
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 /** The command that checks on an export. */
 const checkCommand = (id: string): string =>
   `formspree submissions export --id ${id}`;
 
-const finish = async (
+/**
+ * Asks after the export until it is no longer pending, or POLL_ATTEMPTS
+ * times. Resolves with the last answer, which can still be pending.
+ */
+const poll = async (
   formspree: Formspree,
   started: SubmissionExport,
 ): Promise<SubmissionExport> => {
@@ -62,15 +64,15 @@ const finish = async (
   return current;
 };
 
-const report = (args: ExportArgs, done: SubmissionExport): void => {
-  if (done.status === 'error') process.exitCode = 1;
-  v1.print(args, { export: done }, () => {
-    const again = checkCommand(done.id);
-    if (done.status === 'completed' && done.url) {
+const report = (args: ExportArgs, latest: SubmissionExport): void => {
+  if (latest.status === 'error') process.exitCode = 1;
+  v1.print(args, { export: latest }, () => {
+    const again = checkCommand(latest.id);
+    if (latest.status === 'completed' && latest.url) {
       log.success('Export ready');
-      console.log(`  ${chalk.cyan(done.url)}`);
+      console.log(`  ${chalk.cyan(latest.url)}`);
       log.meta(`The link works for an hour. For a new one: ${again}`);
-    } else if (done.status === 'error') {
+    } else if (latest.status === 'error') {
       log.error('The export failed');
     } else {
       log.meta(`The export is still being made. Check on it: ${again}`);
@@ -108,12 +110,12 @@ const begin = async (
 
 const handler = v1.run(async (args: ExportArgs, formspree) => {
   const started = await begin(args, formspree);
-  const done =
+  const latest =
     args.wait && started.status === 'pending'
-      ? await finish(formspree, started)
+      ? await poll(formspree, started)
       : started;
 
-  report(args, done);
+  report(args, latest);
 });
 
 export const command: Command<typeof builder> = {

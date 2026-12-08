@@ -114,8 +114,6 @@ const showPage = (submissions: readonly Submission[]): void => {
   console.log('');
 };
 
-export type PageOptions = Omit<SubmissionsQuery, 'form'>;
-
 /** Refuses a page size the API would refuse. */
 export const checkLimit = (limit: number): void => {
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
@@ -144,16 +142,15 @@ const end = (date: Date): string => {
 };
 
 /** The date window in the reader's time zone, like `since … and before …`. */
-const windowText = ({ after, before }: PageOptions): string =>
+const windowText = ({ after, before }: SubmissionsQuery): string =>
   [after && `since ${end(after)}`, before && `before ${end(before)}`]
     .filter(Boolean)
     .join(' and ');
 
 /** The command that lists the page after `cursor`, with the same options. */
 const nextCommand = (
-  form: string,
   cursor: string,
-  { limit, content }: PageOptions,
+  { form, limit, content }: SubmissionsQuery,
 ): string =>
   [
     `formspree submissions list ${form}`,
@@ -171,23 +168,23 @@ const nextCommand = (
 export const list = async (
   args: v1.CommonArgs,
   formspree: Formspree,
-  form: string,
-  options: PageOptions & { all?: boolean | undefined },
+  query: SubmissionsQuery,
+  { all = false }: { all?: boolean | undefined } = {},
 ): Promise<void> => {
-  let cursor = options.cursor;
+  let { cursor } = query;
   const gathered: Submission[] = [];
 
   for (let first = true; ; first = false) {
-    const data = await formspree.listSubmissions({ ...options, form, cursor });
+    const data = await formspree.listSubmissions({ ...query, cursor });
 
     if (args.json) {
-      if (!options.all) {
+      if (!all) {
         console.log(JSON.stringify(data, null, 2));
         return;
       }
       gathered.push(...data.submissions);
     } else if (first && !data.submissions.length) {
-      const window = windowText(options);
+      const window = windowText(query);
       log.meta(
         cursor
           ? 'No more submissions'
@@ -202,7 +199,7 @@ export const list = async (
         log.meta(
           [
             `${count} ${count === 1 ? 'submission' : 'submissions'}`,
-            windowText(options),
+            windowText(query),
           ]
             .filter(Boolean)
             .join(' '),
@@ -213,15 +210,15 @@ export const list = async (
 
     if (!data.has_more || !data.next_cursor) break;
     cursor = data.next_cursor;
-    if (options.all) continue;
+    if (all) continue;
 
     if (!prompt.attended()) {
-      log.meta(`More submissions: ${nextCommand(form, cursor, options)}`);
+      log.meta(`More submissions: ${nextCommand(cursor, query)}`);
       return;
     }
     const more = await prompt.session((p) =>
       p.confirm({
-        message: `Show the next ${options.limit}?`,
+        message: `Show the next ${query.limit}?`,
         initialValue: true,
       }),
     );

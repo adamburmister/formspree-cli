@@ -53,14 +53,19 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
     text === undefined ? undefined : submissions.parseTime(flag, text);
   const after = time('--after', args.after);
   const before = time('--before', args.before);
-  await submissions.list(args, formspree, args.form, {
-    limit: args.limit,
-    cursor: args.cursor,
-    after,
-    before,
-    content: args.content,
-    all: args.all,
-  });
+  await submissions.list(
+    args,
+    formspree,
+    {
+      form: args.form,
+      limit: args.limit,
+      cursor: args.cursor,
+      after,
+      before,
+      content: args.content,
+    },
+    { all: args.all },
+  );
 });
 
 export const command: Command<typeof builder> = {
