@@ -8,6 +8,7 @@ import {
   useTempConfigDir,
 } from './helpers/oauth.ts';
 import { answer, login, post, problem, request } from './helpers/v1.ts';
+import { plainLayout } from './helpers/terminal.ts';
 
 vi.mock('axios');
 
@@ -19,8 +20,8 @@ const listProjects = v1.run<Mode>(async (_args, formspree) => {
 let credentialsFile: string;
 
 beforeEach(() => {
-  // Piped: the steps of a failure are plain lines on console.error.
-  vi.stubEnv('FORCE_COLOR', '0');
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   credentialsFile = useTempConfigDir();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -28,7 +29,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   request.mockReset();
   post.mockReset();

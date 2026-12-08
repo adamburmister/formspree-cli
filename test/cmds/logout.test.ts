@@ -8,6 +8,7 @@ import {
 import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/logout.ts';
 import { run, post } from '../helpers/v1.ts';
+import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
 
@@ -36,14 +37,13 @@ beforeEach(() => {
   );
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  // The Next steps box as plain lines, through console.error.
-  vi.stubEnv('FORCE_COLOR', '0');
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   process.exitCode = undefined;
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
   post.mockReset();
   process.exitCode = undefined;
 });

@@ -16,6 +16,7 @@ import * as browser from '../../src/browser.ts';
 import { sleep } from '../../src/util.ts';
 import { command as cmd } from '../../src/cmds/login.ts';
 import { run, post } from '../helpers/v1.ts';
+import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
 vi.mock('../../src/browser.ts', () => ({
@@ -75,7 +76,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
   post.mockReset();
   delete process.env.FORMSPREE_CLIENT_ID;
   delete process.env.FORMSPREE_API_URL;
@@ -145,8 +145,8 @@ it('adds 5 seconds to the interval for every slow_down', async () => {
 });
 
 it('stops with an error when the server says the code expired', async () => {
-  // The Next steps box as plain lines, through console.error.
-  vi.stubEnv('FORCE_COLOR', '0');
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   serve({
     polls: [
       () => oauthError('authorization_pending'),
@@ -211,8 +211,8 @@ const expectNoClientIdVariable = () => {
 };
 
 it('asks for an update when the server does not know the CLI', async () => {
-  // The Next steps box as plain lines, through console.error.
-  vi.stubEnv('FORCE_COLOR', '0');
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   serve({ device: oauthError('invalid_client', 401), polls: [] });
 
   await run(cmd, args);
@@ -429,8 +429,8 @@ describe('API keys', () => {
   });
 
   it('refuses --key, since keys need no login', async () => {
-    // The Next steps box as plain lines, through console.error.
-    vi.stubEnv('FORCE_COLOR', '0');
+    // The steps of a failure as plain lines on console.error.
+    plainLayout();
     serve({ polls: [] });
 
     await run(cmd, { ...args, key: 'fsk_example' });

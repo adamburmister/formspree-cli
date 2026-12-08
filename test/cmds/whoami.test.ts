@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/whoami.ts';
 import { run, request, post, type SentRequest } from '../helpers/v1.ts';
 import type { Credentials } from '../../src/credentials.ts';
+import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
 
@@ -64,8 +65,8 @@ const bearers = () =>
 const refreshes = () => post.mock.calls.map(parseCall);
 
 beforeEach(() => {
-  // Piped: the steps of a failure are plain lines on console.error.
-  vi.stubEnv('FORCE_COLOR', '0');
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   credentialsFile = useTempConfigDir();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -73,7 +74,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   request.mockReset();
   post.mockReset();

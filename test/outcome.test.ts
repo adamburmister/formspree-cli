@@ -7,10 +7,11 @@ import { AGENT_VARIABLES } from '../src/agent.ts';
 import { notFound } from './helpers/formspree.ts';
 import { muteConsole, output } from './helpers/oauth.ts';
 import { problem } from './helpers/v1.ts';
+import { plainLayout } from './helpers/terminal.ts';
 
 beforeEach(() => {
-  // Piped: the steps of a failure are plain lines on console.error.
-  vi.stubEnv('FORCE_COLOR', '0');
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   muteConsole();
   process.exitCode = undefined;
 });
