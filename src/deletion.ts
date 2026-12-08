@@ -1,0 +1,127 @@
+import type { Step } from './failure.ts';
+import { UsageError } from './failure.ts';
+import * as log from './log.ts';
+import * as prompt from './prompt.ts';
+import type { Prompts } from './prompt.ts';
+import * as v1 from './v1.ts';
+
+/** The thing to delete, and what to call it when asking and reporting. */
+export interface Target {
+  id: string;
+  title: string;
+}
+
+/**
+ * What a delete command gives the flow: its words, its picker and its
+ * delete. The flow owns the steps and their order.
+ *
+ * @typeParam C What the picker lists, like a form.
+ * @typeParam T The target, with whatever more its delete needs.
+ */
+export interface Deletable<C, T extends Target> {
+  /** What it is, in the singular: `form`. */
+  noun: string;
+  /** How to find the id, for when none is given and nobody can pick. */
+  find: Step;
+  /** What a delete loses for good, said when nobody can confirm it. */
+  lost: string;
+  /** What to pick from. Undefined when it has said why there's nothing. */
+  list(): Promise<readonly C[] | undefined>;
+  /** Asks which of `choices` is meant, with `message` as the question. */
+  pick(p: Prompts, message: string, choices: readonly C[]): Promise<C>;
+  /** The target for what was picked. */
+  chosen(choice: C): T | Promise<T>;
+  /** The target for an id given on the command line. */
+  named(id: string): T | Promise<T>;
+  /** What to ask before deleting. */
+  question(target: T): string;
+  /** Lines to show above the question, like what else goes with it. */
+  above?(target: T): readonly string[];
+  /** Deletes it. Resolves with more for the JSON report, if there is any. */
+  delete(target: T): Promise<Record<string, unknown> | void>;
+}
+
+const capitalized = (noun: string): string =>
+  noun.charAt(0).toUpperCase() + noun.slice(1);
+
+/** Lists and asks which to delete. Undefined when there's nothing to pick. */
+const choose = async <C, T extends Target>(
+  resource: Deletable<C, T>,
+): Promise<T | undefined> => {
+  const choices = await resource.list();
+  if (!choices) return undefined;
+  if (!choices.length) {
+    log.meta(`No ${resource.noun}s to delete`);
+    return undefined;
+  }
+
+  const choice = await prompt.session((p) =>
+    resource.pick(p, `${capitalized(resource.noun)} to delete`, choices),
+  );
+  return resource.chosen(choice);
+};
+
+const agreed = async <C, T extends Target>(
+  resource: Deletable<C, T>,
+  target: T,
+): Promise<boolean> => {
+  const above = resource.above?.(target) ?? [];
+  if (above.length) {
+    console.error('');
+    for (const line of above) console.error(`  ${line}`);
+    console.error('');
+  }
+  return prompt.session((p) =>
+    p.confirm({ message: resource.question(target), initialValue: false }),
+  );
+};
+
+/**
+ * Deletes the one with `id`, or with no id, one picked from a list. It asks
+ * first unless --yes says not to. Where nobody can pick or answer, it
+ * refuses before any request.
+ */
+export const run = async <C, T extends Target>(
+  args: v1.CommonArgs & { yes?: boolean | undefined },
+  id: string | undefined,
+  resource: Deletable<C, T>,
+): Promise<void> => {
+  const { noun } = resource;
+  const attended = prompt.interactive();
+
+  if (id === undefined && (args.json || !attended)) {
+    throw new UsageError(
+      `Say which ${noun} to delete: formspree ${noun}s delete <${noun}>`,
+      { code: 'MISSING_ARGUMENT', next: [resource.find] },
+    );
+  }
+  if (!args.yes && !attended) {
+    throw new UsageError(
+      `Pass --yes to delete a ${noun} when nobody can confirm it`,
+      {
+        code: 'CONFIRMATION_REQUIRED',
+        next: [
+          {
+            step: 'confirm',
+            detail: `Run the command again with --yes. ${resource.lost}`,
+          },
+        ],
+      },
+    );
+  }
+
+  const target =
+    id === undefined ? await choose(resource) : await resource.named(id);
+  if (!target) return;
+
+  if (!args.yes && !(await agreed(resource, target))) {
+    log.meta('Nothing deleted');
+    return;
+  }
+
+  const more = await resource.delete(target);
+
+  v1.print(args, { deleted: target.id, ...more }, () =>
+    log.success(`${capitalized(noun)} deleted: ${target.title}`),
+  );
+};

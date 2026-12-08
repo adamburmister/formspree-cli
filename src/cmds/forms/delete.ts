@@ -1,10 +1,8 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as deletion from '../../deletion.ts';
 import * as forms from '../../forms.ts';
-import type { Formspree } from '../../formspree.ts';
-import * as log from '../../log.ts';
-import * as prompt from '../../prompt.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -23,86 +21,23 @@ const builder = (yargs: Argv) =>
 
 type DeleteArgs = Args<typeof builder>;
 
-/** The form to delete, and what to call it when asking and reporting. */
-interface Target {
-  id: string;
-  title: string;
-}
-
-const pick = async (
-  args: DeleteArgs,
-  formspree: Formspree,
-): Promise<Target | undefined> => {
-  if (args.json || !prompt.interactive()) {
-    throw new v1.UsageError(
-      'Say which form to delete: formspree forms delete <form>',
-      {
-        code: 'MISSING_ARGUMENT',
-        next: [
-          {
-            step: 'list_forms',
-            detail: 'List the forms to find the one to delete, by its id.',
-            command: 'formspree forms list --json',
-          },
-        ],
-      },
-    );
-  }
-
-  const listed = await formspree.listForms();
-
-  if (!listed.forms.length) {
-    log.meta('No forms to delete');
-    return undefined;
-  }
-
-  const form = await prompt.session((p) =>
-    forms.pick(p, 'Form to delete', listed.forms),
-  );
-  return { id: form.id, title: forms.line(form) };
-};
-
-const handler = v1.run(async (args: DeleteArgs, formspree) => {
-  const target =
-    args.form === undefined
-      ? await pick(args, formspree)
-      : { id: args.form, title: args.form };
-  if (!target) return;
-
-  if (!args.yes) {
-    if (!prompt.interactive()) {
-      throw new v1.UsageError(
-        'Pass --yes to delete a form when nobody can confirm it',
-        {
-          code: 'CONFIRMATION_REQUIRED',
-          next: [
-            {
-              step: 'confirm',
-              detail:
-                'Run the command again with --yes. The form and its submissions are deleted for good.',
-            },
-          ],
-        },
-      );
-    }
-    const agreed = await prompt.session((p) =>
-      p.confirm({
-        message: `Delete form ${target.title} and its submissions?`,
-        initialValue: false,
-      }),
-    );
-    if (!agreed) {
-      log.meta('Nothing deleted');
-      return;
-    }
-  }
-
-  await formspree.deleteForm(target.id);
-
-  v1.print(args, { deleted: target.id }, () =>
-    log.success(`Form deleted: ${target.title}`),
-  );
-});
+const handler = v1.run((args: DeleteArgs, formspree) =>
+  deletion.run(args, args.form, {
+    noun: 'form',
+    find: {
+      step: 'list_forms',
+      detail: 'List the forms to find the one to delete, by its id.',
+      command: 'formspree forms list --json',
+    },
+    lost: 'The form and its submissions are deleted for good.',
+    list: async () => (await formspree.listForms()).forms,
+    pick: forms.pick,
+    chosen: (form) => ({ id: form.id, title: forms.line(form) }),
+    named: (id) => ({ id, title: id }),
+    question: ({ title }) => `Delete form ${title} and its submissions?`,
+    delete: ({ id }) => formspree.deleteForm(id),
+  }),
+);
 
 export const command: Command<typeof builder> = {
   command: 'delete [form]',
