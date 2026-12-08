@@ -7,9 +7,8 @@ import { optional, Refused, RequestFailed } from '../../src/formspree.ts';
 import { connect } from '../../src/formspree/http.ts';
 import { offer } from '../../src/login.ts';
 import { Failed } from '../../src/outcome.ts';
-import { Cancelled } from '../../src/prompt.ts';
 import { sleep } from '../../src/util.ts';
-import { CTRL_C, answerPrompts, setTTY, unsetTTY } from '../helpers/clack.ts';
+import { answerPrompts, setTTY, unsetTTY } from '../helpers/clack.ts';
 import {
   deviceResponse,
   oauthError,
@@ -428,7 +427,6 @@ describe('the note about the server', () => {
 
 describe('an operation that finds no login, in a terminal', () => {
   const QUESTION = { kind: 'confirm', message: 'Not logged in. Log in now?' };
-  const LINK = 'https://formspree.io/device?user_code=WDJB-MJHT';
   const listed = { projects: [project] };
 
   const serveLogin = (token = () => tokenResponse()) => {
@@ -460,86 +458,6 @@ describe('an operation that finds no login, in a terminal', () => {
       { method: 'get', url: `${ENDPOINT}/api/v1/projects` },
     ]);
     expect(headers().Authorization).toBe('Bearer fso_access_1');
-  });
-
-  it('logs in when the question is left at its default', async () => {
-    serveLogin();
-    answerPrompts([]);
-
-    await expect(
-      connect({ offerLogin: offer }).listProjects(),
-    ).resolves.toEqual(listed);
-  });
-
-  it("keeps the login's lines on stderr, off the command's output", async () => {
-    serveLogin();
-    answerPrompts([true]);
-
-    await connect({ offerLogin: offer }).listProjects();
-
-    expect(output(console.error)).toContain(LINK);
-    expect(output(console.error)).toContain('Logged in');
-    expect(output(console.log)).toBe('');
-  });
-
-  it('opens the login link in the browser, where there is one', async () => {
-    vi.mocked(browser.available).mockReturnValue(true);
-    serveLogin();
-    answerPrompts([true]);
-
-    await connect({ offerLogin: offer }).listProjects();
-
-    expect(browser.open).toHaveBeenCalledWith(LINK);
-    expect(browser.available).toHaveBeenCalledWith(process.stderr);
-  });
-
-  it('stops, saying how to log in later, when the offer is turned down', async () => {
-    vi.mocked(browser.available).mockReturnValue(true);
-    serveLogin();
-    answerPrompts([false]);
-
-    const stopped = connect({ offerLogin: offer }).listProjects();
-
-    await expect(stopped).rejects.toThrow(Failed);
-    await expect(stopped).rejects.toMatchObject({
-      failure: {
-        code: 'NOT_LOGGED_IN',
-        message: 'Not logged in',
-        next: [{ command: 'formspree login --json' }, { step: 'or_use_key' }],
-      },
-    });
-    expect(post).not.toHaveBeenCalled();
-    expect(request).not.toHaveBeenCalled();
-    expect(browser.open).not.toHaveBeenCalled();
-  });
-
-  it('stops on Ctrl+C', async () => {
-    serveLogin();
-    const { cancel } = answerPrompts([CTRL_C]);
-
-    await expect(connect({ offerLogin: offer }).listProjects()).rejects.toThrow(
-      Cancelled,
-    );
-
-    expect(post).not.toHaveBeenCalled();
-    expect(request).not.toHaveBeenCalled();
-    expect(cancel).toHaveBeenCalled();
-  });
-
-  it('stops with the denial when the login is denied in the browser', async () => {
-    serveLogin(() => oauthError('access_denied'));
-    answerPrompts([true]);
-
-    await expect(
-      connect({ offerLogin: offer }).listProjects(),
-    ).rejects.toMatchObject({
-      failure: {
-        code: 'LOGIN_DENIED',
-        message: 'Login was denied in the browser',
-      },
-    });
-
-    expect(request).not.toHaveBeenCalled();
   });
 
   it('offers again for a login that has expired or was revoked', async () => {

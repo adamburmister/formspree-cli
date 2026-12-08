@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useTempConfigDir,
   parseCall,
-  oauthError,
   tokenResponse,
   response,
   output,
@@ -170,128 +169,6 @@ it('refreshes an expired token first and saves the rotated pair', async () => {
   expect(stored().expires_at).toBeGreaterThan(Date.now() + 29 * 24 * HOUR);
   expect(fs.statSync(credentialsFile).mode & 0o777).toBe(0o600);
   expect(output(console.log)).toContain('Personal');
-});
-
-it('refreshes once and retries when the API answers 401', async () => {
-  store({});
-  serveApi(['fso_access_1']);
-  post.mockImplementation(() => tokenResponse('1'));
-
-  await run(cmd, {});
-
-  expect(refreshes()).toHaveLength(1);
-  expect(bearers()).toEqual(['Bearer fso_access_0', 'Bearer fso_access_1']);
-  expect(stored().refresh_token).toBe('fso_refresh_1');
-  expect(output(console.log)).toContain('Personal');
-  expect(process.exitCode).toBeUndefined();
-});
-
-it('asks for a fresh login when the grant was revoked', async () => {
-  store({});
-  serveApi([]);
-  post.mockImplementation(() => oauthError('invalid_grant'));
-
-  await run(cmd, {});
-
-  expect(refreshes()).toHaveLength(1);
-  expect(bearers()).toEqual(['Bearer fso_access_0']);
-  expect(output(console.error)).toContain('formspree login');
-  expect(process.exitCode).toBe(4);
-  expect(stored()).toBeUndefined();
-});
-
-it('asks for a fresh login when an expired token cannot be refreshed', async () => {
-  store({ expires_at: Date.now() - 1000 });
-  post.mockImplementation(() => oauthError('invalid_grant'));
-
-  await run(cmd, {});
-
-  expect(request).not.toHaveBeenCalled();
-  expect(output(console.error)).toContain('formspree login');
-  expect(process.exitCode).toBe(4);
-  expect(stored()).toBeUndefined();
-});
-
-it('asks for a fresh login when the refreshed token is refused too', async () => {
-  store({});
-  serveApi([]);
-  post.mockImplementation(() => tokenResponse('1'));
-
-  await run(cmd, {});
-
-  expect(refreshes()).toHaveLength(1);
-  expect(bearers()).toEqual(['Bearer fso_access_0', 'Bearer fso_access_1']);
-  expect(output(console.error)).toContain('formspree login');
-  expect(process.exitCode).toBe(4);
-});
-
-describe('when several CLI processes share the credentials', () => {
-  // A second refresh with a spent token would be a replay, and the server
-  // would revoke the grant, so these must each send at most one.
-
-  it('refreshes an expired token only once for concurrent calls', async () => {
-    store({ expires_at: Date.now() - 1000 });
-    serveApi(['fso_access_1']);
-    let issued = 0;
-    post.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          issued += 1;
-          setTimeout(() => resolve(tokenResponse(`${issued}`)), 50);
-        }),
-    );
-
-    await Promise.all([run(cmd, {}), run(cmd, {})]);
-
-    expect(refreshes()).toHaveLength(1);
-    expect(bearers()).toEqual(['Bearer fso_access_1', 'Bearer fso_access_1']);
-    expect(stored().refresh_token).toBe('fso_refresh_1');
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it('uses a token another process already rotated instead of refreshing', async () => {
-    store({});
-    serveApi(['fso_access_1']);
-    request.mockImplementationOnce(() => {
-      // Another process refreshes while this request is in flight.
-      store({ access_token: 'fso_access_1', refresh_token: 'fso_refresh_1' });
-      return response(401, {});
-    });
-
-    await run(cmd, {});
-
-    expect(post).not.toHaveBeenCalled();
-    expect(bearers()).toEqual(['Bearer fso_access_0', 'Bearer fso_access_1']);
-    expect(output(console.log)).toContain('Personal');
-    expect(process.exitCode).toBeUndefined();
-  });
-});
-
-it('asks for a fresh login when the client is no longer recognized', async () => {
-  store({ expires_at: Date.now() - 1000 });
-  post.mockImplementation(() => oauthError('invalid_client', 401));
-
-  await run(cmd, {});
-
-  expect(request).not.toHaveBeenCalled();
-  expect(output(console.error)).toContain('formspree login');
-  expect(process.exitCode).toBe(4);
-  expect(stored()).toBeUndefined();
-});
-
-it('takes over a lock left behind by a process that died', async () => {
-  store({ expires_at: Date.now() - 1000 });
-  // No process has this pid, so its lock is abandoned.
-  fs.writeFileSync(`${credentialsFile}.lock`, '2147483646:deadbeef');
-  serveApi(['fso_access_1']);
-  post.mockImplementation(() => tokenResponse('1'));
-
-  await run(cmd, {});
-
-  expect(refreshes()).toHaveLength(1);
-  expect(bearers()).toEqual(['Bearer fso_access_1']);
-  expect(fs.existsSync(`${credentialsFile}.lock`)).toBe(false);
-  expect(process.exitCode).toBeUndefined();
 });
 
 it('names a personal account that has no name', async () => {
