@@ -5,6 +5,7 @@ import chalk from 'chalk';
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
+import * as layout from '../layout.ts';
 import * as log from '../log.ts';
 import * as outcome from '../outcome.ts';
 import { Failed } from '../outcome.ts';
@@ -21,7 +22,7 @@ const errorLines = ({ code, errors = [] }: DeployResponse['data']): string[] =>
   });
 
 const printDeployLog = ({ log: lines }: DeployResponse['data']): void => {
-  if (lines) log.block(lines.map((line, index) => `${index + 1}) ${line}`));
+  if (lines) layout.block(lines.map((line, index) => `${index + 1}) ${line}`));
 };
 
 // Keys whose values are secrets, so must come from the environment.

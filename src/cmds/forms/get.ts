@@ -2,7 +2,7 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
-import * as log from '../../log.ts';
+import * as layout from '../../layout.ts';
 import * as prompt from '../../prompt.ts';
 import * as runner from '../../runner.ts';
 import * as submissions from '../../submissions.ts';
@@ -49,8 +49,8 @@ const handler = runner.run(async (args: GetArgs, formspree) => {
     json: async () =>
       args.submissions ? { ...found, submissions: await page.json() } : found,
     text: async () => {
-      log.block([forms.line(form)]);
-      forms.show(form);
+      layout.block([forms.line(form)]);
+      layout.rows(forms.details(form));
 
       if (await wantsSubmissions(args)) await page.text();
     },

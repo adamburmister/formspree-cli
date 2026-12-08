@@ -2,9 +2,7 @@ import chalk from 'chalk';
 import * as accounts from './accounts.ts';
 import * as layout from './layout.ts';
 import * as log from './log.ts';
-import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
-import * as terminal from './terminal.ts';
 import type { Account, Project } from './types.ts';
 
 /** What `projects create` already knows before it asks anything. */
@@ -35,7 +33,11 @@ export const line = (project: Project): string =>
 export const created = (project: Project): string =>
   `${title(project)} ${chalk.gray('(')}${log.id(project.id)}${chalk.gray(')')}`;
 
-const details = (project: Project): layout.Pairs => {
+/**
+ * A project's details: the rows that `get` prints, and the note that
+ * `create` prints.
+ */
+export const details = (project: Project): layout.Pairs => {
   const dashboard = project.links?.dashboard;
 
   return [
@@ -45,34 +47,6 @@ const details = (project: Project): layout.Pairs => {
     ['Allowed domains', project.domain_whitelist],
     ['Dashboard', dashboard && chalk.cyan(dashboard)],
   ];
-};
-
-/** Prints one project's details. */
-export const show = (project: Project): void => {
-  layout.rows(details(project));
-};
-
-/**
- * Prints a new project as a note: that it was created, as the title, over
- * its details. With `guide` the note is drawn as part of the questions
- * that led to the project.
- */
-export const note = (
-  project: Project,
-  options: { guide?: boolean } = {},
-): void => {
-  const title = `Project created: ${created(project)}`;
-  const rows = layout.table(details(project));
-
-  // Piped somewhere, it's said as every other result is, with no frame.
-  if (!terminal.styled(process.stdout)) {
-    log.success(title);
-    console.log('');
-    for (const row of rows) console.log(`  ${row}`);
-    return;
-  }
-
-  prompt.note(rows.join('\n'), title, options);
 };
 
 /**

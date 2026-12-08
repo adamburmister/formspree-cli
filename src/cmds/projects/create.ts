@@ -3,6 +3,7 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as creation from '../../creation.ts';
 import type { Created, Formspree } from '../../formspree.ts';
+import * as layout from '../../layout.ts';
 import * as projects from '../../projects.ts';
 import * as prompt from '../../prompt.ts';
 import * as runner from '../../runner.ts';
@@ -43,7 +44,11 @@ const show = (
   close?: () => void,
 ): Result =>
   creation.created(created, ({ project, next_steps }) => {
-    projects.note(project, { guide: Boolean(close) });
+    layout.note(
+      `Project created: ${projects.created(project)}`,
+      projects.details(project),
+      { guide: Boolean(close) },
+    );
     if (close) close();
     else console.log('');
     steps.print(next_steps, {

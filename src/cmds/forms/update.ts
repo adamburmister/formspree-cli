@@ -3,6 +3,7 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
 import * as contents from '../../forms/contents.ts';
+import * as layout from '../../layout.ts';
 import * as log from '../../log.ts';
 import { Failed } from '../../outcome.ts';
 import * as runner from '../../runner.ts';
@@ -36,7 +37,7 @@ const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
     text: () => {
       log.success(`Form updated: ${forms.line(updated.form)}`);
       console.log('');
-      forms.show(updated.form);
+      layout.rows(forms.details(updated.form));
     },
   };
 });

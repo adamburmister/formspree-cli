@@ -105,7 +105,7 @@ const showPage = (submissions: readonly Submission[]): void => {
     for (const submission of submissions) show(submission, width);
     return;
   }
-  log.block(
+  layout.block(
     layout.columns(
       ['ID', 'Received'],
       submissions.map((submission) => [
