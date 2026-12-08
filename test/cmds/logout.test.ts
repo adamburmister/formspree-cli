@@ -36,11 +36,14 @@ beforeEach(() => {
   );
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  // The Next steps box as plain lines, through console.error.
+  vi.stubEnv('FORCE_COLOR', '0');
   process.exitCode = undefined;
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   post.mockReset();
   process.exitCode = undefined;
 });
@@ -88,7 +91,7 @@ it('forgets the tokens even when revoking fails', async () => {
 
   expect(stored()[ENDPOINT]).toBeUndefined();
   expect(output(console.error)).toContain('could not be revoked');
-  expect(output(console.log)).toContain('Connected apps');
+  expect(output(console.error)).toContain('Connected apps');
   expect(process.exitCode).toBe(1);
 });
 

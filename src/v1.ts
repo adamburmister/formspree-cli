@@ -3,7 +3,6 @@ import { stripVTControlCharacters } from 'node:util';
 import chalk from 'chalk';
 import type { Argv } from 'yargs';
 import * as agent from './agent.ts';
-import { AlreadyReported } from './failure.ts';
 import type { Created, Formspree } from './formspree.ts';
 import * as http from './formspree/http.ts';
 import * as log from './log.ts';
@@ -91,7 +90,8 @@ export const created = <T>(
 
 /**
  * Asks to log in, in a terminal, when a request finds no login. Turned
- * down, or failed, it ends the command with exit code 4.
+ * down, it ends the command with exit code 4. A login that fails ends it
+ * with that failure.
  */
 export const offerLogin: http.LoginOffer = async (error, endpoint) => {
   const clientId = oauth.clientIdFor(endpoint);
@@ -101,9 +101,7 @@ export const offerLogin: http.LoginOffer = async (error, endpoint) => {
     p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
   );
   if (!agreed) throw new Failed(outcome.notLoggedIn(error.message));
-  if (!(await logIn({ endpoint, clientId, stderr: true }))) {
-    throw new AlreadyReported();
-  }
+  await logIn({ endpoint, clientId, stderr: true });
   return true;
 };
 

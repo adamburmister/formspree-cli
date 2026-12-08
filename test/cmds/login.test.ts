@@ -75,6 +75,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   post.mockReset();
   delete process.env.FORMSPREE_CLIENT_ID;
   delete process.env.FORMSPREE_API_URL;
@@ -144,6 +145,8 @@ it('adds 5 seconds to the interval for every slow_down', async () => {
 });
 
 it('stops with an error when the server says the code expired', async () => {
+  // The Next steps box as plain lines, through console.error.
+  vi.stubEnv('FORCE_COLOR', '0');
   serve({
     polls: [
       () => oauthError('authorization_pending'),
@@ -154,7 +157,7 @@ it('stops with an error when the server says the code expired', async () => {
   await run(cmd, args);
 
   expect(output(console.error)).toContain('The login code expired');
-  expect(output(console.log)).toContain('formspree login');
+  expect(output(console.error)).toContain('formspree login');
   expect(process.exitCode).toBe(1);
   expect(fs.existsSync(credentialsFile)).toBe(false);
 });
@@ -208,6 +211,8 @@ const expectNoClientIdVariable = () => {
 };
 
 it('asks for an update when the server does not know the CLI', async () => {
+  // The Next steps box as plain lines, through console.error.
+  vi.stubEnv('FORCE_COLOR', '0');
   serve({ device: oauthError('invalid_client', 401), polls: [] });
 
   await run(cmd, args);
@@ -215,7 +220,7 @@ it('asks for an update when the server does not know the CLI', async () => {
   expect(output(console.error)).toContain(
     "Formspree didn't recognize this version of the CLI",
   );
-  expect(output(console.log)).toContain('Update to the latest version');
+  expect(output(console.error)).toContain('Update to the latest version');
   expectNoClientIdVariable();
   expect(everything()).not.toMatch(/client.id/i);
   expect(process.exitCode).toBe(1);
@@ -424,13 +429,15 @@ describe('API keys', () => {
   });
 
   it('refuses --key, since keys need no login', async () => {
+    // The Next steps box as plain lines, through console.error.
+    vi.stubEnv('FORCE_COLOR', '0');
     serve({ polls: [] });
 
     await run(cmd, { ...args, key: 'fsk_example' });
 
     expect(post).not.toHaveBeenCalled();
     expect(output(console.error)).toContain("API keys don't need a login");
-    expect(output(console.log)).toContain('FORMSPREE_API_KEY');
+    expect(output(console.error)).toContain('FORMSPREE_API_KEY');
     expect(process.exitCode).toBe(2);
     expect(fs.existsSync(credentialsFile)).toBe(false);
   });

@@ -2,13 +2,7 @@ import chalk from 'chalk';
 import yargs from 'yargs';
 import * as agent from './agent.ts';
 import * as api from './api.ts';
-import {
-  AlreadyReported,
-  body,
-  EXIT,
-  exitFor,
-  exitForStatus,
-} from './failure.ts';
+import { body, EXIT, exitFor, exitForStatus } from './failure.ts';
 import type { Failure } from './failure.ts';
 import { Refused, RequestFailed } from './formspree.ts';
 import * as log from './log.ts';
@@ -234,9 +228,6 @@ export const report = (mode: Mode, error: unknown): boolean => {
   if (error instanceof Cancelled) {
     // The prompt has already said so.
     exit(EXIT.interrupted);
-  } else if (error instanceof AlreadyReported) {
-    // So has whatever stopped the command.
-    if (process.exitCode === undefined) exit(EXIT.failure);
   } else if (error instanceof Failed) {
     failed(mode, error.failure);
   } else if (error instanceof Unfinished) {

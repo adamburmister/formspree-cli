@@ -1,17 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { output } from './helpers/oauth.ts';
-import { EXIT, body, exitFor, exitForStatus, report } from '../src/failure.ts';
-
-beforeEach(() => {
-  vi.spyOn(console, 'log').mockImplementation(() => {});
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  process.exitCode = undefined;
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  process.exitCode = undefined;
-});
+import { describe, expect, it } from 'vitest';
+import { EXIT, body, exitFor, exitForStatus } from '../src/failure.ts';
 
 describe('exit codes', () => {
   it.each([
@@ -106,47 +94,5 @@ describe('body', () => {
 
     expect(printed.errors).toEqual([{ message: 'no' }]);
     expect(printed.ok).toBe(false);
-  });
-});
-
-describe('report', () => {
-  const failure = {
-    code: 'CONFIRMATION_REQUIRED',
-    message: 'Pass --yes',
-  } as const;
-
-  it('prints JSON on stdout with --json, and nothing on stderr', () => {
-    report({ json: true }, failure);
-
-    expect(JSON.parse(output(console.log)).error.code).toBe(
-      'CONFIRMATION_REQUIRED',
-    );
-    expect(console.error).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(2);
-  });
-
-  it('prints the message as an error without --json', () => {
-    report({}, failure);
-
-    expect(output(console.error)).toContain('Pass --yes');
-    expect(console.log).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(2);
-  });
-
-  it('lets the command say it its own way without --json', () => {
-    const human = vi.fn();
-
-    report({}, failure, human);
-
-    expect(human).toHaveBeenCalledTimes(1);
-    expect(console.error).not.toHaveBeenCalled();
-  });
-
-  it('ignores that way with --json', () => {
-    const human = vi.fn();
-
-    report({ json: true }, failure, human);
-
-    expect(human).not.toHaveBeenCalled();
   });
 });

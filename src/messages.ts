@@ -21,10 +21,3 @@ export const usingEndpoint = (
   }
   log.meta(`Using ${log.variable(endpoint)} (FORMSPREE_API_URL)`);
 };
-
-export const loginRequired = (reason: string): void => {
-  log.error(reason);
-  console.error('');
-  console.error(`  Run ${chalk.gray('$')} formspree login`);
-  console.error('');
-};

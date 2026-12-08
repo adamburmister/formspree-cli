@@ -2,12 +2,14 @@ import type { Argv } from 'yargs';
 import { JSON_BY_DEFAULT } from '../agent.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
-import * as failure from '../failure.ts';
 import type { Step } from '../failure.ts';
 import * as log from '../log.ts';
 import * as login from '../login.ts';
 import * as messages from '../messages.ts';
 import * as oauth from '../oauth.ts';
+import * as outcome from '../outcome.ts';
+import { Failed } from '../outcome.ts';
+import type { Result } from '../outcome.ts';
 import * as spin from '../spinner.ts';
 
 const builder = (yargs: Argv) =>
@@ -62,83 +64,67 @@ const approval = (link: string, code: string): Step[] => [
 ];
 
 /**
- * Starts a login and hands it over: prints the link and the code for
- * someone to approve with, and what to run once they have.
+ * Starts a login and hands it over: the link and the code for someone to
+ * approve with, and what to run once they have.
  */
 const handOver = async (
-  args: LoginArgs,
   endpoint: string,
   clientId: string,
-): Promise<void> => {
+  scope: string,
+): Promise<unknown> => {
   try {
-    const device = await login.start({
+    const device = await login.start({ endpoint, clientId, scope });
+    return {
+      status: 'pending',
       endpoint,
-      clientId,
-      scope: args.scope || oauth.DEFAULT_SCOPE,
-    });
-
-    console.log(
-      JSON.stringify(
-        {
-          status: 'pending',
-          endpoint,
-          verification_uri: device.verification_uri,
-          verification_uri_complete: device.verification_uri_complete,
-          user_code: device.user_code,
-          expires_in: device.expires_in ?? 900,
-          next_steps: approval(
-            device.verification_uri_complete,
-            device.user_code,
-          ),
-        },
-        null,
-        2,
-      ),
-    );
+      verification_uri: device.verification_uri,
+      verification_uri_complete: device.verification_uri_complete,
+      user_code: device.user_code,
+      expires_in: device.expires_in ?? 900,
+      next_steps: approval(device.verification_uri_complete, device.user_code),
+    };
   } catch (error) {
-    login.reportFailure(args, login.describe(error, endpoint));
+    throw new Failed(login.describe(error, endpoint));
   }
 };
 
 /** Finishes a login that was handed over, once it has been approved. */
-const finish = async (args: LoginArgs, endpoint: string): Promise<void> => {
+const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
   // With --json there's nobody watching a spinner.
   const spinner = args.json
     ? undefined
     : spin.start('Waiting for you to approve in the browser');
-  const outcome = await login.complete({ endpoint, wait: args.wait ?? 60 });
+  const completion = await login.complete({
+    endpoint,
+    wait: args.wait ?? 60,
+  });
   spinner?.clear();
 
-  switch (outcome.status) {
+  switch (completion.status) {
     case 'logged_in':
-      if (args.json) {
-        console.log(
-          JSON.stringify(
-            { logged_in: true, endpoint, scope: outcome.login?.scope },
-            null,
-            2,
-          ),
-        );
-      } else {
-        log.success('Logged in');
-      }
-      return;
+      return {
+        json: () => ({
+          logged_in: true,
+          endpoint,
+          scope: completion.login?.scope,
+        }),
+        text: () => log.success('Logged in'),
+      };
 
     case 'pending':
-      failure.report(args, {
+      throw new Failed({
         code: 'LOGIN_PENDING',
         message: 'The login has not been approved yet',
         // Nothing's wrong: the same command works once it's approved.
         retryable: true,
         next: approval(
-          outcome.waiting.verification_uri_complete,
-          outcome.waiting.user_code,
+          completion.waiting.verification_uri_complete,
+          completion.waiting.user_code,
         ),
       });
-      return;
 
     case 'none':
-      failure.report(args, {
+      throw new Failed({
         code: 'NO_PENDING_LOGIN',
         message: 'No login is waiting to be completed',
         next: [
@@ -150,78 +136,57 @@ const finish = async (args: LoginArgs, endpoint: string): Promise<void> => {
           },
         ],
       });
-      return;
 
     case 'failed':
-      login.reportFailure(args, login.describe(outcome.error, endpoint));
+      throw new Failed(login.describe(completion.error, endpoint));
   }
 };
 
-const handler = async (args: LoginArgs): Promise<void> => {
+const handler = outcome.run(async (args: LoginArgs) => {
   const endpoint = oauth.endpoint();
   const clientId = oauth.clientIdFor(endpoint);
 
   if (args.key) {
-    const fix =
-      'Pass --key to the command itself, or set the FORMSPREE_API_KEY env variable.';
-    failure.report(
-      args,
-      {
-        code: 'INVALID_USAGE',
-        message: "API keys don't need a login",
-        next: [{ step: 'use_key', detail: fix }],
-      },
-      () => {
-        log.error("API keys don't need a login");
-        log.meta(
-          `Pass ${log.variable(
-            '--key',
-          )} to the command itself, or set the ${log.variable(
-            'FORMSPREE_API_KEY',
-          )} env variable.`,
-        );
-      },
-    );
-    return;
+    throw new Failed({
+      code: 'INVALID_USAGE',
+      message: "API keys don't need a login",
+      next: [
+        {
+          step: 'use_key',
+          detail:
+            'Pass --key to the command itself, or set the FORMSPREE_API_KEY env variable.',
+        },
+      ],
+    });
   }
 
   // No client id: a development endpoint without FORMSPREE_CLIENT_ID.
   if (!clientId) {
-    failure.report(
-      args,
-      {
-        code: 'LOGIN_UNAVAILABLE',
-        message: `Client ID is not set. Cannot log in to ${endpoint}`,
-        next: [
-          {
-            step: 'use_key',
-            detail: 'Set FORMSPREE_API_KEY to an API key instead.',
-          },
-        ],
-      },
-      () =>
-        log.error(
-          `Client ID is not set. Cannot log in to ${log.variable(endpoint)}`,
-        ),
-    );
-    return;
+    throw new Failed({
+      code: 'LOGIN_UNAVAILABLE',
+      message: `Client ID is not set. Cannot log in to ${log.variable(endpoint)}`,
+      next: [
+        {
+          step: 'use_key',
+          detail: 'Set FORMSPREE_API_KEY to an API key instead.',
+        },
+      ],
+    });
   }
 
   messages.usingEndpoint(endpoint, { stderr: args.json });
 
-  if (args.complete) {
-    await finish(args, endpoint);
-  } else if (args.json) {
-    await handOver(args, endpoint, clientId);
-  } else {
-    await login.logIn({
-      endpoint,
-      clientId,
-      scope: args.scope || oauth.DEFAULT_SCOPE,
-      openBrowser: args.browser,
-    });
-  }
-};
+  if (args.complete) return finish(args, endpoint);
+
+  const scope = args.scope || oauth.DEFAULT_SCOPE;
+  // An agent has no browser of its own, so with --json the login is
+  // handed over. A person approves it here, and the command waits.
+  return {
+    json: () => handOver(endpoint, clientId, scope),
+    text: () =>
+      login.logIn({ endpoint, clientId, scope, openBrowser: args.browser }),
+  };
+});
 
 export const command: Command<typeof builder> = {
   command: 'login',

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AlreadyReported } from '../src/failure.ts';
 import { Refused, RequestFailed } from '../src/formspree.ts';
 import * as outcome from '../src/outcome.ts';
 import { Failed, Unfinished } from '../src/outcome.ts';
@@ -195,23 +194,6 @@ describe('a command that fails part way', () => {
 
     expect(JSON.parse(output(console.log)).detail).toBe('Not yours.');
     expect(output(console.error)).toContain('1 of 2 forms deleted');
-  });
-});
-
-describe('a command that was stopped', () => {
-  it('ends with exit code 1', async () => {
-    await ending(new AlreadyReported())({});
-
-    expect(process.exitCode).toBe(1);
-  });
-
-  it('keeps the exit code that whatever stopped it set', async () => {
-    await outcome.run(async () => {
-      outcome.exit(4);
-      throw new AlreadyReported();
-    })({});
-
-    expect(process.exitCode).toBe(4);
   });
 });
 

@@ -1,5 +1,4 @@
 import { stripVTControlCharacters } from 'node:util';
-import * as log from './log.ts';
 
 /**
  * How a command ended, as its exit code. A script or an agent can tell
@@ -129,32 +128,3 @@ export const body = ({
     ...(next.length ? { next_steps: next } : {}),
   };
 };
-
-/**
- * Reports a failure and sets the exit code. With --json it goes to stdout
- * as JSON, where a refusal from the API goes too. Without, `human` says
- * it, or failing that the message is printed as an error.
- */
-export const report = (
-  args: { json?: boolean | undefined },
-  failure: Failure,
-  human?: () => void,
-): void => {
-  process.exitCode = exitFor(failure.code);
-
-  if (args.json) {
-    console.log(JSON.stringify(body(failure), null, 2));
-  } else if (human) {
-    human();
-  } else {
-    log.error(failure.message);
-  }
-};
-
-/** Ends a command whose failure is already printed, with its exit code set. */
-export class AlreadyReported extends Error {
-  constructor() {
-    super('AlreadyReported');
-    this.name = 'AlreadyReported';
-  }
-}

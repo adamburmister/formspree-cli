@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../src/api.ts';
 import * as browser from '../../src/browser.ts';
 import type { Formspree } from '../../src/formspree.ts';
-import { AlreadyReported } from '../../src/failure.ts';
 import { optional, Refused, RequestFailed } from '../../src/formspree.ts';
 import { connect } from '../../src/formspree/http.ts';
 import { Failed } from '../../src/outcome.ts';
@@ -527,17 +526,20 @@ describe('an operation that finds no login, in a terminal', () => {
     expect(cancel).toHaveBeenCalled();
   });
 
-  it('stops when the login is denied in the browser, and says only that', async () => {
+  it('stops with the denial when the login is denied in the browser', async () => {
     serveLogin(() => oauthError('access_denied'));
     answerPrompts([true]);
 
     await expect(
       connect({ offerLogin: v1.offerLogin }).listProjects(),
-    ).rejects.toThrow(AlreadyReported);
+    ).rejects.toMatchObject({
+      failure: {
+        code: 'LOGIN_DENIED',
+        message: 'Login was denied in the browser',
+      },
+    });
 
     expect(request).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain('Login was denied in the browser');
-    expect(output(console.error)).not.toContain('formspree login');
   });
 
   it('offers again for a login that has expired or was revoked', async () => {
