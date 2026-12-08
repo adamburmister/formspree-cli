@@ -3,9 +3,9 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as creation from '../../creation.ts';
 import * as forms from '../../forms.ts';
-import * as snippet from '../../forms/snippet.ts';
 import * as contents from '../../forms/contents.ts';
 import * as placement from '../../forms/placement.ts';
+import * as snippet from '../../forms/snippet.ts';
 import * as runner from '../../runner.ts';
 import * as steps from '../../steps.ts';
 
