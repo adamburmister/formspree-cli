@@ -206,13 +206,16 @@ it('shows no banner with --json', () => {
   expect(bannerAt(stderr.split('\n'))).toBe(-1);
 });
 
-it('prints the version and nothing else with --version', () => {
-  const { code, stdout, stderr } = result(['--version']);
+it.each([['--version'], ['--version=true']])(
+  'prints the version and nothing else with %s',
+  (flag) => {
+    const { code, stdout, stderr } = result([flag]);
 
-  expect(stdout).toMatch(/^\d+\.\d+\.\d+\S*\n$/);
-  expect(stderr).toBe('');
-  expect(code).toBe(0);
-});
+    expect(stdout).toMatch(/^\d+\.\d+\.\d+\S*\n$/);
+    expect(stderr).toBe('');
+    expect(code).toBe(0);
+  },
+);
 
 /** Runs the real CLI. Returns its exit code and both streams, apart. */
 const result = (args: string[], extra: NodeJS.ProcessEnv = {}) => {
@@ -467,15 +470,18 @@ describe('against a local server', () => {
     expect(code).toBe(0);
   });
 
-  it('prints nothing but the link on stdout with open --url', async () => {
-    const { code, stdout, stderr } = await cliWithServer(['open', '--url']);
-    const { port } = server.address() as AddressInfo;
+  it.each([['--url'], ['--url=true']])(
+    'prints nothing but the link on stdout with open %s',
+    async (flag) => {
+      const { code, stdout, stderr } = await cliWithServer(['open', flag]);
+      const { port } = server.address() as AddressInfo;
 
-    expect(stdout).toBe(`http://127.0.0.1:${port}/forms\n`);
-    expect(stderr).toBe('');
-    expect(received).toEqual([]);
-    expect(code).toBe(0);
-  });
+      expect(stdout).toBe(`http://127.0.0.1:${port}/forms\n`);
+      expect(stderr).toBe('');
+      expect(received).toEqual([]);
+      expect(code).toBe(0);
+    },
+  );
 
   it('prints the link, without opening it, when the output is piped', async () => {
     const { code, stdout } = await cliWithServer(['open']);

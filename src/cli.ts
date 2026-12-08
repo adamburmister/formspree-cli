@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { config as loadEnv } from 'dotenv';
 import yargs from 'yargs';
-import { hideBin } from 'yargs/helpers';
+import { hideBin, Parser } from 'yargs/helpers';
 import { command as deploy } from './cmds/deploy.ts';
 import { command as forms } from './cmds/forms.ts';
 import { command as init } from './cmds/init.ts';
@@ -34,15 +34,21 @@ const argv = hideBin(process.argv);
 // yargs refuses is reported the same way.
 const json = outcome.json(argv);
 
-// In a terminal, every run that prints text starts with the banner: any
-// command, its help, or what was wrong with the command line. JSON is
-// never dressed. Nor are `--version` and `open --url`, which print one
-// value for a script to use as it is. Piped, the output is the command's
-// alone.
-const bare = json || argv.includes('--version') || argv.includes('--url');
-if (!bare && terminal.styled(process.stdout)) {
-  console.log(`\n${log.banner()}\n`);
-}
+// Whether this run's text is dressed: in a terminal, every run that prints
+// text starts with the banner and the version line. JSON is never dressed.
+// Nor are `--version` and `open --url`, which print one value for a script
+// to use as it is. Piped, the output is the command's alone. The flags are
+// read as yargs reads them, so `--url=true` counts too.
+const { url, version: versionAsked } = Parser([...argv], {
+  boolean: ['url', 'version'],
+  configuration: { 'populate--': true },
+});
+const dressed =
+  !json && !url && !versionAsked && terminal.styled(process.stdout);
+
+// The banner heads any command, its help, or what was wrong with the
+// command line.
+if (dressed) console.log(`\n${log.banner()}\n`);
 
 const cli = yargs(argv)
   .scriptName('formspree')
@@ -85,10 +91,7 @@ const cli = yargs(argv)
   })
   .middleware((args) => {
     args.json = json;
-
-    // --json keeps stdout for the response alone, and `open --url` for
-    // the link. Piped, it's for the command's output alone too.
-    if (args.json || args.url || !terminal.styled(process.stdout)) return;
+    if (!dressed) return;
 
     log.preamble();
 
