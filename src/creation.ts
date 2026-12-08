@@ -35,7 +35,7 @@ interface Asking {
  * create decides for itself which of its options make the questions
  * unneeded.
  */
-export const asks = (args: Asking): boolean =>
+const asks = (args: Asking): boolean =>
   args.interactive !== false && prompt.canAsk(args);
 
 /**
@@ -46,21 +46,6 @@ export const noteReplay = (): void =>
   log.meta(
     'An earlier request used this idempotency key. Nothing new was created.',
   );
-
-/**
- * What a create answered, as a result: the API's body for --json, and
- * `text` for a person, after a line that says when it was a replay.
- */
-export const created = <T>(
-  { body, replayed }: Created<T>,
-  text: (body: T) => void,
-): Result => ({
-  json: () => body,
-  text: () => {
-    if (replayed) noteReplay();
-    text(body);
-  },
-});
 
 /**
  * What a create command gives the flow: its words, its questions and its
@@ -100,16 +85,20 @@ export interface Creatable<A, K, T> {
 }
 
 /**
- * The new one, for a person: a note that says it was made, over its
- * details, then what comes after it. With `close` the note is drawn as
- * the last part of the questions, which `close` ends.
+ * What a create answered, as a result: the API's body for --json. A
+ * person sees a line that says when it was a replay, then a note that
+ * says it was made, over its details, then what comes after the note.
+ * With `close` the note is drawn as the last part of the questions, which
+ * `close` ends.
  */
-const report = <A, K, T>(
+const created = <A, K, T>(
   resource: Creatable<A, K, T>,
-  made: Created<T>,
+  { body, replayed }: Created<T>,
   close?: () => void,
-): Result =>
-  created(made, (body) => {
+): Result => ({
+  json: () => body,
+  text: () => {
+    if (replayed) noteReplay();
     const { line, details } = resource.shown(body);
     layout.note(`${capitalized(resource.noun)} created: ${line}`, details, {
       guide: Boolean(close),
@@ -117,7 +106,8 @@ const report = <A, K, T>(
     if (close) close();
     else console.log('');
     resource.after(body);
-  });
+  },
+});
 
 /**
  * Creates one from what the command line gave. When that is not enough,
@@ -130,11 +120,11 @@ export const run = async <A extends Asking, K, T>(
 ): Promise<Result> => {
   const { noun } = resource;
   if (resource.given || !asks(args)) {
-    return report(resource, await resource.send(args));
+    return created(resource, await resource.send(args));
   }
 
   const known = await resource.known();
-  if (known === null) return report(resource, await resource.send(args));
+  if (known === null) return created(resource, await resource.send(args));
 
   return prompt.session(async (p) => {
     p.intro(`New ${noun}`);
@@ -146,6 +136,6 @@ export const run = async <A extends Asking, K, T>(
       `The ${noun} was not created`,
       () => resource.send({ ...args, ...answers }),
     );
-    return report(resource, made, () => p.outro(resource.outro));
+    return created(resource, made, () => p.outro(resource.outro));
   });
 };
