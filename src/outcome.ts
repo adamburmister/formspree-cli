@@ -268,6 +268,8 @@ export const run =
       }
       if (result.failed) exit(EXIT.failure);
     } catch (error) {
-      if (!report(args, error)) throw error;
+      if (report(args, error)) return;
+      // A bug, which cli.ts reports with its own message.
+      throw error instanceof Unfinished ? error.cause : error;
     }
   };

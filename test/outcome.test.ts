@@ -195,6 +195,14 @@ describe('a command that fails part way', () => {
     expect(JSON.parse(output(console.log)).detail).toBe('Not yours.');
     expect(output(console.error)).toContain('1 of 2 forms deleted');
   });
+
+  it('lets an error it does not know through as it was thrown', async () => {
+    const bug = new TypeError('a bug');
+
+    await expect(
+      ending(new Unfinished(bug, '1 of 2 forms deleted.'))({ json: true }),
+    ).rejects.toBe(bug);
+  });
 });
 
 describe('json', () => {
