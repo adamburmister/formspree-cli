@@ -93,6 +93,40 @@ describe('note', () => {
   });
 });
 
+describe('in a terminal that reports 0 columns', () => {
+  let logged: string[];
+
+  beforeEach(() => {
+    Object.defineProperty(process.stdout, 'columns', {
+      value: 0,
+      configurable: true,
+    });
+    logged = [];
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      logged.push(line);
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(process.stdout, 'columns');
+  });
+
+  // clack fits a frame to the width, and throws when the width is 0.
+  it('prints a box as plain text instead of drawing it', () => {
+    box('- Upgrade the plan.', 'Next steps');
+
+    expect(logged).toEqual(['  Next steps:', '  - Upgrade the plan.']);
+    expect(stdout).toBe('');
+  });
+
+  it('prints a note as plain text instead of drawing it', () => {
+    note('reCAPTCHA  off', 'Form details');
+
+    expect(logged).toEqual(['Form details', '', '  reCAPTCHA  off']);
+    expect(stdout).toBe('');
+  });
+});
+
 describe('piped somewhere', () => {
   let logged: string[];
   let errors: string[];

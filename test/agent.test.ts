@@ -92,4 +92,11 @@ describe('styled', () => {
       expect(styled({ isTTY: false })).toBe(true);
     },
   );
+
+  it('is false for a terminal that reports 0 columns, even with FORCE_COLOR', () => {
+    vi.stubEnv('FORCE_COLOR', '1');
+
+    expect(styled({ isTTY: true, columns: 0 })).toBe(false);
+    expect(styled({ isTTY: true, columns: 80 })).toBe(true);
+  });
 });

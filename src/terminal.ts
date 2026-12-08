@@ -6,11 +6,13 @@ const OFF = new Set(['', '0', 'false']);
  * plain text, so there's nothing to strip out and less to read.
  *
  * FORCE_COLOR asks for the terminal's look where there's no terminal, as
- * it does for colors.
+ * it does for colors. A terminal that reports 0 columns, such as a
+ * pseudo-terminal opened without a size, has no room for a border.
  */
 export const styled = (
-  stream: { isTTY?: boolean } = process.stdout,
+  stream: { isTTY?: boolean; columns?: number } = process.stdout,
 ): boolean => {
+  if (stream.columns === 0) return false;
   const forced = process.env.FORCE_COLOR;
   return (
     Boolean(stream.isTTY) ||
