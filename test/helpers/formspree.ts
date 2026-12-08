@@ -26,6 +26,7 @@ import * as v1 from '../../src/v1.ts';
 const API = 'https://formspree.io/api/v1';
 
 export type Operation = keyof Formspree;
+type Answer<O extends Operation> = Awaited<ReturnType<Formspree[O]>>;
 
 export const notFound = {
   type: 'https://help.formspree.io/problems/not-found',
@@ -41,6 +42,37 @@ export const projectNotEmpty = {
   status: 409,
   detail: 'The project has forms. Delete them first.',
   retryable: false,
+};
+
+export const invalidCursor = {
+  type: 'https://help.formspree.io/problems/invalid-cursor',
+  title: 'Invalid cursor',
+  status: 400,
+  detail: 'The cursor is not one this list gave out.',
+  retryable: false,
+};
+
+/**
+ * A field the real API sends and the CLI does not declare. Every answer
+ * carries one, so a command that rebuilds a body for `--json` drops it,
+ * and the test that compares the output with `answered()` fails.
+ */
+const sent = <T extends object>(body: T): T => ({
+  request_id: 'req_0000000000',
+  ...body,
+});
+
+// The server's cursors are opaque. These hold a position, but in a shape
+// that a CLI doing sums with it gets refused, as the server would.
+const CURSOR = /^3HQgJcTp1RX\.(\d+)$/;
+
+export const cursorAt = (position: number): string => `3HQgJcTp1RX.${position}`;
+
+const positionOf = (cursor: string | undefined): number => {
+  if (cursor === undefined) return 0;
+  const match = CURSOR.exec(cursor);
+  if (!match) throw new Refused(400, invalidCursor);
+  return Number(match[1]);
 };
 
 const summary = ({
@@ -72,12 +104,14 @@ export class FakeFormspree implements Formspree {
   submissions: Submission[] = [];
   exports: SubmissionExport[] = [];
 
+  /** What the two creates send back as `next_steps`. */
   nextSteps: NextStep[] | undefined;
   validation: ValidationResult = { valid: true, errors: [] };
   progress: Partial<SubmissionExport>[] = [];
 
   readonly calls: { operation: Operation; args: unknown[] }[] = [];
 
+  #answers: { operation: Operation; answer: unknown }[] = [];
   #failures: { operation: Operation; error: Error; id?: string }[] = [];
   #replays = new Map<string, unknown>();
   #made = 0;
@@ -98,200 +132,234 @@ export class FakeFormspree implements Formspree {
       .map((call) => call.args);
   }
 
-  async listAccounts() {
-    this.#call('listAccounts');
-    return { accounts: structuredClone(this.accounts) };
+  /** The last answer `operation` gave, as the server sent it. */
+  answered<O extends Operation>(operation: O): Answer<O> {
+    const found = this.#answers.findLast((a) => a.operation === operation);
+    if (!found) throw new Error(`${operation} gave no answer`);
+    return structuredClone(found.answer) as Answer<O>;
   }
 
-  async listProjects(query?: { account?: string | undefined }) {
-    this.#call('listProjects', query);
-    const projects = this.projects.filter(
-      (project) => !query?.account || project.account_id === query.account,
+  listAccounts() {
+    return this.#serve('listAccounts', [], () =>
+      sent({ accounts: this.accounts }),
     );
-    return { projects: structuredClone(projects) };
   }
 
-  async getProject(id: string) {
-    this.#call('getProject', id);
-    return this.#answer({ project: this.#project(id) });
+  listProjects(query?: { account?: string | undefined }) {
+    return this.#serve('listProjects', [query], () =>
+      sent({
+        projects: this.projects.filter(
+          (project) => !query?.account || project.account_id === query.account,
+        ),
+      }),
+    );
   }
 
-  async createProject(body: CreateProjectBody, options?: Idempotent) {
-    this.#call('createProject', body, options);
-    return this.#idempotent('createProject', options, () => {
-      const project = this.#newProject(body.name ?? null, body.account_id);
-      return this.#answer({ project });
+  getProject(id: string) {
+    return this.#serve('getProject', [id], () =>
+      sent({ project: this.#project(id) }),
+    );
+  }
+
+  createProject(body: CreateProjectBody, options?: Idempotent) {
+    return this.#serve('createProject', [body, options], () =>
+      this.#idempotent('createProject', options, () =>
+        sent({
+          project: this.#newProject(body.name ?? null, body.account_id),
+          ...this.#steps(),
+        }),
+      ),
+    );
+  }
+
+  updateProject(id: string, body: { name: string }) {
+    return this.#serve('updateProject', [id, body], () => {
+      const project = { ...this.#project(id), name: body.name };
+      this.projects = this.projects.map((p) => (p.id === id ? project : p));
+      return sent({ project });
     });
   }
 
-  async updateProject(id: string, body: { name: string }) {
-    this.#call('updateProject', id, body);
-    const project = { ...this.#project(id), name: body.name };
-    this.projects = this.projects.map((p) => (p.id === id ? project : p));
-    return this.#answer({ project });
+  deleteProject(id: string) {
+    return this.#serve('deleteProject', [id], () => {
+      this.#project(id);
+      if (this.forms.some((form) => form.project_id === id)) {
+        throw new Refused(409, projectNotEmpty);
+      }
+      this.projects = this.projects.filter((project) => project.id !== id);
+    });
   }
 
-  async deleteProject(id: string) {
-    this.#call('deleteProject', id);
-    this.#project(id);
-    if (this.forms.some((form) => form.project_id === id)) {
-      throw new Refused(409, projectNotEmpty);
-    }
-    this.projects = this.projects.filter((project) => project.id !== id);
-  }
-
-  async listForms(query?: { project?: string | undefined }) {
-    this.#call('listForms', query);
-    if (query?.project) this.#project(query.project);
-    const forms = this.forms.filter(
-      (form) => !query?.project || form.project_id === query.project,
-    );
-    return { forms: structuredClone(forms.map(summary)) };
-  }
-
-  async getForm(id: string) {
-    this.#call('getForm', id);
-    return this.#answer({ form: this.#form(id) });
-  }
-
-  async createForm(body: CreateFormBody, options?: Idempotent) {
-    this.#call('createForm', body, options);
-    return this.#idempotent('createForm', options, () => {
-      const project = body.project_id
-        ? this.#project(body.project_id)
-        : body.project
-          ? this.#newProject(body.project, body.account_id)
-          : null;
-      const hashid = `f${String(++this.#made).padStart(7, '0')}`;
-      const form = this.#changed(
-        {
-          id: `form_${this.#made}`,
-          name: null,
-          project_id: project?.id ?? null,
-          hashid,
-          url: `https://formspree.io/f/${hashid}`,
-          key: null,
-          links: { dashboard: `https://formspree.io/forms/${hashid}` },
-        },
-        body,
+  listForms(query?: { project?: string | undefined }) {
+    return this.#serve('listForms', [query], () => {
+      if (query?.project) this.#project(query.project);
+      const forms = this.forms.filter(
+        (form) => !query?.project || form.project_id === query.project,
       );
-      this.forms.push(form);
-      return this.#answer({ form });
+      return sent({ forms: forms.map(summary) });
     });
   }
 
-  async updateForm(id: string, body: FormBody) {
-    this.#call('updateForm', id, body);
-    const old = this.#form(id);
-    const form = this.#changed(old, body);
-    this.forms = this.forms.map((f) => (f === old ? form : f));
-    return this.#answer({ form });
+  getForm(id: string) {
+    return this.#serve('getForm', [id], () => sent({ form: this.#form(id) }));
   }
 
-  async deleteForm(id: string) {
-    this.#call('deleteForm', id);
-    const form = this.#form(id);
-    this.forms = this.forms.filter((other) => other !== form);
-    this.submissions = this.submissions.filter((s) => s.form_id !== form.id);
-  }
-
-  async validateSubmission(form: string, submission: Record<string, unknown>) {
-    this.#call('validateSubmission', form, submission);
-    this.#form(form);
-    return structuredClone(this.validation);
-  }
-
-  async listSubmissions(query: SubmissionsQuery) {
-    this.#call('listSubmissions', query);
-    const form = this.#form(query.form);
-    const matching = this.submissions
-      .filter((submission) => {
-        const at = new Date(submission.created_at);
-        return (
-          submission.form_id === form.id &&
-          (!query.after || at >= query.after) &&
-          (!query.before || at < query.before)
+  createForm(body: CreateFormBody, options?: Idempotent) {
+    return this.#serve('createForm', [body, options], () =>
+      this.#idempotent('createForm', options, () => {
+        const project = body.project_id
+          ? this.#project(body.project_id)
+          : body.project
+            ? this.#newProject(body.project, body.account_id)
+            : null;
+        const hashid = `f${String(++this.#made).padStart(7, '0')}`;
+        const form = this.#changed(
+          {
+            id: `form_${this.#made}`,
+            name: null,
+            project_id: project?.id ?? null,
+            hashid,
+            url: `https://formspree.io/f/${hashid}`,
+            key: null,
+            links: { dashboard: `https://formspree.io/forms/${hashid}` },
+          },
+          body,
         );
-      })
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    const start = Number(query.cursor ?? 0);
-    const end = start + query.limit;
-    const page = matching
-      .slice(start, end)
-      .map(({ fields, ...rest }) =>
-        query.content && fields ? { ...rest, fields } : rest,
-      );
-    const hasMore = end < matching.length;
-    return structuredClone({
-      submissions: page,
-      total_count: matching.length,
-      has_more: hasMore,
-      next_cursor: hasMore ? String(end) : null,
-      links: {
-        self: `${API}/submissions?form_id=${form.id}`,
-        form: `${API}/forms/${form.id}`,
-      },
+        this.forms.push(form);
+        return sent({ form, ...this.#steps() });
+      }),
+    );
+  }
+
+  updateForm(id: string, body: FormBody) {
+    return this.#serve('updateForm', [id, body], () => {
+      const old = this.#form(id);
+      const form = this.#changed(old, body);
+      this.forms = this.forms.map((f) => (f === old ? form : f));
+      return sent({ form });
     });
   }
 
-  async getSubmission(id: string) {
-    this.#call('getSubmission', id);
-    return { submission: structuredClone(this.#submission(id)) };
+  deleteForm(id: string) {
+    return this.#serve('deleteForm', [id], () => {
+      const form = this.#form(id);
+      this.forms = this.forms.filter((other) => other !== form);
+      this.submissions = this.submissions.filter((s) => s.form_id !== form.id);
+    });
   }
 
-  async deleteSubmission(id: string) {
-    this.#call('deleteSubmission', id);
-    const submission = this.#submission(id);
-    this.submissions = this.submissions.filter((s) => s !== submission);
+  validateSubmission(form: string, submission: Record<string, unknown>) {
+    return this.#serve('validateSubmission', [form, submission], () => {
+      this.#form(form);
+      return sent(this.validation);
+    });
   }
 
-  async exportSubmissions(
+  listSubmissions(query: SubmissionsQuery) {
+    return this.#serve('listSubmissions', [query], () => {
+      const form = this.#form(query.form);
+      const matching = this.submissions
+        .filter((submission) => {
+          const at = new Date(submission.created_at);
+          return (
+            submission.form_id === form.id &&
+            (!query.after || at >= query.after) &&
+            (!query.before || at < query.before)
+          );
+        })
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      const start = positionOf(query.cursor);
+      const end = start + query.limit;
+      const hasMore = end < matching.length;
+      return sent({
+        submissions: matching
+          .slice(start, end)
+          .map(({ fields, ...rest }) =>
+            query.content && fields ? { ...rest, fields } : rest,
+          ),
+        total_count: matching.length,
+        has_more: hasMore,
+        next_cursor: hasMore ? cursorAt(end) : null,
+        links: {
+          self: `${API}/submissions?form_id=${form.id}`,
+          form: `${API}/forms/${form.id}`,
+        },
+      });
+    });
+  }
+
+  getSubmission(id: string) {
+    return this.#serve('getSubmission', [id], () =>
+      sent({ submission: this.#submission(id) }),
+    );
+  }
+
+  deleteSubmission(id: string) {
+    return this.#serve('deleteSubmission', [id], () => {
+      const submission = this.#submission(id);
+      this.submissions = this.submissions.filter((s) => s !== submission);
+    });
+  }
+
+  exportSubmissions(
     body: { form: string; format: ExportFormat },
     options?: Idempotent,
   ) {
-    this.#call('exportSubmissions', body, options);
-    return this.#idempotent('exportSubmissions', options, () => {
-      const form = this.#form(body.form);
-      const id = `exp_${++this.#made}`;
-      const started: SubmissionExport = {
-        id,
-        form_id: form.id,
-        status: 'pending',
-        url: null,
-        links: {
-          self: `${API}/exports/${id}`,
-          form: `${API}/forms/${form.id}`,
-        },
-      };
-      this.exports.push(started);
-      return { export: structuredClone(started) };
+    return this.#serve('exportSubmissions', [body, options], () =>
+      this.#idempotent('exportSubmissions', options, () => {
+        const form = this.#form(body.form);
+        const id = `exp_${++this.#made}`;
+        const started: SubmissionExport = {
+          id,
+          form_id: form.id,
+          status: 'pending',
+          url: null,
+          links: {
+            self: `${API}/exports/${id}`,
+            form: `${API}/forms/${form.id}`,
+          },
+        };
+        this.exports.push(started);
+        return sent({ export: started });
+      }),
+    );
+  }
+
+  getExport(id: string) {
+    return this.#serve('getExport', [id], () => {
+      const found = this.exports.find((e) => e.id === id);
+      if (!found) throw new Refused(404, notFound);
+      const checked = { ...found, ...this.progress.shift() };
+      this.exports = this.exports.map((e) => (e === found ? checked : e));
+      return sent({ export: checked });
     });
   }
 
-  async getExport(id: string) {
-    this.#call('getExport', id);
-    const found = this.exports.find((e) => e.id === id);
-    if (!found) throw new Refused(404, notFound);
-    const checked = { ...found, ...this.progress.shift() };
-    this.exports = this.exports.map((e) => (e === found ? checked : e));
-    return { export: structuredClone(checked) };
-  }
-
-  #call(operation: Operation, ...args: unknown[]): void {
+  /**
+   * Answers one operation as the server would: logs the call, fails it if
+   * a test said to, then makes the change and keeps a copy of the answer.
+   */
+  async #serve<O extends Operation>(
+    operation: O,
+    args: unknown[],
+    answer: () => Answer<O>,
+  ): Promise<Answer<O>> {
     while (args.length && args.at(-1) === undefined) args.pop();
     this.calls.push({ operation, args: structuredClone(args) });
     const failure = this.#failures.find(
       (f) => f.operation === operation && (!f.id || f.id === args[0]),
     );
-    if (!failure) return;
-    this.#failures = this.#failures.filter((f) => f !== failure);
-    throw failure.error;
+    if (failure) {
+      this.#failures = this.#failures.filter((f) => f !== failure);
+      throw failure.error;
+    }
+    const given = structuredClone(answer());
+    this.#answers.push({ operation, answer: given });
+    return structuredClone(given);
   }
 
-  #answer<T extends object>(body: T): T & { next_steps?: NextStep[] } {
-    return structuredClone(
-      this.nextSteps ? { ...body, next_steps: this.nextSteps } : body,
-    );
+  #steps(): { next_steps?: NextStep[] } {
+    return this.nextSteps ? { next_steps: this.nextSteps } : {};
   }
 
   #idempotent<T>(
@@ -302,10 +370,7 @@ export class FakeFormspree implements Formspree {
     const key =
       options?.idempotencyKey && `${operation} ${options.idempotencyKey}`;
     if (key && this.#replays.has(key)) {
-      return {
-        body: structuredClone(this.#replays.get(key) as T),
-        replayed: true,
-      };
+      return { body: this.#replays.get(key) as T, replayed: true };
     }
     const body = create();
     if (key) this.#replays.set(key, structuredClone(body));

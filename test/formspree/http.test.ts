@@ -225,6 +225,12 @@ describe('each operation', () => {
     ],
   ];
 
+  it('has a route case for every operation', () => {
+    const covered = new Set(cases.map(([name]) => name.split(/[ ,]/)[0]));
+
+    expect(covered).toEqual(new Set(Object.keys(connect({}))));
+  });
+
   it.each(cases)('%s sends its route', async (_, send, sent) => {
     login(credentialsFile);
     answer(200, {});
@@ -423,7 +429,7 @@ describe('the note about the server', () => {
   });
 });
 
-describe('a command that finds no login, in a terminal', () => {
+describe('an operation that finds no login, in a terminal', () => {
   const QUESTION = { kind: 'confirm', message: 'Not logged in. Log in now?' };
   const LINK = 'https://formspree.io/device?user_code=WDJB-MJHT';
   const listed = { projects: [project] };

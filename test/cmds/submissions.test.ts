@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { output, plain } from '../helpers/oauth.ts';
 import { problem, run } from '../helpers/v1.ts';
-import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
+import {
+  cursorAt,
+  fakeFormspree,
+  type FakeFormspree,
+} from '../helpers/formspree.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { Refused } from '../../src/formspree.ts';
 import type {
   FormDetail,
   Submission,
   SubmissionExport,
-  SubmissionsResponse,
 } from '../../src/types.ts';
 import { command as list } from '../../src/cmds/submissions/list.ts';
 import { command as get } from '../../src/cmds/submissions/get.ts';
@@ -63,18 +66,6 @@ const many = (n: number): Submission[] =>
   Array.from({ length: n }, (_, i) => submission(`sub_many${i}`));
 
 let formspree: FakeFormspree;
-
-const pageOf = (
-  submissions: Submission[],
-  next: string | null = null,
-  total: number = submissions.length,
-): SubmissionsResponse => ({
-  submissions,
-  total_count: total,
-  has_more: next !== null,
-  next_cursor: next,
-  links: { self: `${API}/submissions?form_id=${FORM}`, form: FORM_URL },
-});
 
 const stdoutTTY = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
 
@@ -186,7 +177,7 @@ describe('submissions list', () => {
 
     expect(asked).toEqual([]);
     expect(output(console.log)).toContain(
-      `More submissions: formspree submissions list ${FORM} --limit 1 --no-content --cursor 1`,
+      `More submissions: formspree submissions list ${FORM} --limit 1 --no-content --cursor ${cursorAt(1)}`,
     );
   });
 
@@ -203,7 +194,7 @@ describe('submissions list', () => {
     ]);
     expect(formspree.sent('listSubmissions')).toEqual([
       [query({ limit: 1 })],
-      [query({ limit: 1, cursor: '1' })],
+      [query({ limit: 1, cursor: cursorAt(1) })],
     ]);
     expect(output(console.log)).toContain('bob@example.com');
     expect(output(console.log)).not.toContain('More submissions');
@@ -217,16 +208,16 @@ describe('submissions list', () => {
     await run(list, { ...defaults, limit: 1 });
 
     expect(asked).toEqual([]);
-    expect(output(console.log)).toContain('--cursor 1');
+    expect(output(console.log)).toContain(`--cursor ${cursorAt(1)}`);
   });
 
   it('starts after --cursor', async () => {
     formspree.submissions = [ada, bob];
 
-    await run(list, { ...defaults, cursor: '2' });
+    await run(list, { ...defaults, cursor: cursorAt(2) });
 
     expect(formspree.sent('listSubmissions')[0]?.[0]).toEqual(
-      query({ cursor: '2' }),
+      query({ cursor: cursorAt(2) }),
     );
     expect(output(console.log)).toContain('No more submissions');
   });
@@ -236,7 +227,9 @@ describe('submissions list', () => {
 
     await run(list, { ...defaults, limit: 1, json: true });
 
-    expect(JSON.parse(output(console.log))).toEqual(pageOf([ada], '1', 2));
+    expect(JSON.parse(output(console.log))).toEqual(
+      formspree.answered('listSubmissions'),
+    );
   });
 
   it('follows every page with --all, and prints them together with --json', async () => {
@@ -401,7 +394,7 @@ describe('submissions list', () => {
 
       const shown = output(console.log);
       expect(shown).toContain(
-        `More submissions: formspree submissions list ${FORM} --cursor 20`,
+        `More submissions: formspree submissions list ${FORM} --cursor ${cursorAt(20)}`,
       );
       expect(shown).not.toContain('--after');
       expect(shown).not.toContain('--before');
@@ -414,7 +407,7 @@ describe('submissions list', () => {
 
       expect(output(console.log)).not.toContain('submissions since');
       expect(JSON.parse(output(console.log))).toEqual(
-        pageOf(many(12), null, 12),
+        formspree.answered('listSubmissions'),
       );
     });
   });
@@ -473,7 +466,9 @@ describe('submissions get', () => {
   it('prints it as JSON with --json', async () => {
     await run(get, { submission: ada.id, json: true });
 
-    expect(JSON.parse(output(console.log))).toEqual({ submission: ada });
+    expect(JSON.parse(output(console.log))).toEqual(
+      formspree.answered('getSubmission'),
+    );
   });
 });
 
@@ -798,8 +793,8 @@ describe('forms get, then its submissions', () => {
     await run(getForm, { form: FORM, submissions: true, json: true });
 
     expect(JSON.parse(output(console.log))).toEqual({
-      form,
-      submissions: pageOf([ada]),
+      ...formspree.answered('getForm'),
+      submissions: formspree.answered('listSubmissions'),
     });
   });
 });

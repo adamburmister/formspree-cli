@@ -6,7 +6,6 @@ import type {
   NextStep,
   Project,
 } from '../../src/types.ts';
-import * as api from '../../src/api.ts';
 import { Refused } from '../../src/formspree.ts';
 import { problem, run } from '../helpers/v1.ts';
 import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
@@ -838,10 +837,9 @@ describe('forms create, showing how to use the form', () => {
 
     await run(create, { name: 'Contact form', json: true });
 
-    expect(JSON.parse(output(console.log))).toEqual({
-      form: made(),
-      next_steps: nextSteps,
-    });
+    expect(JSON.parse(output(console.log))).toEqual(
+      formspree.answered('createForm').body,
+    );
     expect(framed).toEqual([]);
   });
 });
@@ -1314,18 +1312,6 @@ describe('forms create, asking', () => {
     expect(operations()).toEqual(['createForm']);
     expect(createdBody()).toEqual({});
   });
-
-  it('asks nothing about the form when there is no login to ask on behalf of', async () => {
-    formspree.fail('listAccounts', new api.LoginRequired());
-    const { asked } = answerPrompts([]);
-
-    await run(create, {});
-
-    expect(asked).toEqual([]);
-    expect(operations()).toEqual(['listAccounts']);
-    expect(output(console.error)).toContain('formspree login');
-    expect(process.exitCode).toBe(4);
-  });
 });
 
 describe('forms update', () => {
@@ -1658,7 +1644,9 @@ describe('forms validate', () => {
 
     await run(validate, { form: 'xyzabcde', fields: [], json: true });
 
-    expect(JSON.parse(output(console.log))).toEqual(invalid);
+    expect(JSON.parse(output(console.log))).toEqual(
+      formspree.answered('validateSubmission'),
+    );
     expect(process.exitCode).toBe(1);
   });
 

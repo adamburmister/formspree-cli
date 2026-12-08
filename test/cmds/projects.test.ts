@@ -124,7 +124,9 @@ describe('projects list', () => {
 
     await run(list, { json: true });
 
-    expect(JSON.parse(output(console.log))).toEqual({ projects: [project] });
+    expect(JSON.parse(output(console.log))).toEqual(
+      formspree.answered('listProjects'),
+    );
   });
 });
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AlreadyReported } from '../src/formspree.ts';
+import { AlreadyReported, Refused, RequestFailed } from '../src/formspree.ts';
+import { Cancelled } from '../src/prompt.ts';
 import * as v1 from '../src/v1.ts';
 import {
   oauthError,
@@ -8,6 +9,7 @@ import {
   useTempConfigDir,
 } from './helpers/oauth.ts';
 import { answer, login, post, problem, request } from './helpers/v1.ts';
+import { notFound } from './helpers/formspree.ts';
 
 vi.mock('axios');
 
@@ -47,6 +49,31 @@ describe('a command that was stopped', () => {
     })({});
 
     expect(process.exitCode).toBe(4);
+  });
+});
+
+describe('a command that fails', () => {
+  it.each([
+    ['a cancelled prompt', new Cancelled(), 130],
+    ['input it cannot use', new v1.UsageError('Bad flag'), 2],
+    ['a refusal', new Refused(404, notFound), 3],
+    ['no answer', new RequestFailed('https://formspree.io', new Error()), 1],
+  ])('ends after %s with exit code %i', async (_, error, code) => {
+    await v1.run(async () => {
+      throw error;
+    })({});
+
+    expect(process.exitCode).toBe(code);
+  });
+
+  it('lets an error it does not know through', async () => {
+    const bug = new TypeError('a bug');
+
+    await expect(
+      v1.run(async () => {
+        throw bug;
+      })({}),
+    ).rejects.toBe(bug);
   });
 });
 
