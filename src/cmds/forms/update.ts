@@ -30,11 +30,14 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
 
   const updated = await formspree.updateForm(args.form, data);
 
-  v1.print(args, updated, ({ form }) => {
-    log.success(`Form updated: ${forms.line(form)}`);
-    console.log('');
-    forms.show(form);
-  });
+  return {
+    json: () => updated,
+    text: () => {
+      log.success(`Form updated: ${forms.line(updated.form)}`);
+      console.log('');
+      forms.show(updated.form);
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

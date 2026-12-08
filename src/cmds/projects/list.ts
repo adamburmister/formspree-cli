@@ -14,18 +14,21 @@ const builder = (yargs: Argv) =>
 const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   const listed = await formspree.listProjects({ account: args.account });
 
-  v1.print(args, listed, (data) => {
-    if (!data.projects.length) {
-      log.meta('No projects yet');
-      return;
-    }
+  return {
+    json: () => listed,
+    text: () => {
+      if (!listed.projects.length) {
+        log.meta('No projects yet');
+        return;
+      }
 
-    console.log('');
-    for (const project of data.projects) {
-      console.log(`  ${projects.line(project)}`);
-    }
-    console.log('');
-  });
+      console.log('');
+      for (const project of listed.projects) {
+        console.log(`  ${projects.line(project)}`);
+      }
+      console.log('');
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

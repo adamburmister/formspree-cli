@@ -25,7 +25,7 @@ type GetArgs = Args<typeof builder>;
 /** Whether to show the submissions: as the flag says, else as answered. */
 const wantsSubmissions = async (args: GetArgs): Promise<boolean> => {
   if (args.submissions !== undefined) return args.submissions;
-  if (args.json || !prompt.attended()) return false;
+  if (!prompt.attended()) return false;
   return prompt.session((p) =>
     p.confirm({
       message: "Show this form's submissions?",
@@ -37,27 +37,25 @@ const wantsSubmissions = async (args: GetArgs): Promise<boolean> => {
 const handler = v1.run(async (args: GetArgs, formspree) => {
   const found = await formspree.getForm(args.form);
   const { form } = found;
-  const page = { form: form.id, limit: submissions.PAGE_SIZE, content: true };
+  const page = submissions.list(formspree, {
+    form: form.id,
+    limit: submissions.PAGE_SIZE,
+    content: true,
+  });
 
-  // One JSON document on stdout: the form, with its first page beside it.
-  if (args.json) {
-    if (!args.submissions) {
-      console.log(JSON.stringify(found, null, 2));
-      return;
-    }
-    const listed = await formspree.listSubmissions(page);
-    console.log(JSON.stringify({ ...found, submissions: listed }, null, 2));
-    return;
-  }
+  return {
+    // One JSON document: the form, with its first page beside it.
+    json: async () =>
+      args.submissions ? { ...found, submissions: await page.json() } : found,
+    text: async () => {
+      console.log('');
+      console.log(`  ${forms.line(form)}`);
+      console.log('');
+      forms.show(form);
 
-  console.log('');
-  console.log(`  ${forms.line(form)}`);
-  console.log('');
-  forms.show(form);
-
-  if (await wantsSubmissions(args)) {
-    await submissions.list(args, formspree, page);
-  }
+      if (await wantsSubmissions(args)) await page.text();
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

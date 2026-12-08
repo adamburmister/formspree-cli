@@ -70,32 +70,24 @@ export const asks = (
   prompt.interactive() &&
   contents.every((value) => value === undefined);
 
-export const print = <T>(
-  args: CommonArgs,
-  data: T,
-  render: (data: T) => void,
-): void => {
-  if (args.json) {
-    console.log(JSON.stringify(data, null, 2));
-  } else {
-    render(data);
-  }
-};
-
-/** Prints what a create answered, saying first when it was a replay. */
-export const printCreated = <T>(
-  args: CommonArgs,
+/**
+ * What a create answered, as a result: the API's body for --json, and
+ * `text` for a person, after a line that says when it was a replay.
+ */
+export const created = <T>(
   { body, replayed }: Created<T>,
-  render: (data: T) => void,
-): void =>
-  print(args, body, (data) => {
+  text: (body: T) => void,
+): Result => ({
+  json: () => body,
+  text: () => {
     if (replayed) {
       log.meta(
         'An earlier request used this idempotency key. Nothing new was created.',
       );
     }
-    render(data);
-  });
+    text(body);
+  },
+});
 
 /**
  * Asks to log in, in a terminal, when a request finds no login. Turned

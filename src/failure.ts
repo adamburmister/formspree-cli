@@ -43,6 +43,7 @@ export type Reason =
   | 'LOGOUT_FAILED'
   | 'REVOKE_FAILED'
   | 'NO_DASHBOARD_LINK'
+  | 'BROWSER_FAILED'
   | 'LOGIN_PENDING'
   | 'LOGIN_EXPIRED'
   | 'LOGIN_DENIED'

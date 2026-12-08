@@ -55,8 +55,7 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
     text === undefined ? undefined : submissions.parseTime(flag, text);
   const after = time('--after', args.after);
   const before = time('--before', args.before);
-  await submissions.list(
-    args,
+  return submissions.list(
     formspree,
     {
       form: args.form,

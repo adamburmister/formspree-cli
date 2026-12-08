@@ -14,10 +14,13 @@ const builder = (yargs: Argv) =>
 const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   const found = await formspree.getSubmission(args.submission);
 
-  v1.print(args, found, ({ submission }) => {
-    console.log('');
-    submissions.show(submission);
-  });
+  return {
+    json: () => found,
+    text: () => {
+      console.log('');
+      submissions.show(found.submission);
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

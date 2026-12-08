@@ -24,9 +24,11 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
     name: args.name,
   });
 
-  v1.print(args, renamed, ({ project }) => {
-    log.success(`Project renamed: ${projects.line(project)}`);
-  });
+  return {
+    json: () => renamed,
+    text: () =>
+      log.success(`Project renamed: ${projects.line(renamed.project)}`),
+  };
 });
 
 export const command: Command<typeof builder> = {

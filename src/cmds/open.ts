@@ -3,12 +3,11 @@ import type { Argv } from 'yargs';
 import * as browser from '../browser.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
-import * as failure from '../failure.ts';
-import { AlreadyReported } from '../failure.ts';
 import * as forms from '../forms.ts';
 import type { Formspree } from '../formspree.ts';
 import * as log from '../log.ts';
 import * as oauth from '../oauth.ts';
+import { Failed } from '../outcome.ts';
 import * as v1 from '../v1.ts';
 
 const DOCS = 'https://help.formspree.io';
@@ -40,11 +39,10 @@ const page = async (args: OpenArgs, formspree: Formspree): Promise<string> => {
     const { project } = await formspree.getProject(target);
     const dashboard = project.links?.dashboard;
     if (!dashboard) {
-      failure.report(args, {
+      throw new Failed({
         code: 'NO_DASHBOARD_LINK',
         message: 'The API gave no dashboard link for this project',
       });
-      throw new AlreadyReported();
     }
     return dashboard;
   }
@@ -56,22 +54,25 @@ const page = async (args: OpenArgs, formspree: Formspree): Promise<string> => {
 const handler = v1.run(async (args: OpenArgs, formspree) => {
   const url = await page(args, formspree);
 
-  if (args.json) {
-    console.log(JSON.stringify({ url }, null, 2));
-    return;
-  }
-  // Off a terminal there's nobody to open a browser for: the link is
-  // what the command has to give.
-  if (args.url || !browser.available()) {
-    console.log(url);
-    return;
-  }
+  return {
+    json: () => ({ url }),
+    text: async () => {
+      // Off a terminal there's nobody to open a browser for: the link is
+      // what the command has to give.
+      if (args.url || !browser.available()) {
+        console.log(url);
+        return;
+      }
 
-  log.progress(`Opening ${chalk.cyan(url)}`);
-  if (!(await browser.open(url))) {
-    log.error("Couldn't open a browser. Open the link above yourself");
-    process.exitCode = 1;
-  }
+      log.progress(`Opening ${chalk.cyan(url)}`);
+      if (!(await browser.open(url))) {
+        throw new Failed({
+          code: 'BROWSER_FAILED',
+          message: "Couldn't open a browser. Open the link above yourself",
+        });
+      }
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

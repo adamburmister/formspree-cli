@@ -5,6 +5,7 @@ import { withExamples } from '../../command.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import { Failed } from '../../outcome.ts';
+import type { Result } from '../../outcome.ts';
 import * as spinner from '../../spinner.ts';
 import type { SubmissionExport } from '../../types.ts';
 import { sleep } from '../../util.ts';
@@ -65,9 +66,10 @@ const poll = async (
   return current;
 };
 
-const report = (args: ExportArgs, latest: SubmissionExport): void => {
-  if (latest.status === 'error') process.exitCode = 1;
-  v1.print(args, { export: latest }, () => {
+/** The export as it stands: done, failed, or still being made. */
+const result = (latest: SubmissionExport): Result => ({
+  json: () => ({ export: latest }),
+  text: () => {
     const again = checkCommand(latest.id);
     if (latest.status === 'completed' && latest.url) {
       log.success('Export ready');
@@ -78,8 +80,9 @@ const report = (args: ExportArgs, latest: SubmissionExport): void => {
     } else {
       log.meta(`The export is still being made. Check on it: ${again}`);
     }
-  });
-};
+  },
+  failed: latest.status === 'error',
+});
 
 /** Starts an export of the form's submissions, or checks on one. */
 const begin = async (
@@ -114,7 +117,7 @@ const handler = v1.run(async (args: ExportArgs, formspree) => {
       ? await poll(formspree, started)
       : started;
 
-  report(args, latest);
+  return result(latest);
 });
 
 export const command: Command<typeof builder> = {

@@ -1,6 +1,7 @@
 import type { Step } from './failure.ts';
 import * as log from './log.ts';
 import { Failed } from './outcome.ts';
+import type { Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import * as v1 from './v1.ts';
@@ -85,13 +86,14 @@ const agreed = async <C extends { id: string }, T extends Target>(
 /**
  * Deletes the one with `id`, or with no id, one picked from a list. It asks
  * first unless --yes says not to. Where nobody can pick or answer, it
- * refuses before any request.
+ * refuses before any request. Resolves with what was deleted, or with
+ * nothing when it has said why nothing was.
  */
 export const run = async <C extends { id: string }, T extends Target>(
   args: v1.CommonArgs & { yes?: boolean | undefined },
   id: string | undefined,
   resource: Deletable<C, T>,
-): Promise<void> => {
+): Promise<Result | void> => {
   const { noun } = resource;
   const attended = prompt.interactive();
 
@@ -128,7 +130,8 @@ export const run = async <C extends { id: string }, T extends Target>(
 
   const more = await resource.delete(target);
 
-  v1.print(args, { deleted: target.id, ...more }, () =>
-    log.success(`${capitalized(noun)} deleted: ${target.title}`),
-  );
+  return {
+    json: () => ({ deleted: target.id, ...more }),
+    text: () => log.success(`${capitalized(noun)} deleted: ${target.title}`),
+  };
 };

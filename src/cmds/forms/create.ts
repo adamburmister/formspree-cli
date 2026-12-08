@@ -7,6 +7,7 @@ import type { Created, Formspree } from '../../formspree.ts';
 import * as prompt from '../../prompt.ts';
 import * as steps from '../../steps.ts';
 import type { CreateFormBody, FormResponse } from '../../types.ts';
+import type { Result } from '../../outcome.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -43,16 +44,16 @@ const send = (args: CreateArgs, formspree: Formspree) => {
 };
 
 /**
- * Prints the new form: its details in a note, the HTML for it bare, so it
- * copies clean, and what's left to do in a box. With `close` the note is
- * drawn as the last part of the questions, which `close` ends.
+ * The new form. A person sees its details in a note, the HTML for it bare,
+ * so it copies clean, and what's left to do in a box. With `close` the
+ * note is drawn as the last part of the questions, which `close` ends.
  */
 const show = (
   args: CreateArgs,
   created: Created<FormResponse>,
   close?: () => void,
-): void =>
-  v1.printCreated(args, created, ({ form, next_steps }) => {
+): Result =>
+  v1.created(created, ({ form, next_steps }) => {
     forms.note(form, { guide: Boolean(close) });
     if (close) close();
     else console.log('');
@@ -76,8 +77,7 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
     args.stdin,
   ];
   if (!v1.asks(args, contents)) {
-    show(args, await send(args, formspree));
-    return;
+    return show(args, await send(args, formspree));
   }
 
   const { accounts } = await formspree.listAccounts();
@@ -87,7 +87,7 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
   const placed = args.project !== undefined || args.projectName !== undefined;
   const listed = placed ? null : await optional(formspree.listProjects());
 
-  await prompt.session(async (p) => {
+  return prompt.session(async (p) => {
     p.intro('New form');
     const answers = await forms.ask(p, {
       name: args.name,
@@ -104,7 +104,7 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
       'The form was not created',
       () => send({ ...args, ...answers }, formspree),
     );
-    show(args, created, () =>
+    return show(args, created, () =>
       p.outro('Add it to your site with the HTML below.'),
     );
   });

@@ -14,12 +14,15 @@ const builder = (yargs: Argv) =>
 const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   const found = await formspree.getProject(args.project);
 
-  v1.print(args, found, ({ project }) => {
-    console.log('');
-    console.log(`  ${projects.line(project)}`);
-    console.log('');
-    projects.show(project);
-  });
+  return {
+    json: () => found,
+    text: () => {
+      console.log('');
+      console.log(`  ${projects.line(found.project)}`);
+      console.log('');
+      projects.show(found.project);
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

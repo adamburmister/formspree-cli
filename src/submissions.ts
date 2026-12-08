@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import type { Formspree, SubmissionsQuery } from './formspree.ts';
 import * as log from './log.ts';
 import { Failed } from './outcome.ts';
+import type { Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import type { Submission } from './types.ts';
@@ -161,30 +162,21 @@ const nextCommand = (
   ].join(' ');
 
 /**
- * Lists a form's submissions. With --json it prints the page the API
- * sent, or with `all` every page's submissions together. In a terminal it
- * prints a page at a time and asks before the next one; elsewhere it ends
- * with the command that prints the next one.
+ * Prints a form's submissions a page at a time. In a terminal it asks
+ * before the next one; elsewhere it ends with the command that prints the
+ * next one. With `all` it prints every page without asking.
  */
-export const list = async (
-  args: v1.CommonArgs,
+const browse = async (
   formspree: Formspree,
   query: SubmissionsQuery,
-  { all = false }: { all?: boolean | undefined } = {},
+  all: boolean,
 ): Promise<void> => {
   let { cursor } = query;
-  const gathered: Submission[] = [];
 
   for (let first = true; ; first = false) {
     const data = await formspree.listSubmissions({ ...query, cursor });
 
-    if (args.json) {
-      if (!all) {
-        console.log(JSON.stringify(data, null, 2));
-        return;
-      }
-      gathered.push(...data.submissions);
-    } else if (first && !data.submissions.length) {
+    if (first && !data.submissions.length) {
       const window = windowText(query);
       log.meta(
         cursor
@@ -194,22 +186,21 @@ export const list = async (
             : 'No submissions yet',
       );
       return;
-    } else {
-      if (first) {
-        const count = data.total_count;
-        log.meta(
-          [
-            `${count} ${count === 1 ? 'submission' : 'submissions'}`,
-            windowText(query),
-          ]
-            .filter(Boolean)
-            .join(' '),
-        );
-      }
-      showPage(data.submissions);
     }
+    if (first) {
+      const count = data.total_count;
+      log.meta(
+        [
+          `${count} ${count === 1 ? 'submission' : 'submissions'}`,
+          windowText(query),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+    }
+    showPage(data.submissions);
 
-    if (!data.has_more || !data.next_cursor) break;
+    if (!data.has_more || !data.next_cursor) return;
     cursor = data.next_cursor;
     if (all) continue;
 
@@ -225,11 +216,34 @@ export const list = async (
     );
     if (!more) return;
   }
-
-  if (args.json) {
-    console.log(JSON.stringify({ submissions: gathered }, null, 2));
-  }
 };
+
+/**
+ * A form's submissions. As JSON they are the page the API sent, or with
+ * `all` every page's submissions together. A person gets them a page at a
+ * time, as `browse` prints them.
+ */
+export const list = (
+  formspree: Formspree,
+  query: SubmissionsQuery,
+  { all = false }: { all?: boolean | undefined } = {},
+): Result => ({
+  json: async () => {
+    let page = await formspree.listSubmissions(query);
+    if (!all) return page;
+
+    const gathered = [...page.submissions];
+    while (page.has_more && page.next_cursor) {
+      page = await formspree.listSubmissions({
+        ...query,
+        cursor: page.next_cursor,
+      });
+      gathered.push(...page.submissions);
+    }
+    return { submissions: gathered };
+  },
+  text: () => browse(formspree, query, all),
+});
 
 /**
  * Asks which of `choices` is meant, with `message` saying what for.
