@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Refused } from '../../src/formspree.ts';
 import type {
   Created,
@@ -21,7 +22,7 @@ import type {
   SubmissionExport,
   ValidationResult,
 } from '../../src/types.ts';
-import * as v1 from '../../src/v1.ts';
+import * as http from '../../src/formspree/http.ts';
 
 const API = 'https://formspree.io/api/v1';
 
@@ -425,6 +426,6 @@ export class FakeFormspree implements Formspree {
 
 export const fakeFormspree = (): FakeFormspree => {
   const fake = new FakeFormspree();
-  v1.connectWith(() => fake);
+  vi.spyOn(http, 'connect').mockReturnValue(fake);
   return fake;
 };

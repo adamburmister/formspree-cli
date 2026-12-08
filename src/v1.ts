@@ -190,23 +190,19 @@ const notLoggedIn = (reason: string): Failure => ({
   ],
 });
 
-const reportFailure = (
+const credentialRefused = (
   args: CommonArgs,
-  error: api.LoginRequired | api.InvalidKey | RequestFailed,
+  error: api.LoginRequired | api.InvalidKey,
 ): void => {
-  const body =
-    error instanceof RequestFailed ? undefined : error.response?.data;
+  const body = error.response?.data;
   if (args.json && isObject(body)) {
     process.exitCode = failure.EXIT.auth;
     console.log(JSON.stringify(body, null, 2));
-    return;
-  }
-
-  if (error instanceof api.LoginRequired) {
+  } else if (error instanceof api.LoginRequired) {
     failure.report(args, notLoggedIn(error.message), () =>
       messages.loginRequired(error.message),
     );
-  } else if (error instanceof api.InvalidKey) {
+  } else {
     const fix = 'Check the --key flag or the FORMSPREE_API_KEY env variable.';
     failure.report(
       args,
@@ -224,24 +220,28 @@ const reportFailure = (
         );
       },
     );
-  } else {
-    const { cause, endpoint } = error;
-    const why =
-      errorCode(cause) ?? (cause instanceof Error ? cause.message : 'error');
-    failure.report(
-      args,
-      {
-        code: 'REQUEST_FAILED',
-        message: `Request failed unexpectedly (${why} from ${endpoint})`,
-        // Nothing reached the API, or nothing came back: worth another try.
-        retryable: true,
-      },
-      () =>
-        log.error(
-          `Request failed unexpectedly ${chalk.gray(`(${why} from ${endpoint})`)}`,
-        ),
-    );
   }
+};
+
+const requestFailed = (
+  args: CommonArgs,
+  { cause, endpoint }: RequestFailed,
+): void => {
+  const why =
+    errorCode(cause) ?? (cause instanceof Error ? cause.message : 'error');
+  failure.report(
+    args,
+    {
+      code: 'REQUEST_FAILED',
+      message: `Request failed unexpectedly (${why} from ${endpoint})`,
+      // Nothing reached the API, or nothing came back: worth another try.
+      retryable: true,
+    },
+    () =>
+      log.error(
+        `Request failed unexpectedly ${chalk.gray(`(${why} from ${endpoint})`)}`,
+      ),
+  );
 };
 
 export const refused = (args: CommonArgs, { status, body }: Refused): void => {
@@ -294,51 +294,52 @@ export const offerLogin: http.LoginOffer = async (error, endpoint) => {
   return true;
 };
 
-export type Connect = (options: http.ConnectOptions) => Formspree;
-
-let connect: Connect = http.connect;
-
-export const connectWith = (factory: Connect): void => {
-  connect = factory;
+/**
+ * Reports how a command failed, as `run` does, for a command that has more
+ * to say after the report. False for an error it does not know: a bug.
+ */
+export const report = (args: CommonArgs, error: unknown): boolean => {
+  if (error instanceof prompt.Cancelled) {
+    // The prompt has already said so.
+    process.exitCode = 130;
+  } else if (error instanceof AlreadyReported) {
+    // So has whatever stopped the command.
+    process.exitCode ??= 1;
+  } else if (error instanceof UsageError) {
+    failure.report(args, {
+      code: error.code,
+      message: error.message,
+      next: error.next,
+    });
+  } else if (error instanceof Refused) {
+    refused(args, error);
+  } else if (
+    error instanceof api.LoginRequired ||
+    error instanceof api.InvalidKey
+  ) {
+    credentialRefused(args, error);
+  } else if (error instanceof RequestFailed) {
+    requestFailed(args, error);
+  } else {
+    return false;
+  }
+  return true;
 };
 
 export const run =
-  <A>(
+  <A extends CommonArgs>(
     handler: (args: A, formspree: Formspree) => Promise<void>,
     { offerLogin: offers = true }: { offerLogin?: boolean } = {},
   ) =>
   async (args: A): Promise<void> => {
-    const common = args as CommonArgs;
-    const formspree = connect({
-      key: common.key,
-      offerLogin: offers && !common.json ? offerLogin : undefined,
+    const formspree = http.connect({
+      key: args.key,
+      offerLogin: offers && !args.json ? offerLogin : undefined,
     });
     try {
       await handler(args, formspree);
     } catch (error) {
-      if (error instanceof prompt.Cancelled) {
-        // The prompt has already said so.
-        process.exitCode = 130;
-      } else if (error instanceof AlreadyReported) {
-        // So has whatever stopped the command.
-        process.exitCode ??= 1;
-      } else if (error instanceof UsageError) {
-        failure.report(common, {
-          code: error.code,
-          message: error.message,
-          next: error.next,
-        });
-      } else if (error instanceof Refused) {
-        refused(common, error);
-      } else if (
-        error instanceof api.LoginRequired ||
-        error instanceof api.InvalidKey ||
-        error instanceof RequestFailed
-      ) {
-        reportFailure(common, error);
-      } else {
-        throw error;
-      }
+      if (!report(args, error)) throw error;
     }
   };
 
