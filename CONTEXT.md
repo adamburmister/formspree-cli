@@ -8,6 +8,10 @@ The command line tool that people and AI agents use to manage their Formspree ac
 The CLI's one way to ask Formspree for accounts, projects, forms, submissions, and exports. Commands use it and never build a request themselves.
 _Avoid_: API client, client, v1 call
 
+**Endpoint**:
+The Formspree server a run talks to: formspree.io, or the server that `FORMSPREE_API_URL` names, such as a review app. Each endpoint has its own login.
+_Avoid_: server, base URL, API URL
+
 **Refusal**:
 Formspree's answer when it refuses a request. The problem type in the answer names the reason, for example `project-not-empty`.
 _Avoid_: error response, rejection

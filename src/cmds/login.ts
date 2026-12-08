@@ -2,10 +2,10 @@ import type { Argv } from 'yargs';
 import { JSON_BY_DEFAULT } from '../agent.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
+import * as endpoints from '../endpoints.ts';
 import type { Step } from '../failure.ts';
 import * as log from '../log.ts';
 import * as login from '../login.ts';
-import * as messages from '../messages.ts';
 import * as oauth from '../oauth.ts';
 import * as outcome from '../outcome.ts';
 import { Failed } from '../outcome.ts';
@@ -137,7 +137,7 @@ const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
 };
 
 const handler = outcome.run(async (args: LoginArgs) => {
-  const endpoint = oauth.endpoint();
+  const endpoint = endpoints.current();
   const clientId = oauth.clientIdFor(endpoint);
 
   if (args.key) {
@@ -168,7 +168,7 @@ const handler = outcome.run(async (args: LoginArgs) => {
     });
   }
 
-  messages.usingEndpoint(endpoint, outcome.progress(args));
+  endpoints.notice(endpoint, outcome.progress(args));
 
   if (args.complete) return finish(args, endpoint);
 

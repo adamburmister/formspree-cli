@@ -2,10 +2,9 @@ import type { Argv } from 'yargs';
 import { JSON_BY_DEFAULT } from '../agent.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
+import * as endpoints from '../endpoints.ts';
 import * as log from '../log.ts';
 import * as login from '../login.ts';
-import * as messages from '../messages.ts';
-import * as oauth from '../oauth.ts';
 import * as outcome from '../outcome.ts';
 import { Failed } from '../outcome.ts';
 
@@ -16,9 +15,9 @@ const builder = (yargs: Argv) =>
   });
 
 const handler = outcome.run(async (args: Args<typeof builder>) => {
-  const endpoint = oauth.endpoint();
+  const endpoint = endpoints.current();
 
-  messages.usingEndpoint(endpoint, outcome.progress(args));
+  endpoints.notice(endpoint, outcome.progress(args));
 
   const revoked = await login.logOut(endpoint).catch(() => {
     throw new Failed({

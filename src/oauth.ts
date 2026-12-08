@@ -3,7 +3,6 @@ import type { Credentials } from './credentials.ts';
 import { sleep } from './util.ts';
 import { userAgent } from './version.ts';
 
-export const DEFAULT_ENDPOINT = 'https://formspree.io';
 export const DEFAULT_SCOPE =
   'projects:write project.forms:write submissions:write keys:write';
 const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
@@ -58,14 +57,6 @@ export class OAuthError extends Error {
     this.status = status;
   }
 }
-
-/**
- * The server to talk to: $FORMSPREE_API_URL (for development against a
- * review app), else formspree.io. Trailing slashes are dropped so
- * credentials are keyed consistently.
- */
-export const endpoint = (): string =>
-  (process.env.FORMSPREE_API_URL || DEFAULT_ENDPOINT).replace(/\/+$/, '');
 
 /**
  * The OAuth client id: $FORMSPREE_CLIENT_ID (review apps get a new id on

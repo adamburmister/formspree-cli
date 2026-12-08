@@ -3,10 +3,10 @@ import type { Argv } from 'yargs';
 import * as browser from '../browser.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
+import * as endpoints from '../endpoints.ts';
 import * as forms from '../forms.ts';
 import type { Formspree } from '../formspree.ts';
 import * as log from '../log.ts';
-import * as oauth from '../oauth.ts';
 import { Failed } from '../outcome.ts';
 import * as runner from '../runner.ts';
 
@@ -32,7 +32,7 @@ const isProject = (id: string): boolean => /^(proj_|\d+$)/.test(id);
 
 const page = async (args: OpenArgs, formspree: Formspree): Promise<string> => {
   const { target } = args;
-  if (target === undefined) return `${oauth.endpoint()}/forms`;
+  if (target === undefined) return `${endpoints.current()}/forms`;
   if (target === 'docs') return DOCS;
 
   if (isProject(target)) {
