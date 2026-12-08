@@ -56,7 +56,7 @@ const handler = runner.run(async (args: CreateArgs, formspree) => {
   // A project is its name and its account. In a terminal the command asks
   // for whichever wasn't given: --account answers its own question only.
   const missing = args.name === undefined || args.account === undefined;
-  if (!missing || !creation.asks(args, [])) {
+  if (!missing || !creation.asks(args)) {
     return show(args, await send(args, formspree));
   }
 

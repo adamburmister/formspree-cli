@@ -43,6 +43,10 @@ export interface Prompts {
   spinner(options?: { guide?: boolean }): Spinner;
 }
 
+/** What a text prompt resolved with, or undefined when it was left empty. */
+export const entered = (value: string | undefined): string | undefined =>
+  value?.trim() || undefined;
+
 /** Whether someone is at a terminal to answer questions. */
 export const interactive = (): boolean => Boolean(process.stdin.isTTY);
 

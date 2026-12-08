@@ -11,3 +11,11 @@ _Avoid_: API client, client, v1 call
 **Refusal**:
 Formspree's answer when it refuses a request. The problem type in the answer names the reason, for example `project-not-empty`.
 _Avoid_: error response, rejection
+
+**Form contents**:
+What a form is made of: its key, its actions (email, webhook, and apps), its redirect, its reCAPTCHA setting, and its field rules. A form's name and its placement are not part of its contents.
+_Avoid_: body options, form options
+
+**Placement**:
+Where a new form or project goes: its account, and for a form, its project, by the project's id or name.
+_Avoid_: location, target

@@ -3,6 +3,7 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as creation from '../../creation.ts';
 import * as forms from '../../forms.ts';
+import * as contents from '../../forms/contents.ts';
 import { optional } from '../../formspree.ts';
 import type { Created, Formspree } from '../../formspree.ts';
 import * as prompt from '../../prompt.ts';
@@ -12,8 +13,8 @@ import type { CreateFormBody, FormResponse } from '../../types.ts';
 import type { Result } from '../../outcome.ts';
 
 const builder = (yargs: Argv) =>
-  forms
-    .bodyOptions(
+  contents
+    .options(
       creation.interactiveOption(
         creation.idempotencyOption(runner.options(yargs)),
       ),
@@ -41,7 +42,7 @@ const builder = (yargs: Argv) =>
 type CreateArgs = Args<typeof builder>;
 
 const send = (args: CreateArgs, formspree: Formspree) => {
-  const data: CreateFormBody = forms.body(args);
+  const data: CreateFormBody = contents.body(args);
   if (args.project !== undefined) data.project_id = args.project;
   if (args.projectName !== undefined) data.project = args.projectName;
   if (args.account !== undefined) data.account_id = args.account;
@@ -67,21 +68,10 @@ const show = (
   });
 
 const handler = runner.run(async (args: CreateArgs, formspree) => {
-  // The options that say what the form is. With none of them, in a
-  // terminal, the command asks instead. --project, --project-name and
-  // --account only say where it goes: each answers its own question, and
-  // the rest are still asked.
-  const contents = [
-    args.formKey,
-    args.email,
-    args.webhook,
-    args.app,
-    args.redirect,
-    args.recaptcha,
-    args.from,
-    args.stdin,
-  ];
-  if (!creation.asks(args, contents)) {
+  // With none of the form's contents given, in a terminal, the command
+  // asks instead. --project, --project-name and --account only say where
+  // it goes: each answers its own question, and the rest are still asked.
+  if (contents.given(args) || !creation.asks(args)) {
     return show(args, await send(args, formspree));
   }
 
