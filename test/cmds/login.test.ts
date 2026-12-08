@@ -687,10 +687,13 @@ describe('a login handed over to someone else to approve', () => {
     expect(sleeps).toEqual([]);
   });
 
-  it('says to start one when no login is waiting', async () => {
+  it('says to start one when no login is waiting, with no wait shown', async () => {
     serve({ polls: [] });
+    vi.mocked(spin.start).mockClear();
 
     await run(cmd, { complete: true, json: true, wait: 60 });
+
+    expect(spin.start).not.toHaveBeenCalled();
 
     expect(printed()).toMatchObject({
       error: { code: 'NO_PENDING_LOGIN' },
@@ -720,8 +723,11 @@ describe('a login handed over to someone else to approve', () => {
     serve({ device: deviceResponse({ expires_in: -1 }), polls: [] });
     await run(cmd, { json: true });
     vi.mocked(console.log).mockClear();
+    vi.mocked(spin.start).mockClear();
 
     await run(cmd, { complete: true, json: true, wait: 60 });
+
+    expect(spin.start).not.toHaveBeenCalled();
 
     expect(printed()).toMatchObject({
       error: { code: 'LOGIN_EXPIRED' },

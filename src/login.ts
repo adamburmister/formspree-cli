@@ -225,7 +225,8 @@ export type Completion =
 /**
  * Finishes a login that `start` began, waiting up to `wait` seconds for
  * it to be approved. The approval is checked for at once, since it has
- * usually been given by the time this is run.
+ * usually been given by the time this is run. A spinner on stderr shows
+ * the wait, only when there is a login to wait for.
  */
 export const complete = async ({
   endpoint,
@@ -244,14 +245,17 @@ export const complete = async ({
   }
 
   try {
-    const data = await oauth.pollForToken({
-      endpoint,
-      clientId: waiting.client_id,
-      deviceCode: waiting.device_code,
-      interval: waiting.interval,
-      expiresIn: Math.min(Math.max(0, wait), left),
-      immediate: true,
-    });
+    const spinner = spin.start('Waiting for you to approve in the browser');
+    const data = await oauth
+      .pollForToken({
+        endpoint,
+        clientId: waiting.client_id,
+        deviceCode: waiting.device_code,
+        interval: waiting.interval,
+        expiresIn: Math.min(Math.max(0, wait), left),
+        immediate: true,
+      })
+      .finally(() => spinner.clear());
     const login = await store(endpoint, waiting.client_id, data);
     pending.clear(endpoint);
     return { status: 'logged_in', login };

@@ -10,7 +10,6 @@ import * as oauth from '../oauth.ts';
 import * as outcome from '../outcome.ts';
 import { Failed } from '../outcome.ts';
 import type { Result } from '../outcome.ts';
-import * as spin from '../spinner.ts';
 
 const builder = (yargs: Argv) =>
   yargs
@@ -90,12 +89,10 @@ const handOver = async (
 
 /** Finishes a login that was handed over, once it has been approved. */
 const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
-  const spinner = spin.start('Waiting for you to approve in the browser');
   const completion = await login.complete({
     endpoint,
     wait: args.wait ?? 60,
   });
-  spinner.clear();
 
   switch (completion.status) {
     case 'logged_in':
