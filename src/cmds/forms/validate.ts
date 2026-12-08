@@ -1,4 +1,5 @@
 import type { Argv } from 'yargs';
+import { JSON_BY_DEFAULT } from '../../agent.ts';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as input from '../../input.ts';
@@ -25,7 +26,7 @@ const builder = (yargs: Argv) =>
     )
     .option('json', {
       type: 'boolean',
-      describe: 'Print the API response as JSON',
+      describe: `Print the API response as JSON. ${JSON_BY_DEFAULT}`,
     });
 
 type ValidateArgs = Args<typeof builder>;
