@@ -1,9 +1,10 @@
-version: 2
+version: 2.1
+
 jobs:
   build:
     docker:
-      # Node 24 is the oldest release line the package supports: see
-      # "engines" in package.json.
+      # Development needs Node 24.11 or later: see "devEngines" in
+      # package.json.
       - image: cimg/node:24.15
     working_directory: ~/repo
 
@@ -28,3 +29,53 @@ jobs:
       # What gets published: build it, and check it starts.
       - run: npm run build
       - run: node dist/cli.js --help
+
+      # The package as npm publishes it, for the runtime job.
+      - run: mkdir -p /tmp/package && npm pack --pack-destination /tmp/package
+      - persist_to_workspace:
+          root: /tmp/package
+          paths:
+            - '*.tgz'
+
+  # Installs the package on the oldest Node that "engines" in package.json
+  # allows, and checks that it starts and that its update check runs.
+  runtime:
+    parameters:
+      node:
+        type: string
+    docker:
+      - image: cimg/node:<< parameters.node >>
+    steps:
+      - attach_workspace:
+          at: /tmp/package
+      - run:
+          name: Install the package
+          command: |
+            mkdir ~/install && cd ~/install
+            npm init -y
+            npm install /tmp/package/*.tgz
+      - run:
+          name: Run the CLI
+          command: |
+            cd ~/install
+            npx formspree --version
+            npx formspree --help
+      - run:
+          name: Run the update check
+          command: |
+            cd ~/install
+            export FORMSPREE_CONFIG_DIR=$(mktemp -d)
+            node node_modules/@formspree/cli/dist/version_refresh.js
+            grep '"latest"' "$FORMSPREE_CONFIG_DIR/update-check.json"
+
+workflows:
+  build:
+    jobs:
+      - build
+      - runtime:
+          name: runtime-node-<< matrix.node >>
+          requires:
+            - build
+          matrix:
+            parameters:
+              node: ['22.18', '24.2']

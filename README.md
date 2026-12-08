@@ -4,7 +4,7 @@ The command line interface for [Formspree](https://formspree.io).
 
 ## Installation
 
-The CLI needs Node 24 or later. Run this command to install the CLI:
+The CLI needs Node 22.18 or later in the Node 22 line, or Node 24.2 or later. Run this command to install the CLI:
 
 ```bash
 npm i -g @formspree/cli
@@ -262,6 +262,8 @@ A step that comes from the API has no `command` field. Its `actor` is `user` or 
 In a terminal, the box of next steps shows each `user` step with its link. It shows each `agent` step in the table as its command. It does not show the other `agent` steps. If you gave `--key`, each command ends with `--key <key>`. The box never shows the key itself.
 
 ## Development
+
+Development needs Node 24.11 or later, for the Vite+ tools. npm stops with an error on an older Node.
 
 The CLI is written in TypeScript, in `src/`. Node runs the TypeScript source directly, so you do not need a build step during development:
 

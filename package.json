@@ -55,8 +55,14 @@
   "overrides": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=24.11.0"
+    }
+  },
   "engines": {
-    "node": ">= 24"
+    "node": "^22.18.0 || >=24.2.0"
   },
   "np": {
     "yarn": false

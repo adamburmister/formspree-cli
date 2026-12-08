@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Add the `login` (OAuth device flow), `logout`, and `whoami` commands.
-- Require Node 24 or later.
+- Require Node 22.18 or later in the Node 22 line, or Node 24.2 or later.
 - Rewrite the CLI in TypeScript and publish it as ES modules, with every dependency on its current version.
 - Show the Formspree banner at the top of `formspree login`, of the help, and of the questions that `projects create` and `forms create` ask. The help shows the banner when you ask for it with `--help`, `-h`, or `help`, and when you run `formspree`, `formspree forms`, `formspree projects`, or `formspree submissions` alone.
 - Accept an account API key with `--key` or `FORMSPREE_API_KEY` in place of a login, for CI.
