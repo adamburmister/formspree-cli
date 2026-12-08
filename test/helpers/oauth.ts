@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import axios from 'axios';
-import { vi, type Mock } from 'vitest';
+import { vi, type Mock } from 'vite-plus/test';
 
 /** A mocked HTTP response: what the code under test reads of one. */
 export interface Reply {

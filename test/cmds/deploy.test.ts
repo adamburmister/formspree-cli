@@ -1,6 +1,6 @@
 import deployment from '@formspree/deploy';
 import type { DeployResponse } from '@formspree/deploy';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { command as cmd } from '../../src/cmds/deploy.ts';
 import { version } from '../../src/version.ts';
 import { muteConsole } from '../helpers/oauth.ts';

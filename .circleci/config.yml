@@ -22,7 +22,7 @@ jobs:
             - node_modules
           key: v2-dependencies-{{ checksum "package-lock.json" }}
 
-      - run: npm run typecheck
+      - run: npm run check
       - run: npm test
 
       # What gets published: build it, and check it starts.

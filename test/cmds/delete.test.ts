@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { muteConsole, output, plain } from '../helpers/oauth.ts';
 import { run } from '../helpers/runner.ts';
 import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';

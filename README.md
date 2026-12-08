@@ -270,11 +270,13 @@ npm install
 node src/cli.ts --help
 ```
 
-These scripts are available:
+The tools come from [Vite+](https://viteplus.dev/guide/), and `vite.config.ts` holds their configuration. These scripts are available:
 
-- `npm test` runs the tests with vitest.
-- `npm run typecheck` finds type errors in the source and in the tests.
-- `npm run build` bundles `src/` into `dist/` with `vp pack` from [Vite+](https://viteplus.dev/guide/pack). The `pack` block in `vite.config.ts` holds its configuration. npm publishes `dist/`. `npm pack` and `npm publish` run the build first.
-- `npm run format` formats all files with Prettier.
+- `npm test` runs the tests with `vp test`.
+- `npm run check` runs `vp check`. It formats with Oxfmt, lints with Oxlint, and finds type errors in the source and in the tests.
+- `npm run build` bundles `src/` into `dist/` with `vp pack`. npm publishes `dist/`. `npm pack` and `npm publish` run the build first.
+- `npm run format` formats all files with `vp fmt`.
 - `npm run openapi` saves the production API's OpenAPI document to `test/helpers/openapi.json`. The command tests run on a fake Formspree, and the fake fails a test when it sends a body that this document does not allow. Run the script when the API changes, and commit the file.
 - `npm run release` publishes a new version.
+
+Before each commit, a Git hook runs `vp staged`, which runs `vp check --fix` on the staged files. `npm install` installs the hook. If your clone used the earlier Husky hook, run `npx vp hooks enable --replace-husky` once to switch to the Vite+ hook.

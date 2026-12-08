@@ -1,7 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { version as installed } from '../src/version.ts';
 import { newer, versionCheck, type UpdateCache } from '../src/version_check.ts';
 import { refresh } from '../src/version_refresh.ts';

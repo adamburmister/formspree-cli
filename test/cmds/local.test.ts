@@ -1,7 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { command as add } from '../../src/cmds/forms/add.ts';
 import { command as init } from '../../src/cmds/init.ts';
 import { output } from '../helpers/oauth.ts';

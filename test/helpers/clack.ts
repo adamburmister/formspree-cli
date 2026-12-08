@@ -3,7 +3,7 @@
  *
  *   vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
  */
-import { vi } from 'vitest';
+import { vi } from 'vite-plus/test';
 
 /** In place of an answer: the question is abandoned with Ctrl+C. */
 export const CTRL_C = Symbol('Ctrl+C');

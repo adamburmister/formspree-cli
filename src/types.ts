@@ -90,7 +90,12 @@ export interface FormAction {
 }
 
 export type FieldType =
-  'text' | 'email' | 'numeric' | 'datetime-local' | 'url' | 'file';
+  | 'text'
+  | 'email'
+  | 'numeric'
+  | 'datetime-local'
+  | 'url'
+  | 'file';
 
 export interface FieldRules {
   required?: boolean;

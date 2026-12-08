@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { vi } from 'vite-plus/test';
 import { Refused } from '../../src/formspree.ts';
 import type { Failed } from '../../src/formspree.ts';
 import type {
