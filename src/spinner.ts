@@ -1,5 +1,6 @@
 import * as clack from '@clack/prompts';
 import type { SpinnerResult } from '@clack/prompts';
+import { EXIT, exit } from './failure.ts';
 
 /** A running spinner: what a command needs to end it. */
 export interface Spinner {
@@ -20,7 +21,7 @@ export interface Spinner {
  */
 export const guarded = (spinner: SpinnerResult): Spinner => {
   const interrupted = (): void => {
-    process.exitCode = 130;
+    exit(EXIT.interrupted);
   };
   const release = (): void => {
     process.removeListener('exit', interrupted);

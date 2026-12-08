@@ -3,13 +3,13 @@ import * as api from './api.ts';
 import * as browser from './browser.ts';
 import * as credentials from './credentials.ts';
 import type { Credentials } from './credentials.ts';
-import * as failure from './failure.ts';
 import type { Failure } from './failure.ts';
 import * as log from './log.ts';
 import type { Print } from './log.ts';
 import * as oauth from './oauth.ts';
 import type { DeviceCode, TokenResponse } from './oauth.ts';
 import { OAuthError } from './oauth.ts';
+import { Failed } from './outcome.ts';
 import * as pending from './pending.ts';
 import type { PendingLogin } from './pending.ts';
 import * as spin from './spinner.ts';
@@ -28,11 +28,6 @@ const detail = (error: unknown): string => {
   return errorCode(error) ?? (error instanceof Error ? error.message : 'error');
 };
 
-/** Why a login didn't happen, and a line on what to do about it. */
-interface LoginFailure extends Failure {
-  hint?: string;
-}
-
 const START_AGAIN = {
   step: 'start_again',
   detail: 'Start a new login.',
@@ -40,13 +35,12 @@ const START_AGAIN = {
 } as const;
 
 /** Why a login failed, as a failure to report. */
-export const describe = (error: unknown, endpoint: string): LoginFailure => {
+export const describe = (error: unknown, endpoint: string): Failure => {
   switch (errorCode(error)) {
     case 'expired_token':
       return {
         code: 'LOGIN_EXPIRED',
         message: 'The login code expired',
-        hint: `Run ${log.variable('formspree login')} to try again.`,
         next: [START_AGAIN],
       };
 
@@ -61,8 +55,8 @@ export const describe = (error: unknown, endpoint: string): LoginFailure => {
       return {
         code: 'LOGIN_FAILED',
         message: 'Too many login attempts',
-        hint: 'Wait a minute, then try again.',
         retryable: true,
+        next: [{ step: 'fix', detail: 'Wait a minute, then try again.' }],
       };
 
     // The CLI's client id is unknown to the server: an old CLI after the
@@ -71,7 +65,12 @@ export const describe = (error: unknown, endpoint: string): LoginFailure => {
       return {
         code: 'LOGIN_UNAVAILABLE',
         message: "Formspree didn't recognize this version of the CLI",
-        hint: 'Update to the latest version, then try again.',
+        next: [
+          {
+            step: 'fix',
+            detail: 'Update to the latest version, then try again.',
+          },
+        ],
       };
 
     default:
@@ -80,28 +79,6 @@ export const describe = (error: unknown, endpoint: string): LoginFailure => {
         message: `Login failed unexpectedly (${detail(error)} from ${endpoint})`,
       };
   }
-};
-
-/**
- * Reports why a login failed and sets the exit code: as JSON with --json,
- * else as an error with its hint. `print` is where the hint goes.
- */
-export const reportFailure = (
-  args: { json?: boolean | undefined },
-  { hint, ...failed }: LoginFailure,
-  print: Print = console.log,
-): void => {
-  failure.report(
-    args,
-    // With --json the hint is what the next steps already say.
-    hint && !failed.next
-      ? { ...failed, next: [{ step: 'fix', detail: hint }] }
-      : failed,
-    () => {
-      log.error(failed.message);
-      if (hint) log.meta(hint, print);
-    },
-  );
 };
 
 /**
@@ -129,8 +106,7 @@ const store = (
 /**
  * Logs in with the OAuth device flow: shows the link, opens it in the
  * browser, waits for it to be approved there, and stores the login.
- * Resolves with whether that worked. When it didn't, why has been reported
- * and the exit code set.
+ * Rejects with a Failed that says why, when that didn't work.
  *
  * With `stderr` its lines go to stderr. A command that logs in on the way
  * to something else asks for that, so its own output stays alone on
@@ -151,7 +127,7 @@ export const logIn = async ({
   scope?: string;
   stderr?: boolean;
   openBrowser?: boolean;
-}): Promise<boolean> => {
+}): Promise<void> => {
   const print: Print = stderr ? console.error : console.log;
   const opens =
     openBrowser && browser.available(stderr ? process.stderr : process.stdout);
@@ -202,11 +178,9 @@ export const logIn = async ({
         print,
       );
     }
-    return true;
   } catch (error) {
     spinner?.clear();
-    reportFailure({}, describe(error, endpoint), print);
-    return false;
+    throw new Failed(describe(error, endpoint));
   }
 };
 
@@ -251,7 +225,8 @@ export type Completion =
 /**
  * Finishes a login that `start` began, waiting up to `wait` seconds for
  * it to be approved. The approval is checked for at once, since it has
- * usually been given by the time this is run.
+ * usually been given by the time this is run. A spinner on stderr shows
+ * the wait, only when there is a login to wait for.
  */
 export const complete = async ({
   endpoint,
@@ -270,14 +245,17 @@ export const complete = async ({
   }
 
   try {
-    const data = await oauth.pollForToken({
-      endpoint,
-      clientId: waiting.client_id,
-      deviceCode: waiting.device_code,
-      interval: waiting.interval,
-      expiresIn: Math.min(Math.max(0, wait), left),
-      immediate: true,
-    });
+    const spinner = spin.start('Waiting for you to approve in the browser');
+    const data = await oauth
+      .pollForToken({
+        endpoint,
+        clientId: waiting.client_id,
+        deviceCode: waiting.device_code,
+        interval: waiting.interval,
+        expiresIn: Math.min(Math.max(0, wait), left),
+        immediate: true,
+      })
+      .finally(() => spinner.clear());
     const login = await store(endpoint, waiting.client_id, data);
     pending.clear(endpoint);
     return { status: 'logged_in', login };

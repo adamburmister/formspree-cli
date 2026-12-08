@@ -2,6 +2,8 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as log from '../../log.ts';
+import { EXIT } from '../../failure.ts';
+import { Failed } from '../../outcome.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -47,10 +49,10 @@ const submission = (args: ValidateArgs): Record<string, unknown> => {
   for (const pair of args.fields ?? []) {
     const at = pair.indexOf('=');
     if (at < 1) {
-      throw new v1.UsageError(
-        `${pair} is not a name=value pair, like email=ada@example.com`,
-        { code: 'INVALID_INPUT' },
-      );
+      throw new Failed({
+        code: 'INVALID_INPUT',
+        message: `${pair} is not a name=value pair, like email=ada@example.com`,
+      });
     }
     const name = pair.slice(0, at);
     const value = pair.slice(at + 1);
@@ -76,21 +78,23 @@ const handler = v1.run(async (args: ValidateArgs, formspree) => {
     submission(args),
   );
 
-  if (!result.valid) process.exitCode = 1;
+  return {
+    json: () => result,
+    text: () => {
+      if (result.valid) {
+        log.success('The submission is valid');
+        return;
+      }
 
-  v1.print(args, result, ({ valid, errors }) => {
-    if (valid) {
-      log.success('The submission is valid');
-      return;
-    }
-
-    log.error('The submission is not valid');
-    console.error('');
-    for (const error of errors) {
-      console.error(`  ${log.variable(error.field)}: ${error.message}`);
-    }
-    console.error('');
-  });
+      log.error('The submission is not valid');
+      console.error('');
+      for (const error of result.errors) {
+        console.error(`  ${log.variable(error.field)}: ${error.message}`);
+      }
+      console.error('');
+    },
+    exit: result.valid ? undefined : EXIT.failure,
+  };
 });
 
 export const command: Command<typeof builder> = {

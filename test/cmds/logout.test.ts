@@ -8,6 +8,7 @@ import {
 import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/logout.ts';
 import { run, post } from '../helpers/v1.ts';
+import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
 
@@ -36,6 +37,8 @@ beforeEach(() => {
   );
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   process.exitCode = undefined;
 });
 
@@ -88,7 +91,7 @@ it('forgets the tokens even when revoking fails', async () => {
 
   expect(stored()[ENDPOINT]).toBeUndefined();
   expect(output(console.error)).toContain('could not be revoked');
-  expect(output(console.log)).toContain('Connected apps');
+  expect(output(console.error)).toContain('Connected apps');
   expect(process.exitCode).toBe(1);
 });
 

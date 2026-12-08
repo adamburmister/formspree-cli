@@ -1,6 +1,7 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
 import * as v1 from '../../v1.ts';
 
@@ -14,12 +15,13 @@ const builder = (yargs: Argv) =>
 const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   const found = await formspree.getProject(args.project);
 
-  v1.print(args, found, ({ project }) => {
-    console.log('');
-    console.log(`  ${projects.line(project)}`);
-    console.log('');
-    projects.show(project);
-  });
+  return {
+    json: () => found,
+    text: () => {
+      log.block([projects.line(found.project)]);
+      projects.show(found.project);
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

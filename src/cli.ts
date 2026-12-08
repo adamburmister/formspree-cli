@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { config as loadEnv } from 'dotenv';
 import yargs from 'yargs';
-import { hideBin } from 'yargs/helpers';
+import { hideBin, Parser } from 'yargs/helpers';
 import { command as deploy } from './cmds/deploy.ts';
 import { command as forms } from './cmds/forms.ts';
 import { command as init } from './cmds/init.ts';
@@ -11,9 +11,9 @@ import { command as open } from './cmds/open.ts';
 import { command as projects } from './cmds/projects.ts';
 import { command as submissions } from './cmds/submissions.ts';
 import { command as whoami } from './cmds/whoami.ts';
-import * as agent from './agent.ts';
-import * as failure from './failure.ts';
 import * as log from './log.ts';
+import * as outcome from './outcome.ts';
+import { Failed } from './outcome.ts';
 import * as terminal from './terminal.ts';
 import { commandOf, explain } from './usage.ts';
 import { version } from './version.ts';
@@ -27,6 +27,28 @@ terminal.assumeWidth(process.stdout);
 terminal.assumeWidth(process.stderr);
 
 const argv = hideBin(process.argv);
+
+// JSON or text, decided once for the whole run. An agent reading the output
+// gets JSON without asking for it; --json and --no-json say which, whoever
+// is asking. It is decided before yargs parses, so a command line that
+// yargs refuses is reported the same way.
+const json = outcome.json(argv);
+
+// Whether this run's text is dressed: in a terminal, every run that prints
+// text starts with the banner and the version line. JSON is never dressed.
+// Nor are `--version` and `open --url`, which print one value for a script
+// to use as it is. Piped, the output is the command's alone. The flags are
+// read as yargs reads them, so `--url=true` counts too.
+const { url, version: versionAsked } = Parser([...argv], {
+  boolean: ['url', 'version'],
+  configuration: { 'populate--': true },
+});
+const dressed =
+  !json && !url && !versionAsked && terminal.styled(process.stdout);
+
+// The banner heads any command, its help, or what was wrong with the
+// command line.
+if (dressed) console.log(`\n${log.banner()}\n`);
 
 const cli = yargs(argv)
   .scriptName('formspree')
@@ -68,21 +90,8 @@ const cli = yargs(argv)
     describe: 'Skip checking the npm registry for updates',
   })
   .middleware((args) => {
-    // An agent reading the output gets JSON without asking for it.
-    // --json and --no-json say which, whoever is asking.
-    if (args.json === undefined && agent.prefersJson()) args.json = true;
-
-    const dressed = terminal.styled(process.stdout);
-
-    if (args._[0] === 'login' && dressed && !args.json) {
-      console.log('');
-      console.log(log.banner());
-      console.log('');
-    }
-
-    // --json keeps stdout for the response alone, and `open --url` for
-    // the link. Piped, it's for the command's output alone too.
-    if (args.json || args.url || !dressed) return;
+    args.json = json;
+    if (!dressed) return;
 
     log.preamble();
 
@@ -105,45 +114,13 @@ const namesNoCommand = (): boolean => {
   return first === undefined || (words.length === 1 && groups.includes(first));
 };
 
-// In a terminal, the banner heads the help wherever it's asked for:
-// `--help`, `-h` or `help`, for the CLI or for one command. It also heads
-// the help that naming no command gets, on stderr: `formspree`, or
-// `formspree forms`. Help that comes with an error, like a mistyped
-// option, goes without, and so does help that's piped somewhere. It's
-// printed ahead of yargs' help, not put in its usage text, where yargs
-// would trim the banner's indent.
-const showHelp = cli.showHelp.bind(cli);
-cli.showHelp = (level?: string | ((message: string) => void)) => {
-  // yargs prints help that was asked for itself, through a function.
-  if (typeof level === 'function') {
-    if (terminal.styled(process.stdout)) {
-      console.log(`\n${log.banner()}\n`);
-    }
-    return showHelp(level);
-  }
-  if (namesNoCommand() && terminal.styled(process.stderr)) {
-    console.error(`\n${log.banner()}\n`);
-  }
-  return level === undefined ? showHelp() : showHelp(level);
-};
-
-/** Thrown out of yargs once what it refused has been reported. */
-class Reported extends Error {}
-
-// With --json, a command line yargs refuses is reported as JSON too. So
-// it is for an agent, which gets JSON unless it says --no-json.
-const json =
-  argv.includes('--json') ||
-  (!argv.includes('--no-json') && agent.prefersJson());
-
 /**
  * The help for the command being run, read for what an error needs: its
  * line of usage, and the names of the options it takes.
  */
 const helpFacts = (): { usage: string | undefined; options: string[] } => {
   let help = '';
-  // The bound original: asking this way doesn't count as asking for help.
-  showHelp((text) => {
+  cli.showHelp((text) => {
     help = text;
   });
 
@@ -163,50 +140,34 @@ const helpFacts = (): { usage: string | undefined; options: string[] } => {
 // prints JSON with --json. Naming no command at all still gets the help:
 // that's what was asked for, more or less.
 cli.fail((message, error) => {
-  // Something a command threw, not something about the command line.
+  // A bug in a command. yargs ignores what this throws, and parse()
+  // rejects with the bug itself, which ends the run with its stack.
   if (!message && error) {
-    if (!json) throw error;
-    failure.report({ json }, { code: 'UNEXPECTED', message: error.message });
-    throw new Reported();
+    if (json) outcome.unexpected(error);
+    return;
   }
 
   const { usage, options } = helpFacts();
   const command = usage ? commandOf(usage) : 'formspree';
-  const said = explain(message, options, usage);
 
-  failure.report(
-    { json },
-    {
-      code: 'INVALID_USAGE',
-      message: said,
-      next: [
-        {
-          step: 'see_help',
-          detail: 'See what the command takes, with examples.',
-          command: `${command} --help`,
-        },
-      ],
-    },
-    () => {
-      if (namesNoCommand()) {
-        cli.showHelp('error');
-        console.error('');
-        console.error(said);
-        return;
-      }
-      log.error(said);
-      console.error('');
-      if (usage && !said.includes(usage)) console.error(`  Usage: ${usage}`);
-      console.error(
-        `  Run ${log.variable(`${command} --help`)} to see what it takes.`,
-      );
-    },
-  );
-  throw new Reported();
+  if (!json && namesNoCommand()) {
+    cli.showHelp('error');
+    console.error('');
+  }
+  throw new Failed({
+    code: 'INVALID_USAGE',
+    message: explain(message, options, usage),
+    next: [
+      {
+        step: 'see_help',
+        detail: 'See what the command takes, with examples.',
+        command: `${command} --help`,
+      },
+    ],
+  });
 });
 
-try {
+// What yargs refused is reported as a command's failure is.
+await outcome.attempt({ json }, async () => {
   await cli.parse();
-} catch (error) {
-  if (!(error instanceof Reported)) throw error;
-}
+});

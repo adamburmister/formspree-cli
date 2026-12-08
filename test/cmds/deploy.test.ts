@@ -5,6 +5,7 @@ import { command as cmd } from '../../src/cmds/deploy.ts';
 import { version } from '../../src/version.ts';
 import { muteConsole } from '../helpers/oauth.ts';
 import { run } from '../helpers/v1.ts';
+import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('@formspree/deploy');
 vi.mock('../../src/spinner.ts', () => ({
@@ -23,6 +24,8 @@ beforeEach(() => {
   muteConsole();
   vi.stubEnv('MY_SECRET', 'pa$$w0rd');
   vi.stubEnv('API_KEY', '12345');
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
 });
 
 afterEach(() => {

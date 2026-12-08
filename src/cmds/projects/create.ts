@@ -6,6 +6,7 @@ import * as projects from '../../projects.ts';
 import * as prompt from '../../prompt.ts';
 import * as steps from '../../steps.ts';
 import type { CreateProjectBody, ProjectResponse } from '../../types.ts';
+import type { Result } from '../../outcome.ts';
 import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
@@ -31,16 +32,16 @@ const send = (args: CreateArgs, formspree: Formspree) => {
 };
 
 /**
- * Prints the new project: its details in a note, and what's left to do in
- * a box. With `close` the note is drawn as the last part of the
+ * The new project. A person sees its details in a note, and what's left to
+ * do in a box. With `close` the note is drawn as the last part of the
  * questions, which `close` ends.
  */
 const show = (
   args: CreateArgs,
   created: Created<ProjectResponse>,
   close?: () => void,
-): void =>
-  v1.printCreated(args, created, ({ project, next_steps }) => {
+): Result =>
+  v1.created(created, ({ project, next_steps }) => {
     projects.note(project, { guide: Boolean(close) });
     if (close) close();
     else console.log('');
@@ -55,19 +56,17 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
   // for whichever wasn't given: --account answers its own question only.
   const missing = args.name === undefined || args.account === undefined;
   if (!missing || !v1.asks(args, [])) {
-    show(args, await send(args, formspree));
-    return;
+    return show(args, await send(args, formspree));
   }
 
   const { accounts } = await formspree.listAccounts();
 
   const known = { name: args.name, account: args.account, accounts };
   if (!projects.hasQuestions(known)) {
-    show(args, await send(args, formspree));
-    return;
+    return show(args, await send(args, formspree));
   }
 
-  await prompt.session(async (p) => {
+  return prompt.session(async (p) => {
     p.intro('New project');
     const answers = await projects.ask(p, known);
 
@@ -77,7 +76,7 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
       'The project was not created',
       () => send({ ...args, ...answers }, formspree),
     );
-    show(args, created, () => p.outro('Add a form to it next.'));
+    return show(args, created, () => p.outro('Add a form to it next.'));
   });
 });
 

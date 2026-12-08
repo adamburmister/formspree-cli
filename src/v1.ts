@@ -3,29 +3,16 @@ import { stripVTControlCharacters } from 'node:util';
 import chalk from 'chalk';
 import type { Argv } from 'yargs';
 import * as agent from './agent.ts';
-import * as api from './api.ts';
-import * as failure from './failure.ts';
-import type { Failure } from './failure.ts';
-import { AlreadyReported, UsageError } from './failure.ts';
 import type { Created, Formspree } from './formspree.ts';
-import { Refused, RequestFailed } from './formspree.ts';
 import * as http from './formspree/http.ts';
 import * as log from './log.ts';
 import { logIn } from './login.ts';
-import * as messages from './messages.ts';
 import * as oauth from './oauth.ts';
+import * as outcome from './outcome.ts';
+import { Failed } from './outcome.ts';
+import type { Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
-import * as steps from './steps.ts';
-import type { Problem } from './types.ts';
-import { errorCode, isObject } from './util.ts';
-
-export { UsageError } from './failure.ts';
-
-/** What every command that calls /api/v1 is given. */
-export interface CommonArgs {
-  key?: string | undefined;
-  json?: boolean | undefined;
-}
+import { isObject } from './util.ts';
 
 /** The options every command that calls /api/v1 takes. */
 export const options = <T>(yargs: Argv<T>) =>
@@ -76,171 +63,29 @@ export const asks = (
   prompt.interactive() &&
   contents.every((value) => value === undefined);
 
-/** Writes an indented line to stderr. */
-const detail = (line: string): void => {
-  console.error(`  ${line}`);
-};
-
 /**
- * Says why the API refused a request. v1 answers with an RFC 9457 problem;
- * a few older errors are still { ok: false, error }.
+ * What a create answered, as a result: the API's body for --json, and
+ * `text` for a person, after a line that says when it was a replay.
  */
-const reportProblem = (
-  status: number,
-  data: unknown,
-  withKey: boolean,
-): void => {
-  const body: Problem = isObject(data) ? data : {};
-  const legacy = isObject(body.error) ? body.error.message : body.error;
-  const reason = body.detail || legacy || 'Request failed';
-  const errors = Array.isArray(body.errors) ? body.errors : [];
-  const accounts = Array.isArray(body.accounts) ? body.accounts : [];
-
-  log.error(`${reason} ${chalk.gray(`(${status})`)}`);
-  if (!errors.length && !accounts.length && !body.next_steps) return;
-  console.error('');
-
-  for (const error of errors) {
-    const allowed = Array.isArray(error.allowed)
-      ? chalk.gray(` (allowed: ${error.allowed.join(', ')})`)
-      : '';
-    const path = error.path ? `${log.variable(error.path)}: ` : '';
-    detail(`${path}${error.message}${allowed}`);
-  }
-  if (errors.length) console.error('');
-
-  if (accounts.length) {
-    for (const account of accounts) {
-      detail(
-        `${account.name || 'Personal account'} ${chalk.gray(`(${account.id})`)}`,
-      );
-    }
-    console.error('');
-    detail(`Pick one with ${log.variable('--account <id>')}`);
-    console.error('');
-  }
-
-  steps.print(body.next_steps, { withKey, stderr: true });
-};
-
-/** What there is to do about having no login the API will take. */
-const notLoggedIn = (reason: string): Failure => ({
-  code: 'NOT_LOGGED_IN',
-  message: reason,
-  next: [
-    {
-      step: 'start_login',
-      detail:
-        'Start a login for the user to approve in their browser. It prints the link to give them, and how to finish.',
-      command: 'formspree login --json',
-    },
-    {
-      step: 'or_use_key',
-      detail: 'Or set FORMSPREE_API_KEY to an API key.',
-    },
-  ],
-});
-
-const credentialRefused = (
-  args: CommonArgs,
-  error: api.LoginRequired | api.InvalidKey,
-): void => {
-  const body = error.response?.data;
-  if (args.json && isObject(body)) {
-    process.exitCode = failure.EXIT.auth;
-    console.log(JSON.stringify(body, null, 2));
-  } else if (error instanceof api.LoginRequired) {
-    failure.report(args, notLoggedIn(error.message), () =>
-      messages.loginRequired(error.message),
-    );
-  } else {
-    const fix = 'Check the --key flag or the FORMSPREE_API_KEY env variable.';
-    failure.report(
-      args,
-      {
-        code: 'INVALID_KEY',
-        message: error.message,
-        next: [{ step: 'check_key', detail: fix }],
-      },
-      () => {
-        log.error(error.message);
-        detail(
-          `Check the ${log.variable('--key')} flag or the ${log.variable(
-            'FORMSPREE_API_KEY',
-          )} env variable.`,
-        );
-      },
-    );
-  }
-};
-
-const requestFailed = (
-  args: CommonArgs,
-  { cause, endpoint }: RequestFailed,
-): void => {
-  const why =
-    errorCode(cause) ?? (cause instanceof Error ? cause.message : 'error');
-  failure.report(
-    args,
-    {
-      code: 'REQUEST_FAILED',
-      message: `Request failed unexpectedly (${why} from ${endpoint})`,
-      // Nothing reached the API, or nothing came back: worth another try.
-      retryable: true,
-    },
-    () =>
-      log.error(
-        `Request failed unexpectedly ${chalk.gray(`(${why} from ${endpoint})`)}`,
-      ),
-  );
-};
-
-export const refused = (args: CommonArgs, { status, body }: Refused): void => {
-  if (!args.json) {
-    reportProblem(status, body, Boolean(args.key));
-  } else if (isObject(body)) {
-    console.log(JSON.stringify(body, null, 2));
-  } else {
-    failure.report(args, {
-      code: 'REQUEST_FAILED',
-      message: `Request failed (${status})`,
-      retryable: status >= 500,
-      extra: { status },
-    });
-  }
-  process.exitCode = failure.exitForStatus(status);
-};
-
-export const print = <T>(
-  args: CommonArgs,
-  data: T,
-  render: (data: T) => void,
-): void => {
-  if (args.json) {
-    console.log(JSON.stringify(data, null, 2));
-  } else {
-    render(data);
-  }
-};
-
-/** Prints what a create answered, saying first when it was a replay. */
-export const printCreated = <T>(
-  args: CommonArgs,
+export const created = <T>(
   { body, replayed }: Created<T>,
-  render: (data: T) => void,
-): void =>
-  print(args, body, (data) => {
+  text: (body: T) => void,
+): Result => ({
+  json: () => body,
+  text: () => {
     if (replayed) {
       log.meta(
         'An earlier request used this idempotency key. Nothing new was created.',
       );
     }
-    render(data);
-  });
+    text(body);
+  },
+});
 
 /**
  * Asks to log in, in a terminal, when a request finds no login. Turned
- * down, or failed, it ends the command with exit code 4.
+ * down, it ends the command with exit code 4. A login that fails ends it
+ * with that failure.
  */
 export const offerLogin: http.LoginOffer = async (error, endpoint) => {
   const clientId = oauth.clientIdFor(endpoint);
@@ -249,65 +94,28 @@ export const offerLogin: http.LoginOffer = async (error, endpoint) => {
   const agreed = await prompt.session((p) =>
     p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
   );
-  if (!agreed) {
-    messages.loginRequired(error.message);
-    process.exitCode = failure.EXIT.auth;
-    throw new AlreadyReported();
-  }
-  if (!(await logIn({ endpoint, clientId, stderr: true }))) {
-    throw new AlreadyReported();
-  }
+  if (!agreed) throw new Failed(outcome.notLoggedIn(error.message));
+  await logIn({ endpoint, clientId, stderr: true });
   return true;
 };
 
 /**
- * Reports how a command failed, as `run` does, for a command that has more
- * to say after the report. False for an error it does not know: a bug.
+ * Runs a command that calls /api/v1, with the Formspree port to call it
+ * through, and prints how it ended.
  */
-export const report = (args: CommonArgs, error: unknown): boolean => {
-  if (error instanceof prompt.Cancelled) {
-    // The prompt has already said so.
-    process.exitCode = 130;
-  } else if (error instanceof AlreadyReported) {
-    // So has whatever stopped the command.
-    process.exitCode ??= 1;
-  } else if (error instanceof UsageError) {
-    failure.report(args, {
-      code: error.code,
-      message: error.message,
-      next: error.next,
-    });
-  } else if (error instanceof Refused) {
-    refused(args, error);
-  } else if (
-    error instanceof api.LoginRequired ||
-    error instanceof api.InvalidKey
-  ) {
-    credentialRefused(args, error);
-  } else if (error instanceof RequestFailed) {
-    requestFailed(args, error);
-  } else {
-    return false;
-  }
-  return true;
-};
-
-export const run =
-  <A extends CommonArgs>(
-    handler: (args: A, formspree: Formspree) => Promise<void>,
-    { offerLogin: offers = true }: { offerLogin?: boolean } = {},
-  ) =>
-  async (args: A): Promise<void> => {
-    const formspree = http.connect({
-      key: args.key,
-      offerLogin: offers && !args.json ? offerLogin : undefined,
-    });
-    try {
-      await handler(args, formspree);
-    } catch (error) {
-      if (!report(args, error)) throw error;
-    }
-  };
+export const run = <A extends outcome.Mode>(
+  handler: (args: A, formspree: Formspree) => Promise<Result>,
+  { offerLogin: offers = true }: { offerLogin?: boolean } = {},
+) =>
+  outcome.run((args: A) =>
+    handler(
+      args,
+      http.connect({
+        key: args.key,
+        offerLogin: offers && !args.json ? offerLogin : undefined,
+      }),
+    ),
+  );
 
 /** Reads a JSON object from a file, or from stdin when there's no path. */
 export const readJson = (file?: string): Record<string, unknown> => {
@@ -316,8 +124,9 @@ export const readJson = (file?: string): Record<string, unknown> => {
   try {
     text = fs.readFileSync(file || 0, 'utf8');
   } catch {
-    throw new UsageError(`${name} could not be read`, {
+    throw new Failed({
       code: 'INVALID_INPUT',
+      message: `${name} could not be read`,
     });
   }
 
@@ -325,13 +134,15 @@ export const readJson = (file?: string): Record<string, unknown> => {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new UsageError(`${name} is not valid JSON`, {
+    throw new Failed({
       code: 'INVALID_INPUT',
+      message: `${name} is not valid JSON`,
     });
   }
   if (!isObject(parsed)) {
-    throw new UsageError(`${name} must hold a JSON object`, {
+    throw new Failed({
       code: 'INVALID_INPUT',
+      message: `${name} must hold a JSON object`,
     });
   }
   return parsed;

@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/whoami.ts';
 import { run, request, post, type SentRequest } from '../helpers/v1.ts';
 import type { Credentials } from '../../src/credentials.ts';
+import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
 
@@ -64,6 +65,8 @@ const bearers = () =>
 const refreshes = () => post.mock.calls.map(parseCall);
 
 beforeEach(() => {
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   credentialsFile = useTempConfigDir();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -422,7 +425,7 @@ describe('the login hint', () => {
   it('is plain formspree login on the default endpoint', async () => {
     await run(cmd, {});
 
-    expect(hint()).toBe('Run $ formspree login');
+    expect(hint()).toBe('formspree login');
   });
 
   it('is plain formspree login when FORMSPREE_API_URL picked the endpoint', async () => {
@@ -430,6 +433,6 @@ describe('the login hint', () => {
 
     await run(cmd, {});
 
-    expect(hint()).toBe('Run $ formspree login');
+    expect(hint()).toBe('formspree login');
   });
 });

@@ -15,26 +15,27 @@ const builder = (yargs: Argv) =>
 const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
   const listed = await formspree.listForms({ project: args.project });
 
-  v1.print(args, listed, (data) => {
-    if (!data.forms.length) {
-      log.meta('No forms yet');
-      return;
-    }
+  return {
+    json: () => listed,
+    text: () => {
+      if (!listed.forms.length) {
+        log.meta('No forms yet');
+        return;
+      }
 
-    const table = v1.columns(
-      ['Name', 'ID', 'Form POST URL', 'Project'],
-      data.forms.map((form) => [
-        forms.title(form),
-        form.id,
-        chalk.cyan(form.url),
-        form.project_id ?? '-',
-      ]),
-    );
-
-    console.log('');
-    for (const line of table) console.log(`  ${line}`);
-    console.log('');
-  });
+      log.block(
+        v1.columns(
+          ['Name', 'ID', 'Form POST URL', 'Project'],
+          listed.forms.map((form) => [
+            forms.title(form),
+            form.id,
+            chalk.cyan(form.url),
+            form.project_id ?? '-',
+          ]),
+        ),
+      );
+    },
+  };
 });
 
 export const command: Command<typeof builder> = {

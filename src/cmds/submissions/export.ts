@@ -4,6 +4,9 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
+import { EXIT } from '../../failure.ts';
+import { Failed } from '../../outcome.ts';
+import type { Result } from '../../outcome.ts';
 import * as spinner from '../../spinner.ts';
 import type { SubmissionExport } from '../../types.ts';
 import { sleep } from '../../util.ts';
@@ -64,9 +67,10 @@ const poll = async (
   return current;
 };
 
-const report = (args: ExportArgs, latest: SubmissionExport): void => {
-  if (latest.status === 'error') process.exitCode = 1;
-  v1.print(args, { export: latest }, () => {
+/** The export as it stands: done, failed, or still being made. */
+const result = (latest: SubmissionExport): Result => ({
+  json: () => ({ export: latest }),
+  text: () => {
     const again = checkCommand(latest.id);
     if (latest.status === 'completed' && latest.url) {
       log.success('Export ready');
@@ -77,8 +81,9 @@ const report = (args: ExportArgs, latest: SubmissionExport): void => {
     } else {
       log.meta(`The export is still being made. Check on it: ${again}`);
     }
-  });
-};
+  },
+  exit: latest.status === 'error' ? EXIT.failure : undefined,
+});
 
 /** Starts an export of the form's submissions, or checks on one. */
 const begin = async (
@@ -87,19 +92,17 @@ const begin = async (
 ): Promise<SubmissionExport> => {
   if (args.id) return (await formspree.getExport(args.id)).export;
   if (!args.form) {
-    throw new v1.UsageError(
-      'Say which form to export: formspree submissions export <form>',
-      {
-        code: 'MISSING_ARGUMENT',
-        next: [
-          {
-            step: 'list_forms',
-            detail: 'List the forms to find the one to export, by its id.',
-            command: 'formspree forms list --json',
-          },
-        ],
-      },
-    );
+    throw new Failed({
+      code: 'MISSING_ARGUMENT',
+      message: 'Say which form to export: formspree submissions export <form>',
+      next: [
+        {
+          step: 'list_forms',
+          detail: 'List the forms to find the one to export, by its id.',
+          command: 'formspree forms list --json',
+        },
+      ],
+    });
   }
   const started = await formspree.exportSubmissions(
     { form: args.form, format: args.format },
@@ -115,7 +118,7 @@ const handler = v1.run(async (args: ExportArgs, formspree) => {
       ? await poll(formspree, started)
       : started;
 
-  report(args, latest);
+  return result(latest);
 });
 
 export const command: Command<typeof builder> = {

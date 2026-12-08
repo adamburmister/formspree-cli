@@ -13,9 +13,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as browser from '../../src/browser.ts';
+import * as spin from '../../src/spinner.ts';
 import { sleep } from '../../src/util.ts';
 import { command as cmd } from '../../src/cmds/login.ts';
 import { run, post } from '../helpers/v1.ts';
+import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
 vi.mock('../../src/browser.ts', () => ({
@@ -144,6 +146,8 @@ it('adds 5 seconds to the interval for every slow_down', async () => {
 });
 
 it('stops with an error when the server says the code expired', async () => {
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   serve({
     polls: [
       () => oauthError('authorization_pending'),
@@ -154,7 +158,7 @@ it('stops with an error when the server says the code expired', async () => {
   await run(cmd, args);
 
   expect(output(console.error)).toContain('The login code expired');
-  expect(output(console.log)).toContain('formspree login');
+  expect(output(console.error)).toContain('formspree login');
   expect(process.exitCode).toBe(1);
   expect(fs.existsSync(credentialsFile)).toBe(false);
 });
@@ -208,6 +212,8 @@ const expectNoClientIdVariable = () => {
 };
 
 it('asks for an update when the server does not know the CLI', async () => {
+  // The steps of a failure as plain lines on console.error.
+  plainLayout();
   serve({ device: oauthError('invalid_client', 401), polls: [] });
 
   await run(cmd, args);
@@ -215,7 +221,7 @@ it('asks for an update when the server does not know the CLI', async () => {
   expect(output(console.error)).toContain(
     "Formspree didn't recognize this version of the CLI",
   );
-  expect(output(console.log)).toContain('Update to the latest version');
+  expect(output(console.error)).toContain('Update to the latest version');
   expectNoClientIdVariable();
   expect(everything()).not.toMatch(/client.id/i);
   expect(process.exitCode).toBe(1);
@@ -424,13 +430,15 @@ describe('API keys', () => {
   });
 
   it('refuses --key, since keys need no login', async () => {
+    // The steps of a failure as plain lines on console.error.
+    plainLayout();
     serve({ polls: [] });
 
     await run(cmd, { ...args, key: 'fsk_example' });
 
     expect(post).not.toHaveBeenCalled();
     expect(output(console.error)).toContain("API keys don't need a login");
-    expect(output(console.log)).toContain('FORMSPREE_API_KEY');
+    expect(output(console.error)).toContain('FORMSPREE_API_KEY');
     expect(process.exitCode).toBe(2);
     expect(fs.existsSync(credentialsFile)).toBe(false);
   });
@@ -615,6 +623,18 @@ describe('a login handed over to someone else to approve', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('shows the wait on stderr with --json too', async () => {
+    serve({ polls: [() => tokenResponse()] });
+    await run(cmd, { json: true });
+    vi.mocked(spin.start).mockClear();
+
+    await run(cmd, { complete: true, json: true, wait: 60 });
+
+    expect(spin.start).toHaveBeenCalledWith(
+      'Waiting for you to approve in the browser',
+    );
+  });
+
   it('says it is still waiting when the approval has not come, and can be run again', async () => {
     serve({
       polls: [
@@ -667,10 +687,13 @@ describe('a login handed over to someone else to approve', () => {
     expect(sleeps).toEqual([]);
   });
 
-  it('says to start one when no login is waiting', async () => {
+  it('says to start one when no login is waiting, with no wait shown', async () => {
     serve({ polls: [] });
+    vi.mocked(spin.start).mockClear();
 
     await run(cmd, { complete: true, json: true, wait: 60 });
+
+    expect(spin.start).not.toHaveBeenCalled();
 
     expect(printed()).toMatchObject({
       error: { code: 'NO_PENDING_LOGIN' },
@@ -700,8 +723,11 @@ describe('a login handed over to someone else to approve', () => {
     serve({ device: deviceResponse({ expires_in: -1 }), polls: [] });
     await run(cmd, { json: true });
     vi.mocked(console.log).mockClear();
+    vi.mocked(spin.start).mockClear();
 
     await run(cmd, { complete: true, json: true, wait: 60 });
+
+    expect(spin.start).not.toHaveBeenCalled();
 
     expect(printed()).toMatchObject({
       error: { code: 'LOGIN_EXPIRED' },

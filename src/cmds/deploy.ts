@@ -5,31 +5,23 @@ import chalk from 'chalk';
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
-import * as failure from '../failure.ts';
 import * as log from '../log.ts';
-import * as messages from '../messages.ts';
+import * as outcome from '../outcome.ts';
+import { Failed } from '../outcome.ts';
 import * as spin from '../spinner.ts';
 import { traverse } from '../traverse.ts';
 import { userAgent } from '../version.ts';
 
-const printErrors = ({ code, errors = [] }: DeployResponse['data']): void => {
-  console.error('');
-  errors.forEach((error, index) => {
+/** What the server found wrong with the configuration, a line each. */
+const errorLines = ({ code, errors = [] }: DeployResponse['data']): string[] =>
+  errors.map((error, index) => {
     const field =
       code === 'CONFIG_VALIDATION_ERROR' ? `${chalk.cyan(error.field)} ` : '';
-    console.error(`  ${index + 1}) ${field}${error.message}`);
+    return `${index + 1}) ${field}${error.message}`;
   });
-  console.error('');
-};
 
 const printDeployLog = ({ log: lines }: DeployResponse['data']): void => {
-  if (!lines) return;
-
-  console.log('');
-  lines.forEach((line, index) => {
-    console.log(`  ${index + 1}) ${line}`);
-  });
-  console.log('');
+  if (lines) log.block(lines.map((line, index) => `${index + 1}) ${line}`));
 };
 
 // Keys whose values are secrets, so must come from the environment.
@@ -75,12 +67,74 @@ const builder = (yargs: Argv) =>
       describe: `Print the deployment's result as JSON. ${JSON_BY_DEFAULT}`,
     });
 
-const handler = async (args: Args<typeof builder>): Promise<void> => {
-  const rawConfig = args.config || deployment.getRawConfig(args);
-  const endpoint = args.endpoint || 'https://formspree.io';
+type DeployArgs = Args<typeof builder>;
 
-  if (!rawConfig) {
-    failure.report(args, {
+/** The configuration parsed, or a failure that says it can't be. */
+const parse = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Failed({
+      code: 'CONFIG_INVALID',
+      message: 'Configuration could not be parsed',
+    });
+  }
+};
+
+/** Fails unless every secret in the configuration names a variable. */
+const checkSecrets = (config: unknown): void => {
+  const invalidKeys: string[] = [];
+  traverse(config, (key, value) => {
+    if (SENSITIVE_KEYS.has(key) && !ENV_REFERENCE.test(String(value))) {
+      invalidKeys.push(key);
+    }
+  });
+  if (!invalidKeys.length) return;
+
+  throw new Failed({
+    code: 'CONFIG_INVALID',
+    message: `The following properties must reference environment variables: ${invalidKeys.join(', ')}`,
+    next: [
+      {
+        step: 'reference_env',
+        detail:
+          'Set each property to $NAME, the name of an environment variable that holds its value. The -f flag overrides this check.',
+      },
+    ],
+    extra: { properties: invalidKeys },
+  });
+};
+
+/**
+ * The configuration with each $NAME replaced by that variable's value.
+ * Variables that aren't defined are reported together.
+ */
+const withSecrets = (raw: string): unknown => {
+  const undefinedEnvRefs: string[] = [];
+  const replaced = raw.replace(
+    /\$([A-Za-z0-9_]+)/gi,
+    (_match, variableName: string) => {
+      const value = process.env[variableName];
+      if (value) return value;
+      undefinedEnvRefs.push(variableName);
+      return 'undefined';
+    },
+  );
+  if (undefinedEnvRefs.length) {
+    throw new Failed({
+      code: 'CONFIG_INVALID',
+      message: `The following environment variables were referenced but are not defined: ${undefinedEnvRefs.join(', ')}`,
+      extra: { variables: undefinedEnvRefs },
+    });
+  }
+  return parse(replaced);
+};
+
+/** The configuration to deploy, checked, with its secrets filled in. */
+const readConfig = (args: DeployArgs): unknown => {
+  const raw = args.config || deployment.getRawConfig(args);
+  if (!raw) {
+    throw new Failed({
       code: 'CONFIG_MISSING',
       message: 'Configuration not provided',
       next: [
@@ -91,185 +145,89 @@ const handler = async (args: Args<typeof builder>): Promise<void> => {
         },
       ],
     });
-    return;
   }
+  const parsed = parse(raw);
+  if (!args.force) checkSecrets(parsed);
+  return withSecrets(raw);
+};
 
-  let parsedRawConfig: unknown;
-
-  try {
-    parsedRawConfig = JSON.parse(rawConfig);
-  } catch {
-    failure.report(args, {
-      code: 'CONFIG_INVALID',
-      message: 'Configuration could not be parsed',
-    });
-    return;
-  }
-
-  // Traverse the config and validate that certain specially-named keys
-  // reference environment variables.
-  const invalidKeys: string[] = [];
-
-  traverse(parsedRawConfig, (key, value) => {
-    if (SENSITIVE_KEYS.has(key) && !ENV_REFERENCE.test(String(value))) {
-      invalidKeys.push(key);
-    }
-  });
-
-  if (!args.force && invalidKeys.length > 0) {
-    const message = `The following properties must reference environment variables: ${invalidKeys.join(
-      ', ',
-    )}`;
-    failure.report(
-      args,
-      {
-        code: 'CONFIG_INVALID',
-        message,
-        next: [
-          {
-            step: 'reference_env',
-            detail:
-              'Set each property to $NAME, the name of an environment variable that holds its value. The -f flag overrides this check.',
-          },
-        ],
-        extra: { properties: invalidKeys },
-      },
-      () => {
-        log.error(message);
-        log.meta('To override this, use the `-f` flag.');
-      },
-    );
-    return;
-  }
-
-  // Replace environment variable $-references with the actual values.
-  // References to variables that aren't defined are collected and
-  // reported together.
-  const undefinedEnvRefs: string[] = [];
-
-  const rawConfigWithSecrets = rawConfig.replace(
-    /\$([A-Za-z0-9_]+)/gi,
-    (_match, variableName: string) => {
-      const value = process.env[variableName];
-      if (value) return value;
-      undefinedEnvRefs.push(variableName);
-      return 'undefined';
-    },
-  );
-
-  if (undefinedEnvRefs.length > 0) {
-    failure.report(args, {
-      code: 'CONFIG_INVALID',
-      message: `The following environment variables were referenced but are not defined: ${undefinedEnvRefs.join(
-        ', ',
-      )}`,
-      extra: { variables: undefinedEnvRefs },
-    });
-    return;
-  }
-
-  let config: unknown;
-
-  try {
-    config = JSON.parse(rawConfigWithSecrets);
-  } catch {
-    failure.report(args, {
-      code: 'CONFIG_INVALID',
-      message: 'Configuration could not be parsed',
-    });
-    return;
-  }
-
+/** The deploy key, from -k or from the environment. Fails without one. */
+const deployKey = (args: DeployArgs): string => {
   const key = args.key || deployment.getDeployKey(args);
-
-  if (!key) {
-    failure.report(
-      args,
+  if (key) return key;
+  throw new Failed({
+    code: 'DEPLOY_KEY_REQUIRED',
+    message: 'Deploy key is required',
+    next: [
       {
-        code: 'DEPLOY_KEY_REQUIRED',
-        message: 'Deploy key is required',
-        next: [
-          {
-            step: 'set_deploy_key',
-            detail:
-              'Set FORMSPREE_DEPLOY_KEY to the deploy key found under "Settings" in the dashboard, or pass it with -k.',
-          },
-        ],
+        step: 'set_deploy_key',
+        detail:
+          'Set FORMSPREE_DEPLOY_KEY to the deploy key found under "Settings" in the dashboard, or pass it with -k.',
       },
-      messages.authRequired,
-    );
-    return;
+    ],
+  });
+};
+
+/** How a deployment ended, from the server's answer. */
+const ending = ({ status, data }: DeployResponse): outcome.Result => {
+  if (status === 200) {
+    return {
+      json: () => data,
+      text: () => {
+        log.success(`Deployment succeeded ${chalk.gray(`(${data.id})`)}`);
+        printDeployLog(data);
+      },
+    };
   }
-
-  const spinner = spin.start('Deploying');
-
-  try {
-    const response = await deployment.request({
-      endpoint,
-      config,
-      force: args.force,
-      key,
-      userAgent,
+  if (status === 401) {
+    throw new Failed({
+      code: 'INVALID_DEPLOY_KEY',
+      message: 'Deploy key is not valid',
     });
+  }
+  if (status === 422) {
+    throw new Failed({
+      code: 'DEPLOY_FAILED',
+      message: 'Deployment failed',
+      // What the server found wrong with the configuration.
+      extra: { status, reason: data.code, errors: data.errors ?? [] },
+      details: errorLines(data),
+    });
+  }
+  throw new Failed({
+    code: 'DEPLOY_FAILED',
+    message: 'Deployment failed',
+    retryable: status >= 500,
+    extra: { status },
+  });
+};
 
-    spinner.clear();
-
-    switch (response.status) {
-      case 200:
-        if (args.json) {
-          console.log(JSON.stringify(response.data, null, 2));
-          return;
-        }
-        log.success(
-          `Deployment succeeded ${chalk.gray(`(${response.data.id})`)}`,
-        );
-        printDeployLog(response.data);
-        return;
-
-      case 401:
-        failure.report(args, {
-          code: 'INVALID_DEPLOY_KEY',
-          message: 'Deploy key is not valid',
-        });
-        return;
-
-      case 422:
-        failure.report(
-          args,
-          {
-            code: 'DEPLOY_FAILED',
-            message: 'Deployment failed',
-            // What the server found wrong with the configuration.
-            extra: {
-              status: response.status,
-              reason: response.data.code,
-              errors: response.data.errors ?? [],
-            },
-          },
-          () => {
-            log.error('Deployment failed');
-            printErrors(response.data);
-          },
-        );
-        return;
-
-      default:
-        failure.report(args, {
-          code: 'DEPLOY_FAILED',
-          message: 'Deployment failed',
-          retryable: response.status >= 500,
-          extra: { status: response.status },
-        });
-    }
+/** Sends the deployment, under a spinner. */
+const send = async (
+  request: Parameters<typeof deployment.request>[0],
+): Promise<DeployResponse> => {
+  const spinner = spin.start('Deploying');
+  try {
+    return await deployment.request(request);
   } catch {
-    spinner.clear();
-    failure.report(args, {
+    throw new Failed({
       code: 'DEPLOY_FAILED',
       message: 'Deployment failed unexpectedly',
       retryable: true,
     });
+  } finally {
+    spinner.clear();
   }
 };
+
+const handler = outcome.run(async (args: DeployArgs) => {
+  const config = readConfig(args);
+  const key = deployKey(args);
+  const endpoint = args.endpoint || 'https://formspree.io';
+  return ending(
+    await send({ endpoint, config, force: args.force, key, userAgent }),
+  );
+});
 
 export const command: Command<typeof builder> = {
   command: 'deploy',

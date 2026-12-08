@@ -1,9 +1,11 @@
 import chalk from 'chalk';
 import type { Formspree, SubmissionsQuery } from './formspree.ts';
 import * as log from './log.ts';
+import { Failed } from './outcome.ts';
+import type { Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
-import type { Submission } from './types.ts';
+import type { Submission, SubmissionsResponse } from './types.ts';
 import * as v1 from './v1.ts';
 
 /**
@@ -42,10 +44,10 @@ export const parseTime = (flag: string, text: string): Date => {
     !Number.isNaN(date.getTime()) &&
     new Date(`${day}T00:00Z`).toISOString().startsWith(day);
   if (!real) {
-    throw new v1.UsageError(
-      `${flag} must be a date or a time, like 2026-12-01 or 2026-12-01T09:00:00Z`,
-      { code: 'INVALID_INPUT' },
-    );
+    throw new Failed({
+      code: 'INVALID_INPUT',
+      message: `${flag} must be a date or a time, like 2026-12-01 or 2026-12-01T09:00:00Z`,
+    });
   }
   return date;
 };
@@ -97,30 +99,30 @@ export const show = (submission: Submission, width = 0): void => {
  * block's values start in the same column, whatever its field names.
  */
 const showPage = (submissions: readonly Submission[]): void => {
-  console.log('');
   if (submissions.some((submission) => submission.fields)) {
+    console.log('');
     const width = nameWidth(submissions);
     for (const submission of submissions) show(submission, width);
     return;
   }
-  const table = v1.columns(
-    ['ID', 'Received'],
-    submissions.map((submission) => [
-      submission.id,
-      when(submission.created_at),
-    ]),
+  log.block(
+    v1.columns(
+      ['ID', 'Received'],
+      submissions.map((submission) => [
+        submission.id,
+        when(submission.created_at),
+      ]),
+    ),
   );
-  for (const line of table) console.log(`  ${line}`);
-  console.log('');
 };
 
 /** Refuses a page size the API would refuse. */
 export const checkLimit = (limit: number): void => {
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
-    throw new v1.UsageError(
-      `--limit must be a whole number from 1 to ${MAX_PAGE_SIZE}`,
-      { code: 'INVALID_INPUT' },
-    );
+    throw new Failed({
+      code: 'INVALID_INPUT',
+      message: `--limit must be a whole number from 1 to ${MAX_PAGE_SIZE}`,
+    });
   }
 };
 
@@ -160,60 +162,64 @@ const nextCommand = (
   ].join(' ');
 
 /**
- * Lists a form's submissions. With --json it prints the page the API
- * sent, or with `all` every page's submissions together. In a terminal it
- * prints a page at a time and asks before the next one; elsewhere it ends
- * with the command that prints the next one.
+ * The pages of a form's submissions, from the query's cursor to the last.
+ * Each page's cursor comes from the one before it.
  */
-export const list = async (
-  args: v1.CommonArgs,
+async function* pages(
   formspree: Formspree,
   query: SubmissionsQuery,
-  { all = false }: { all?: boolean | undefined } = {},
-): Promise<void> => {
+): AsyncGenerator<SubmissionsResponse> {
   let { cursor } = query;
-  const gathered: Submission[] = [];
+  for (;;) {
+    const page = await formspree.listSubmissions({ ...query, cursor });
+    yield page;
+    if (!page.has_more || !page.next_cursor) return;
+    cursor = page.next_cursor;
+  }
+}
 
-  for (let first = true; ; first = false) {
-    const data = await formspree.listSubmissions({ ...query, cursor });
+/**
+ * Prints a form's submissions a page at a time. In a terminal it asks
+ * before the next one; elsewhere it ends with the command that prints the
+ * next one. With `all` it prints every page without asking.
+ */
+const browse = async (
+  formspree: Formspree,
+  query: SubmissionsQuery,
+  all: boolean,
+): Promise<void> => {
+  let first = true;
 
-    if (args.json) {
-      if (!all) {
-        console.log(JSON.stringify(data, null, 2));
+  for await (const data of pages(formspree, query)) {
+    if (first) {
+      first = false;
+      if (!data.submissions.length) {
+        const window = windowText(query);
+        log.meta(
+          query.cursor
+            ? 'No more submissions'
+            : window
+              ? `No submissions ${window}`
+              : 'No submissions yet',
+        );
         return;
       }
-      gathered.push(...data.submissions);
-    } else if (first && !data.submissions.length) {
-      const window = windowText(query);
+      const count = data.total_count;
       log.meta(
-        cursor
-          ? 'No more submissions'
-          : window
-            ? `No submissions ${window}`
-            : 'No submissions yet',
+        [
+          `${count} ${count === 1 ? 'submission' : 'submissions'}`,
+          windowText(query),
+        ]
+          .filter(Boolean)
+          .join(' '),
       );
-      return;
-    } else {
-      if (first) {
-        const count = data.total_count;
-        log.meta(
-          [
-            `${count} ${count === 1 ? 'submission' : 'submissions'}`,
-            windowText(query),
-          ]
-            .filter(Boolean)
-            .join(' '),
-        );
-      }
-      showPage(data.submissions);
     }
+    showPage(data.submissions);
 
-    if (!data.has_more || !data.next_cursor) break;
-    cursor = data.next_cursor;
-    if (all) continue;
+    if (all || !data.has_more || !data.next_cursor) continue;
 
     if (!prompt.attended()) {
-      log.meta(`More submissions: ${nextCommand(cursor, query)}`);
+      log.meta(`More submissions: ${nextCommand(data.next_cursor, query)}`);
       return;
     }
     const more = await prompt.session((p) =>
@@ -224,11 +230,29 @@ export const list = async (
     );
     if (!more) return;
   }
-
-  if (args.json) {
-    console.log(JSON.stringify({ submissions: gathered }, null, 2));
-  }
 };
+
+/**
+ * A form's submissions. As JSON they are the page the API sent, or with
+ * `all` every page's submissions together. A person gets them a page at a
+ * time, as `browse` prints them.
+ */
+export const list = (
+  formspree: Formspree,
+  query: SubmissionsQuery,
+  { all = false }: { all?: boolean | undefined } = {},
+): Result => ({
+  json: async () => {
+    if (!all) return formspree.listSubmissions(query);
+
+    const gathered: Submission[] = [];
+    for await (const page of pages(formspree, query)) {
+      gathered.push(...page.submissions);
+    }
+    return { submissions: gathered };
+  },
+  text: () => browse(formspree, query, all),
+});
 
 /**
  * Asks which of `choices` is meant, with `message` saying what for.

@@ -6,7 +6,6 @@ import type {
   SelectOptions,
   TextOptions,
 } from '@clack/prompts';
-import * as log from './log.ts';
 import { guarded, type Spinner } from './spinner.ts';
 import * as terminal from './terminal.ts';
 
@@ -25,7 +24,7 @@ export class Cancelled extends Error {
  * @clack/prompts as its docs use it, with three things taken care of:
  *
  * - Everything is drawn on stderr, so stdout stays the command's output.
- * - `intro` opens a set of questions under the Formspree banner.
+ * - `intro` opens a set of questions.
  * - A prompt that's cancelled says so with `cancel` and rejects with
  *   Cancelled, in place of an `isCancel` check after each one.
  */
@@ -67,10 +66,7 @@ const answered = <T>(value: T | symbol): T => {
 };
 
 const prompts: Prompts = {
-  intro: (title) => {
-    if (terminal.styled(process.stderr)) console.error(`\n${log.banner()}\n`);
-    clack.intro(title, drawn);
-  },
+  intro: (title) => clack.intro(title, drawn),
   outro: (message) => clack.outro(message, drawn),
   text: async (options) =>
     answered<string>(await clack.text({ ...options, ...drawn })),

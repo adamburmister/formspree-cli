@@ -43,12 +43,10 @@
     "@formspree/deploy": "^0.3.4",
     "axios": "^1.21.1",
     "chalk": "^6.0.1",
-    "common-tags": "^1.8.2",
     "dotenv": "^18.0.10",
     "yargs": "^18.2.0"
   },
   "devDependencies": {
-    "@types/common-tags": "^1.8.4",
     "@types/node": "^24.19.2",
     "@types/yargs": "^17.0.35",
     "ajv": "^8.20.0",

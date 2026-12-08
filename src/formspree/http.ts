@@ -43,7 +43,8 @@ export const connect = ({
     // finds there is none, and nothing is on the screen yet for the
     // question to break into, such as a spinner.
     const offer = first ? offerLogin : undefined;
-    if (first) messages.usingEndpoint(endpoint, { stderr: true });
+    // On stderr: a data command's stdout is its output.
+    if (first) messages.usingEndpoint(endpoint, console.error);
     first = false;
 
     const attempt = async (): Promise<ApiResponse<T>> => {
