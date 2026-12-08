@@ -13,8 +13,10 @@ import { errorCode, isObject } from './util.ts';
 
 /**
  * How a command ends. A command says what happened: it returns a result,
- * or it throws a failure. This module alone decides how that is printed,
- * JSON or text, on stdout or stderr, and with which exit code.
+ * or it throws a failure. This module alone decides how that ending is
+ * printed, as JSON or as text, on stdout or stderr, and with which exit
+ * code. What a command prints while it works, like a spinner, is decided
+ * where it is printed.
  */
 
 /** What every command is given that decides how it ends. */
@@ -24,7 +26,11 @@ export interface Mode {
   key?: string | undefined;
 }
 
-/** How a command ends: what it did, or how it failed. */
+/**
+ * How a command ends: what it did, or how it failed. Only the half for the
+ * run's mode is called, so each half can do work that only its mode needs,
+ * as `login` does.
+ */
 export interface Result {
   /** What --json prints. An API body is printed unchanged (docs/adr/0001). */
   json(): unknown;
