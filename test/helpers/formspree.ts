@@ -42,41 +42,110 @@ const CREATES = new Set<Operation>([
 const CREATED_AT = '2026-01-05T09:30:00Z';
 const NO_ACCOUNT = 'acct_00000000000000000000';
 
-/** A refusal's body, as the server builds one for a problem type. */
+/**
+ * A refusal's body, as the server's problem() builds one. It sends no
+ * `instance` unless the request carries X-Request-Id, which the CLI does
+ * not send, and `next_steps` only when there are some.
+ */
 const problemBody = (
   slug: string,
   status: number,
   title: string,
   category: string,
   detail: string,
-  extra: object = {},
+  {
+    retryable = false,
+    steps = [],
+    ...extensions
+  }: { retryable?: boolean; steps?: NextStep[]; errors?: object[] } = {},
 ) => ({
   type: `https://help.formspree.io/articles/api-errors/${slug}`,
   title,
   status,
   detail,
   category,
-  retryable: false,
+  retryable,
   owner_action_required: false,
-  ...extra,
+  ...extensions,
   ok: false,
   error: { message: detail, code: slug.toUpperCase().replaceAll('-', '_') },
+  ...(steps.length ? { next_steps: steps } : {}),
 });
 
-export const notFound = problemBody(
-  'not-found',
-  404,
-  'Not found',
-  'not_found',
-  'Nothing with that id exists in the accounts that this API key can use.',
-);
+// The steps that the problems below carry, as the server's registry words
+// them.
+const listResources: NextStep = {
+  step: 'list_resources',
+  title: 'List what this API key can use',
+  actor: 'agent',
+  detail:
+    'GET /api/v1/projects and GET /api/v1/forms return every id that you can use.',
+};
+const listSubmissions: NextStep = {
+  step: 'list_submissions',
+  title: "List the form's submissions",
+  actor: 'agent',
+  detail: 'The list shows every id that you can use.',
+  operation: {
+    id: 'listSubmissions',
+    method: 'GET',
+    href: `${API}/submissions`,
+  },
+};
+const deleteForms: NextStep = {
+  step: 'delete_forms',
+  title: "Delete the project's forms",
+  actor: 'agent',
+  detail:
+    'To list the forms, call GET /api/v1/forms?project_id=<project_id>. To delete each form, call DELETE /api/v1/forms/<form_id>.',
+};
 
-const projectNotEmpty = problemBody(
+const missing = (detail: string, steps: NextStep[] = []) =>
+  problemBody('not-found', 404, 'Not found', 'not_found', detail, { steps });
+
+/**
+ * The 404 for an id of the right shape that names nothing, by the kind of
+ * id. Each route words its own detail.
+ */
+export const notFound = {
+  project: missing(
+    'No project with that project_id exists in the accounts that this API key can use.',
+    [listResources],
+  ),
+  form: missing(
+    'No form with that id exists in the accounts that this API key can use.',
+    [listResources],
+  ),
+  submission: missing(
+    'No submission with that id exists in the accounts that this API key can use.',
+    [listSubmissions],
+  ),
+  export: missing(
+    'No export with that id exists in the accounts that this API key can use. An export is kept for 4 hours.',
+  ),
+};
+
+/** The 409 for a project that still has forms that are not deleted. */
+export const projectNotEmpty = problemBody(
   'project-not-empty',
   409,
   'Project still has forms',
   'conflict',
   'You can delete a project only when it has no forms. Delete its forms first.',
+  { steps: [deleteForms] },
+);
+
+/**
+ * The 409 for a project whose forms are deleted but not yet removed. The
+ * server removes a deleted form in the background, so this one passes.
+ */
+export const formsStillRemoving = problemBody(
+  'project-not-empty',
+  409,
+  'Project still has forms',
+  'conflict',
+  'We are still removing the forms that you deleted from this project. Wait a few seconds, then try again.',
+  { retryable: true },
 );
 
 /** The server's answer to a cursor that it did not give out. */
@@ -162,8 +231,10 @@ export class FakeFormspree implements Formspree {
 
   /**
    * Stops checking what the fake sends against the production API, for
-   * the rest of the test. For a test of a body that the API document does
-   * not describe, such as an HTML page from a proxy.
+   * the rest of the test. For a body that production sends but the API
+   * document gets wrong: an HTML page for a 405 or a 413, an empty 503, or
+   * a legacy `{ error: { message, code } }` body, which the document files
+   * as a problem.
    */
   offSpec(): void {
     this.#offSpec = true;
@@ -384,7 +455,7 @@ export class FakeFormspree implements Formspree {
   getExport(id: string) {
     return this.#serve('getExport', [id], () => {
       const found = this.exports.find((e) => e.id === id);
-      if (!found) throw new Refused(404, notFound);
+      if (!found) throw new Refused(404, notFound.export);
       const checked = { ...found, ...this.progress.shift() };
       this.exports = this.exports.map((e) => (e === found ? checked : e));
       return { export: checked };
@@ -435,42 +506,43 @@ export class FakeFormspree implements Formspree {
   /**
    * The project as the server sends it, with the fields that it fills in.
    * The CLI's Project type leaves out `connections` and most of `links`,
-   * so a command that rebuilds a body for `--json` loses them. A project
-   * with no links in the test goes out with none: the server can do that.
+   * so a command that rebuilds a body for `--json` loses them. Only a
+   * partner's token gets no links, and the CLI never has one.
    */
   #sentProject(project: Project) {
     const accountId = project.account_id ?? this.#account();
-    const links = project.links && {
-      self: `${API}/projects/${project.id}`,
-      account: `${API}/accounts/${accountId}`,
-      forms: `${API}/forms?project_id=${project.id}`,
-      ...project.links,
-    };
     return {
       connections: null,
       ...project,
       account_id: accountId,
-      ...(links ? { links } : {}),
+      links: {
+        self: `${API}/projects/${project.id}`,
+        account: `${API}/accounts/${accountId}`,
+        forms: `${API}/forms?project_id=${project.id}`,
+        dashboard: `https://formspree.io/projects/${project.id}`,
+        ...project.links,
+      },
     };
   }
 
   /**
-   * The form as the server sends it, with the fields that it fills in. As
-   * with a project, a form with no links in the test goes out with none.
+   * The form as the server sends it, with the fields that it fills in. It
+   * always has its links, `validate` among them, as a project does.
    */
   #sentForm(form: FormDetail) {
     const project = this.projects.find((p) => p.id === form.project_id);
-    const links = form.links && {
-      self: `${API}/forms/${form.id}`,
-      project: form.project_id ? `${API}/projects/${form.project_id}` : null,
-      submissions: `${API}/submissions?form_id=${form.id}`,
-      ...form.links,
-    };
     return {
       account_id: project?.account_id ?? this.#account(),
       created_at: CREATED_AT,
       ...form,
-      ...(links ? { links } : {}),
+      links: {
+        self: `${API}/forms/${form.id}`,
+        project: form.project_id ? `${API}/projects/${form.project_id}` : null,
+        validate: `${API}/forms/${form.id}/validate`,
+        submissions: `${API}/submissions?form_id=${form.id}`,
+        dashboard: `https://formspree.io/forms/${form.hashid}`,
+        ...form.links,
+      },
     };
   }
 
@@ -526,19 +598,19 @@ export class FakeFormspree implements Formspree {
 
   #project(id: string): Project {
     const project = this.projects.find((p) => p.id === id);
-    if (!project) throw new Refused(404, notFound);
+    if (!project) throw new Refused(404, notFound.project);
     return project;
   }
 
   #form(id: string): FormDetail {
     const form = this.forms.find((f) => f.id === id || f.hashid === id);
-    if (!form) throw new Refused(404, notFound);
+    if (!form) throw new Refused(404, notFound.form);
     return form;
   }
 
   #submission(id: string): Submission {
     const submission = this.submissions.find((s) => s.id === id);
-    if (!submission) throw new Refused(404, notFound);
+    if (!submission) throw new Refused(404, notFound.submission);
     return submission;
   }
 }

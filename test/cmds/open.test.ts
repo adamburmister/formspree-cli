@@ -7,6 +7,7 @@ import {
   type FakeFormspree,
 } from '../helpers/formspree.ts';
 import * as browser from '../../src/browser.ts';
+import type { Formspree } from '../../src/formspree.ts';
 import { command as open } from '../../src/cmds/open.ts';
 import type { FormDetail, Project } from '../../src/types.ts';
 
@@ -37,6 +38,9 @@ const project: Project = {
 };
 
 let formspree: FakeFormspree;
+
+/** The fake, as the port that the commands call. */
+const port = (): Formspree => formspree;
 
 beforeEach(() => {
   formspree = fakeFormspree();
@@ -93,8 +97,13 @@ describe('open', () => {
     expect(browser.open).toHaveBeenCalledWith(FORM_PAGE);
   });
 
+  // Only a partner's token gets a form or a project with no links, and the
+  // CLI never has one. The fake won't send such a body, so these two tests
+  // answer for it, as the port allows.
   it("works a form's page out from its endpoint when the API gives no link", async () => {
-    formspree.forms = [{ ...form, links: undefined }];
+    vi.spyOn(port(), 'getForm').mockResolvedValue({
+      form: { ...form, links: undefined },
+    });
 
     await run(open, { target: 'xyzabcde' });
 
@@ -117,7 +126,9 @@ describe('open', () => {
   );
 
   it('says so when the API gives no link for a project', async () => {
-    formspree.projects = [{ ...project, links: undefined }];
+    vi.spyOn(port(), 'getProject').mockResolvedValue({
+      project: { ...project, links: undefined },
+    });
 
     await run(open, { target: 'proj_2pn3r0jq7zz0t' });
 
@@ -130,7 +141,7 @@ describe('open', () => {
     await run(open, { target: 'nope' });
 
     expect(browser.open).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain(notFound.detail);
+    expect(output(console.error)).toContain(notFound.form.detail);
     expect(process.exitCode).toBe(3);
   });
 

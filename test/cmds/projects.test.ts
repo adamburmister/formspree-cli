@@ -3,7 +3,9 @@ import { output, plain } from '../helpers/oauth.ts';
 import { problem, run } from '../helpers/v1.ts';
 import {
   fakeFormspree,
+  formsStillRemoving,
   notFound,
+  projectNotEmpty,
   type FakeFormspree,
 } from '../helpers/formspree.ts';
 import { Refused } from '../../src/formspree.ts';
@@ -142,35 +144,12 @@ describe('projects get', () => {
   });
 
   it("shows the problem's detail for an id the login can't see", async () => {
-    formspree.fail(
-      'getProject',
-      new Refused(
-        404,
-        problem(
-          404,
-          'Nothing with that id exists on the accounts this key can use.',
-          {
-            next_steps: [
-              {
-                step: 'list_resources',
-                title: 'List what this API key can use',
-                actor: 'agent',
-                detail:
-                  'GET /api/v1/projects and GET /api/v1/forms return every id that you can use.',
-              },
-            ],
-          },
-        ),
-      ),
-    );
-
     const { framed } = answerPrompts();
 
-    await run(get, { project: 'proj_nope' });
+    await run(get, { project: 'proj_2pn3r0jq7zzzz' });
 
     const shown = output(console.error);
-    expect(shown).toContain('Nothing with that id exists');
-    expect(shown).toContain('(404)');
+    expect(shown).toContain(`${notFound.project.detail} (404)`);
     // The routes in the step are said as the commands that call them.
     expect(framed.map(({ message }) => message)).toEqual([
       [
@@ -365,18 +344,18 @@ describe('projects create', () => {
   });
 
   it('shows the reason from an error that is not a problem yet', async () => {
+    // A blocked account's create still gets the legacy body.
     formspree.offSpec();
     formspree.fail(
       'createProject',
-      new Refused(403, {
-        ok: false,
-        error: { message: 'Projects limit reached', code: 'OVER_LIMIT' },
+      new Refused(451, {
+        error: { message: 'Not Permitted', code: 'NOT_PERMITTED' },
       }),
     );
 
-    await run(create, { name: 'One too many' });
+    await run(create, { name: 'Marketing site' });
 
-    expect(output(console.error)).toContain('Projects limit reached (403)');
+    expect(output(console.error)).toContain('Not Permitted (451)');
     expect(process.exitCode).toBe(1);
   });
 
@@ -627,31 +606,6 @@ describe('projects delete', () => {
     url: 'https://formspree.io/f/mnopqrst',
   };
 
-  const hasForms = problem(
-    409,
-    'Only a project with no forms can be deleted. Delete its forms first.',
-    {
-      type: 'https://help.formspree.io/articles/api-errors/project-not-empty',
-      next_steps: [
-        {
-          step: 'delete_forms',
-          title: "Delete the project's forms",
-          actor: 'agent',
-          detail:
-            'GET /api/v1/forms?project_id=<project_id> lists them, and DELETE /api/v1/forms/<form_id> deletes each one.',
-        },
-      ],
-    },
-  );
-  const stillRemoving = problem(
-    409,
-    "The project's deleted forms are still being removed. Retry in a moment.",
-    {
-      type: 'https://help.formspree.io/articles/api-errors/project-not-empty',
-      retryable: true,
-    },
-  );
-
   const called = (): unknown[][] =>
     formspree.calls.map(({ operation, args }) => [operation, ...args]);
 
@@ -753,7 +707,7 @@ describe('projects delete', () => {
       ['getProject', 'nope'],
       ['listForms', { project: 'nope' }],
     ]);
-    expect(output(console.error)).toContain(notFound.detail);
+    expect(output(console.error)).toContain(notFound.project.detail);
     expect(output(console.log)).not.toContain('Project deleted');
     expect(process.exitCode).toBe(3);
   });
@@ -899,8 +853,8 @@ describe('projects delete', () => {
     });
 
     it('waits while the deleted forms are still being removed', async () => {
-      formspree.fail('deleteProject', new Refused(409, hasForms));
-      formspree.fail('deleteProject', new Refused(409, stillRemoving), {
+      formspree.fail('deleteProject', new Refused(409, projectNotEmpty));
+      formspree.fail('deleteProject', new Refused(409, formsStillRemoving), {
         times: 2,
       });
 
@@ -935,7 +889,7 @@ describe('projects delete', () => {
 
   describe('when forms deleted earlier are still being removed', () => {
     const never = () =>
-      formspree.fail('deleteProject', new Refused(409, stillRemoving), {
+      formspree.fail('deleteProject', new Refused(409, formsStillRemoving), {
         times: 15,
       });
 
@@ -950,7 +904,7 @@ describe('projects delete', () => {
       expect(sleep).toHaveBeenCalledTimes(14);
       expect(formspree.projects).toEqual([project]);
       expect(output(console.error)).toContain(
-        "The project's deleted forms are still being removed. Retry in a moment. (409)",
+        `${formsStillRemoving.detail} (409)`,
       );
       expect(output(console.error)).toContain(
         `Run formspree projects delete ${ID} again in a moment.`,
@@ -964,19 +918,19 @@ describe('projects delete', () => {
 
       await run(del, { project: ID, yes: true, json: true });
 
-      expect(JSON.parse(output(console.log))).toEqual(stillRemoving);
+      expect(JSON.parse(output(console.log))).toEqual(formsStillRemoving);
       expect(process.exitCode).toBe(1);
     });
 
     it('does not wait on forms that are not deleted', async () => {
       // None were listed, yet the API says the project has some.
-      formspree.fail('deleteProject', new Refused(409, hasForms));
+      formspree.fail('deleteProject', new Refused(409, projectNotEmpty));
 
       await run(del, { project: ID, yes: true });
 
       expect(sleep).not.toHaveBeenCalled();
       expect(output(console.error)).toContain(
-        'Only a project with no forms can be deleted. Delete its forms first. (409)',
+        `${projectNotEmpty.detail} (409)`,
       );
       expect(process.exitCode).toBe(1);
     });

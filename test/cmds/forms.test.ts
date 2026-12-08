@@ -1557,7 +1557,7 @@ describe('forms delete', () => {
   it('reports a form that is not there', async () => {
     await run(del, { form: 'nope', yes: true });
 
-    expect(output(console.error)).toContain(notFound.detail);
+    expect(output(console.error)).toContain(notFound.form.detail);
     expect(output(console.log)).not.toContain('Form deleted');
     expect(formspree.forms).toEqual([form]);
     expect(process.exitCode).toBe(3);
@@ -1676,7 +1676,7 @@ describe('forms validate', () => {
   it('reports a form that is not there', async () => {
     await run(validate, { form: 'nope', fields: [] });
 
-    expect(output(console.error)).toContain(notFound.detail);
+    expect(output(console.error)).toContain(notFound.form.detail);
     expect(process.exitCode).toBe(3);
   });
 });
