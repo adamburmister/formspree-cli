@@ -1,6 +1,6 @@
 {
   // Type-checks the source and the tests. Nothing is emitted: Node runs the
-  // TypeScript directly in development, and tsconfig.build.json builds dist.
+  // TypeScript directly in development, and `vp pack` builds dist.
   "compilerOptions": {
     "module": "nodenext",
     "target": "es2024",
@@ -26,5 +26,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "scripts", "vitest.config.ts"]
+  "include": ["src", "test", "scripts", "vite.config.ts"]
 }

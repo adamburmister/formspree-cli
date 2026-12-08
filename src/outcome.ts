@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 import { Parser } from 'yargs/helpers';
+import * as accounts from './accounts.ts';
 import * as agent from './agent.ts';
 import { body, EXIT, exit, exitFor, exitForStatus } from './failure.ts';
 import type { Failure } from './failure.ts';
@@ -138,10 +139,10 @@ const problem = (status: number, data: unknown, withKey: boolean): void => {
   const legacy = isObject(body.error) ? body.error.message : body.error;
   const reason = body.detail || legacy || 'Request failed';
   const errors = Array.isArray(body.errors) ? body.errors : [];
-  const accounts = Array.isArray(body.accounts) ? body.accounts : [];
+  const choices = Array.isArray(body.accounts) ? body.accounts : [];
 
   log.error(`${reason} ${chalk.gray(`(${status})`)}`);
-  if (!errors.length && !accounts.length && !body.next_steps) return;
+  if (!errors.length && !choices.length && !body.next_steps) return;
   console.error('');
 
   for (const error of errors) {
@@ -153,11 +154,9 @@ const problem = (status: number, data: unknown, withKey: boolean): void => {
   }
   if (errors.length) console.error('');
 
-  if (accounts.length) {
-    for (const account of accounts) {
-      detail(
-        `${account.name || 'Personal account'} ${chalk.gray(`(${account.id})`)}`,
-      );
+  if (choices.length) {
+    for (const account of choices) {
+      detail(`${accounts.name(account)} ${chalk.gray(`(${account.id})`)}`);
     }
     console.error('');
     detail(`Pick one with ${log.variable('--account <id>')}`);

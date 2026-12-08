@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { EXIT, body, exitFor, exitForStatus } from '../src/failure.ts';
 
 describe('exit codes', () => {

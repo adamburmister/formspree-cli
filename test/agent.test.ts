@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { AGENT_VARIABLES, detected, prefersJson } from '../src/agent.ts';
 import { assumeWidth, styled } from '../src/terminal.ts';
 

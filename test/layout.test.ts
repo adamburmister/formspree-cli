@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { plain } from './helpers/oauth.ts';
 import { block, box, note, type Pairs } from '../src/layout.ts';
 import { assumeWidth } from '../src/terminal.ts';

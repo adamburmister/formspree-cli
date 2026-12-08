@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { output, plain } from '../helpers/oauth.ts';
 import { run } from '../helpers/runner.ts';
 import {
@@ -709,6 +716,22 @@ describe('submissions export', () => {
     expect(shown).toContain('Export ready');
     expect(shown).toContain(FILE);
     expect(shown).toContain(`formspree submissions export --id ${id}`);
+    expect(shown).not.toContain('Nothing new was created');
+  });
+
+  it('says so when the idempotency key replays an earlier export', async () => {
+    await formspree.exportSubmissions(
+      { form: FORM, format: 'json' },
+      { idempotencyKey: 'k1' },
+    );
+    formspree.progress.push({ status: 'completed', url: FILE });
+
+    await runWaiting({ ...defaults, idempotencyKey: 'k1' });
+
+    const shown = output(console.log);
+    expect(shown).toContain('Nothing new was created');
+    expect(shown).toContain('Export ready');
+    expect(formspree.exports).toHaveLength(1);
   });
 
   it('prints the export as it starts with --no-wait', async () => {

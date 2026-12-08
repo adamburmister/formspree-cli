@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import axios from 'axios';
-import type { Mock } from 'vitest';
+import type { Mock } from 'vite-plus/test';
 import type { Reply } from './oauth.ts';
 
 export const ENDPOINT = 'https://formspree.io';

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { command as createForm } from '../../src/cmds/forms/create.ts';
 import { command as listForms } from '../../src/cmds/forms/list.ts';
 import { command as whoami } from '../../src/cmds/whoami.ts';

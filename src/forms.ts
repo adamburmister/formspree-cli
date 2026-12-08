@@ -218,7 +218,9 @@ const DEFAULT_PROJECT_NAME = 'Default Project';
 
 /** Where a form can go, as the project question resolves. */
 type ProjectChoice =
-  { kind: 'existing'; id: string } | { kind: 'default' } | { kind: 'new' };
+  | { kind: 'existing'; id: string }
+  | { kind: 'default' }
+  | { kind: 'new' };
 
 /**
  * Asks which project a form goes into: one of `choices`, the default

@@ -10,33 +10,32 @@
   "bugs": {
     "url": "https://github.com/formspree/formspree-cli/issues"
   },
+  "license": "MIT",
+  "author": "Derrick Reimer",
   "repository": {
     "type": "git",
     "url": "https://github.com/formspree/formspree-cli.git"
   },
-  "license": "MIT",
-  "author": "Derrick Reimer",
-  "type": "module",
   "bin": {
     "formspree": "dist/cli.js"
   },
   "files": [
     "dist"
   ],
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "dev": "node src/cli.ts",
-    "format": "prettier --write .",
-    "openapi": "node scripts/openapi.ts",
-    "prepack": "npm run build",
-    "prepare": "husky || true",
-    "release": "np",
-    "test": "vitest run",
-    "typecheck": "tsc"
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
   },
-  "lint-staged": {
-    "*.{ts,js,json,md,yml}": "prettier --write",
-    "package.json": "sort-package-json"
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "dev": "node src/cli.ts",
+    "format": "vp fmt",
+    "openapi": "node scripts/openapi.ts",
+    "prepack": "npm run build 1>&2",
+    "prepare": "vp config 1>&2 || true",
+    "release": "np",
+    "test": "vp test"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
@@ -50,19 +49,20 @@
     "@types/node": "^24.19.2",
     "@types/yargs": "^17.0.35",
     "ajv": "^8.20.0",
-    "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
     "np": "^12.1.1",
-    "prettier": "^3.9.10",
-    "sort-package-json": "^4.1.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vite-plus": "1.9.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=24.11.0"
+    }
   },
   "engines": {
-    "node": ">= 24"
-  },
-  "publishConfig": {
-    "access": "public"
+    "node": "^22.18.0 || >=24.2.0"
   },
   "np": {
     "yarn": false

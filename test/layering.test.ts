@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it } from 'vite-plus/test';
 
 const CMDS = path.join(import.meta.dirname, '..', 'src', 'cmds');
 

@@ -32,6 +32,15 @@ export const asks = (args: {
 }): boolean => args.interactive !== false && !args.json && prompt.interactive();
 
 /**
+ * The line that says a create was a replay: an earlier request with the
+ * same idempotency key made it.
+ */
+export const noteReplay = (): void =>
+  log.meta(
+    'An earlier request used this idempotency key. Nothing new was created.',
+  );
+
+/**
  * What a create answered, as a result: the API's body for --json, and
  * `text` for a person, after a line that says when it was a replay.
  */
@@ -41,11 +50,7 @@ export const created = <T>(
 ): Result => ({
   json: () => body,
   text: () => {
-    if (replayed) {
-      log.meta(
-        'An earlier request used this idempotency key. Nothing new was created.',
-      );
-    }
+    if (replayed) noteReplay();
     text(body);
   },
 });
