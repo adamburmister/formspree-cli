@@ -66,8 +66,7 @@ const handler = v1.run((args: DeleteArgs, formspree) =>
       return listed.submissions;
     },
     pick: submissions.pick,
-    chosen: ({ id }) => ({ id, title: id }),
-    named: (id) => ({ id, title: id }),
+    target: (id) => ({ id, title: id }),
     question: ({ id }) => `Delete submission ${id}?`,
     delete: ({ id }) => formspree.deleteSubmission(id),
   }),

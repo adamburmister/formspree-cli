@@ -9,7 +9,7 @@ import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
 import * as spinner from '../../spinner.ts';
-import type { FormSummary } from '../../types.ts';
+import type { FormSummary, Project } from '../../types.ts';
 import { sleep } from '../../util.ts';
 import * as v1 from '../../v1.ts';
 
@@ -48,23 +48,20 @@ interface Target extends deletion.Target {
 const count = (items: readonly unknown[]): string =>
   items.length === 1 ? '1 form' : `${items.length} forms`;
 
-const withForms = async (
+/**
+ * The project with the given id, with its forms. It's called by its name:
+ * the picked project's, or else the one read for the id. When that can't
+ * be read, the id stands in: listing its forms comes next, and says
+ * what's wrong with the id if anything is.
+ */
+const byId = async (
   formspree: Formspree,
   id: string,
-  title: string,
+  picked?: Project,
 ): Promise<Target> => {
+  const project = picked ?? (await optional(formspree.getProject(id)))?.project;
   const { forms: inside } = await formspree.listForms({ project: id });
-  return { id, title, inside };
-};
-
-/**
- * The project with the given id, called by its name when that can be
- * read. When it can't, the id stands in: listing its forms comes next,
- * and says what's wrong with the id if anything is.
- */
-const byId = async (formspree: Formspree, id: string): Promise<Target> => {
-  const found = await optional(formspree.getProject(id));
-  return withForms(formspree, id, found ? projects.line(found.project) : id);
+  return { id, title: project ? projects.line(project) : id, inside };
 };
 
 /**
@@ -149,26 +146,8 @@ const empty = async (
 const remove = async (
   args: DeleteArgs,
   formspree: Formspree,
-  { id, title, inside }: Target,
+  { id, inside }: Target,
 ): Promise<{ forms: string[] }> => {
-  // The question names the forms, so a yes to it agrees to them. --yes
-  // skips the question, and agrees to them only with --forms.
-  if (args.yes && inside.length && !args.forms) {
-    throw new v1.UsageError(
-      `Project ${title} has ${count(inside)}. Pass --forms to delete them and their submissions too`,
-      {
-        code: 'CONFIRMATION_REQUIRED',
-        next: [
-          {
-            step: 'confirm_forms',
-            detail:
-              "Run the command again with --yes --forms. The project's forms and their submissions are deleted for good.",
-          },
-        ],
-      },
-    );
-  }
-
   // The API only deletes an empty project, so its forms go after the first
   // ask. That ask comes before any form goes, so a login or key that may
   // not delete the project is refused while the forms are all still there.
@@ -205,9 +184,7 @@ const handler = v1.run((args: DeleteArgs, formspree) =>
     lost: 'The project is deleted for good.',
     list: async () => (await formspree.listProjects()).projects,
     pick: projects.pick,
-    chosen: (project) =>
-      withForms(formspree, project.id, projects.line(project)),
-    named: (id) => byId(formspree, id),
+    target: (id, project) => byId(formspree, id, project),
     above: ({ title, inside }) =>
       inside.length
         ? [
@@ -219,6 +196,24 @@ const handler = v1.run((args: DeleteArgs, formspree) =>
       inside.length
         ? `Delete project ${title}, its ${count(inside)} and their submissions?`
         : `Delete project ${title}?`,
+    // The question names the forms, so a yes to it agrees to them. --yes
+    // agrees to them only with --forms.
+    withYes: ({ title, inside }) => {
+      if (!inside.length || args.forms) return;
+      throw new v1.UsageError(
+        `Project ${title} has ${count(inside)}. Pass --forms to delete them and their submissions too`,
+        {
+          code: 'CONFIRMATION_REQUIRED',
+          next: [
+            {
+              step: 'confirm_forms',
+              detail:
+                "Run the command again with --yes --forms. The project's forms and their submissions are deleted for good.",
+            },
+          ],
+        },
+      );
+    },
     delete: (target) => remove(args, formspree, target),
   }),
 );

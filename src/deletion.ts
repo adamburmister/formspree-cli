@@ -18,7 +18,7 @@ export interface Target {
  * @typeParam C What the picker lists, like a form.
  * @typeParam T The target, with whatever more its delete needs.
  */
-export interface Deletable<C, T extends Target> {
+export interface Deletable<C extends { id: string }, T extends Target> {
   /** What it is, in the singular: `form`. */
   noun: string;
   /** How to find the id, for when none is given and nobody can pick. */
@@ -29,14 +29,20 @@ export interface Deletable<C, T extends Target> {
   list(): Promise<readonly C[] | undefined>;
   /** Asks which of `choices` is meant, with `message` as the question. */
   pick(p: Prompts, message: string, choices: readonly C[]): Promise<C>;
-  /** The target for what was picked. */
-  chosen(choice: C): T | Promise<T>;
-  /** The target for an id given on the command line. */
-  named(id: string): T | Promise<T>;
+  /**
+   * The target with `id`: one given on the command line, or that of
+   * `picked`, which is there when it was picked from the list.
+   */
+  target(id: string, picked?: C): T | Promise<T>;
   /** What to ask before deleting. */
   question(target: T): string;
   /** Lines to show above the question, like what else goes with it. */
   above?(target: T): readonly string[];
+  /**
+   * Runs in place of the question when --yes skips it. Throws when --yes
+   * alone does not agree to what the question would name.
+   */
+  withYes?(target: T): void;
   /** Deletes it. Resolves with more for the JSON report, if there is any. */
   delete(target: T): Promise<Record<string, unknown> | void>;
 }
@@ -45,7 +51,7 @@ const capitalized = (noun: string): string =>
   noun.charAt(0).toUpperCase() + noun.slice(1);
 
 /** Lists and asks which to delete. Undefined when there's nothing to pick. */
-const choose = async <C, T extends Target>(
+const choose = async <C extends { id: string }, T extends Target>(
   resource: Deletable<C, T>,
 ): Promise<T | undefined> => {
   const choices = await resource.list();
@@ -58,10 +64,10 @@ const choose = async <C, T extends Target>(
   const choice = await prompt.session((p) =>
     resource.pick(p, `${capitalized(resource.noun)} to delete`, choices),
   );
-  return resource.chosen(choice);
+  return resource.target(choice.id, choice);
 };
 
-const agreed = async <C, T extends Target>(
+const agreed = async <C extends { id: string }, T extends Target>(
   resource: Deletable<C, T>,
   target: T,
 ): Promise<boolean> => {
@@ -81,7 +87,7 @@ const agreed = async <C, T extends Target>(
  * first unless --yes says not to. Where nobody can pick or answer, it
  * refuses before any request.
  */
-export const run = async <C, T extends Target>(
+export const run = async <C extends { id: string }, T extends Target>(
   args: v1.CommonArgs & { yes?: boolean | undefined },
   id: string | undefined,
   resource: Deletable<C, T>,
@@ -111,10 +117,12 @@ export const run = async <C, T extends Target>(
   }
 
   const target =
-    id === undefined ? await choose(resource) : await resource.named(id);
+    id === undefined ? await choose(resource) : await resource.target(id);
   if (!target) return;
 
-  if (!args.yes && !(await agreed(resource, target))) {
+  if (args.yes) {
+    resource.withYes?.(target);
+  } else if (!(await agreed(resource, target))) {
     log.meta('Nothing deleted');
     return;
   }

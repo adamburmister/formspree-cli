@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { output, plain } from '../helpers/oauth.ts';
+import { muteConsole, output, plain } from '../helpers/oauth.ts';
 import { run } from '../helpers/v1.ts';
 import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
 import {
@@ -53,17 +53,16 @@ const submission: Submission = {
 let formspree: FakeFormspree;
 
 interface Kind {
-  noun: string;
+  /** What it deletes, which is also the positional that takes the id. */
+  noun: 'form' | 'project' | 'submission';
+  /** The plural, which is also the fake's list of them. */
+  plural: 'forms' | 'projects' | 'submissions';
+  /** The noun as a line starts with it. */
+  capital: string;
   command: { handler: (args: never) => void | Promise<void> };
-  /** The positional that takes the id. */
-  positional: string;
   id: string;
-  /** What gives an empty list to pick from. */
-  empty: () => void;
-  /** How many there are of what it deletes. */
-  left: () => number;
-  /** The arguments for picking with no id. */
-  picking: Record<string, unknown>;
+  /** The arguments for picking with no id, if it needs any. */
+  picking?: Record<string, unknown>;
   lost: string;
   find: string;
   /** What --json prints once it's deleted. */
@@ -73,35 +72,30 @@ interface Kind {
 const kinds: Kind[] = [
   {
     noun: 'form',
+    plural: 'forms',
+    capital: 'Form',
     command: deleteForm,
-    positional: 'form',
     id: form.id,
-    empty: () => (formspree.forms = []),
-    left: () => formspree.forms.length,
-    picking: {},
     lost: 'The form and its submissions are deleted for good.',
     find: 'formspree forms list --json',
     json: { deleted: form.id },
   },
   {
     noun: 'project',
+    plural: 'projects',
+    capital: 'Project',
     command: deleteProject,
-    positional: 'project',
     id: project.id,
-    empty: () => (formspree.projects = []),
-    left: () => formspree.projects.length,
-    picking: {},
     lost: 'The project is deleted for good.',
     find: 'formspree projects list --json',
     json: { deleted: project.id, forms: [] },
   },
   {
     noun: 'submission',
+    plural: 'submissions',
+    capital: 'Submission',
     command: deleteSubmission,
-    positional: 'submission',
     id: submission.id,
-    empty: () => (formspree.submissions = []),
-    left: () => formspree.submissions.length,
     picking: { form: form.id },
     lost: 'The submission is deleted for good.',
     find: 'formspree submissions list <form> --json',
@@ -109,16 +103,12 @@ const kinds: Kind[] = [
   },
 ];
 
-const Capitalized = (noun: string): string =>
-  noun.charAt(0).toUpperCase() + noun.slice(1);
-
 beforeEach(() => {
   formspree = fakeFormspree();
   formspree.projects = [project];
   formspree.forms = [form];
   formspree.submissions = [submission];
-  vi.spyOn(console, 'log').mockImplementation(() => {});
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  muteConsole();
   process.exitCode = undefined;
 });
 
@@ -129,27 +119,44 @@ afterEach(() => {
 });
 
 describe.each(kinds)('$noun delete', (kind) => {
+  const missing = `Say which ${kind.noun} to delete: formspree ${kind.plural} delete <${kind.noun}>`;
+  const left = () => formspree[kind.plural].length;
   const named = (args: Record<string, unknown> = {}) =>
-    run(kind.command, { [kind.positional]: kind.id, ...args } as never);
+    run(kind.command, { [kind.noun]: kind.id, ...args } as never);
   const picking = (args: Record<string, unknown> = {}) =>
     run(kind.command, { ...kind.picking, ...args } as never);
 
+  // Without --yes as well, so the id is asked for before --yes is.
   it.each([
-    ['nobody is at a terminal', false, {}],
-    ['nobody is at a terminal, even with --yes', false, { yes: true }],
-    ['--json is given in a terminal', true, {}],
-  ])('asks for the id before any request when %s', async (_case, tty, args) => {
-    setTTY(tty);
+    ['', {}],
+    [', even with --yes', { yes: true }],
+  ])(
+    'asks for the id before any request when nobody is at a terminal%s',
+    async (_case, args) => {
+      setTTY(false);
+      const { asked } = answerPrompts([]);
+
+      await picking(args);
+
+      expect(asked).toEqual([]);
+      expect(formspree.calls).toEqual([]);
+      expect(output(console.error)).toContain(missing);
+      expect(process.exitCode).toBe(2);
+    },
+  );
+
+  it('asks for the id with --json, in a terminal too', async () => {
+    setTTY(true);
     const { asked } = answerPrompts([]);
 
-    await picking({ ...args, json: true });
+    await picking({ json: true });
 
     expect(asked).toEqual([]);
     expect(formspree.calls).toEqual([]);
     const printed = JSON.parse(output(console.log));
     expect(printed.error).toEqual({
       code: 'MISSING_ARGUMENT',
-      message: `Say which ${kind.noun} to delete: formspree ${kind.noun}s delete <${kind.noun}>`,
+      message: missing,
     });
     expect(printed.next_steps).toHaveLength(1);
     expect(printed.next_steps[0].command).toBe(kind.find);
@@ -175,7 +182,7 @@ describe.each(kinds)('$noun delete', (kind) => {
         },
       ],
     });
-    expect(kind.left()).toBe(1);
+    expect(left()).toBe(1);
     expect(process.exitCode).toBe(2);
   });
 
@@ -184,7 +191,7 @@ describe.each(kinds)('$noun delete', (kind) => {
   it('takes an empty id as an id, so asks for --yes', async () => {
     setTTY(false);
 
-    await run(kind.command, { [kind.positional]: '', json: true } as never);
+    await run(kind.command, { [kind.noun]: '', json: true } as never);
 
     expect(formspree.calls).toEqual([]);
     expect(JSON.parse(output(console.log)).error.code).toBe(
@@ -203,14 +210,12 @@ describe.each(kinds)('$noun delete', (kind) => {
       'select',
       'confirm',
     ]);
-    expect(asked[0]?.message).toBe(`${Capitalized(kind.noun)} to delete`);
+    expect(asked[0]?.message).toBe(`${kind.capital} to delete`);
     expect(plain(asked[1]?.message ?? '')).toMatch(
       new RegExp(`^Delete ${kind.noun} .*${kind.id}`),
     );
-    expect(kind.left()).toBe(0);
-    expect(plain(output(console.log))).toContain(
-      `${Capitalized(kind.noun)} deleted: `,
-    );
+    expect(left()).toBe(0);
+    expect(plain(output(console.log))).toContain(`${kind.capital} deleted: `);
     expect(process.exitCode).toBeUndefined();
   });
 
@@ -221,14 +226,12 @@ describe.each(kinds)('$noun delete', (kind) => {
     await named({ yes: true });
 
     expect(asked).toEqual([]);
-    expect(kind.left()).toBe(0);
-    expect(output(console.log)).toContain(
-      `${Capitalized(kind.noun)} deleted: `,
-    );
+    expect(left()).toBe(0);
+    expect(output(console.log)).toContain(`${kind.capital} deleted: `);
   });
 
   it('says so when there is nothing to pick from', async () => {
-    kind.empty();
+    formspree[kind.plural] = [];
     setTTY(true);
     const { asked } = answerPrompts([]);
 
@@ -238,7 +241,7 @@ describe.each(kinds)('$noun delete', (kind) => {
     expect(formspree.calls.map((call) => call.operation)).not.toContainEqual(
       expect.stringMatching(/^delete/),
     );
-    expect(output(console.log)).toContain(`No ${kind.noun}s to delete`);
+    expect(output(console.log)).toContain(`No ${kind.plural} to delete`);
     expect(process.exitCode).toBeUndefined();
   });
 
@@ -251,7 +254,7 @@ describe.each(kinds)('$noun delete', (kind) => {
 
     await named();
 
-    expect(kind.left()).toBe(1);
+    expect(left()).toBe(1);
     expect(output(console.log)).toContain('Nothing deleted');
     expect(process.exitCode).toBeUndefined();
   });
@@ -265,7 +268,7 @@ describe.each(kinds)('$noun delete', (kind) => {
 
     await picking();
 
-    expect(kind.left()).toBe(1);
+    expect(left()).toBe(1);
     expect(process.exitCode).toBe(130);
   });
 
@@ -274,6 +277,6 @@ describe.each(kinds)('$noun delete', (kind) => {
 
     expect(JSON.parse(output(console.log))).toEqual(kind.json);
     expect(console.error).not.toHaveBeenCalled();
-    expect(kind.left()).toBe(0);
+    expect(left()).toBe(0);
   });
 });
