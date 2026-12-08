@@ -1,10 +1,10 @@
 import chalk from 'chalk';
-import * as api from './api.ts';
-import type { ApiResponse } from './api.ts';
 import * as browser from './browser.ts';
 import * as credentials from './credentials.ts';
 import type { Credentials } from './credentials.ts';
 import type { Failure } from './failure.ts';
+import { LoginRequired } from './formspree.ts';
+import type { Answer } from './formspree.ts';
 import * as log from './log.ts';
 import type { Print } from './log.ts';
 import * as oauth from './oauth.ts';
@@ -189,9 +189,9 @@ const refresh = async (
   });
 
   if (gone) {
-    throw new api.LoginRequired('Your login has expired or was revoked');
+    throw new LoginRequired('Your login has expired or was revoked');
   }
-  if (!fresh) throw new api.LoginRequired();
+  if (!fresh) throw new LoginRequired();
   return fresh;
 };
 
@@ -203,12 +203,12 @@ const refresh = async (
  * there is no login, when its grant is gone, or when the API refuses the
  * fresh token too.
  */
-export const authorized = async <T>(
+export const authorized = async <R extends Answer>(
   endpoint: string,
-  send: (token: string) => Promise<ApiResponse<T>>,
-): Promise<ApiResponse<T>> => {
+  send: (token: string) => Promise<R>,
+): Promise<R> => {
   let entry = credentials.read(endpoint);
-  if (!entry) throw new api.LoginRequired();
+  if (!entry) throw new LoginRequired();
   if (expired(entry)) entry = await refresh(endpoint, entry);
 
   let response = await send(entry.access_token);
@@ -219,13 +219,13 @@ export const authorized = async <T>(
   try {
     entry = await refresh(endpoint, entry);
   } catch (error) {
-    if (error instanceof api.LoginRequired) error.response = response;
+    if (error instanceof LoginRequired) error.response = response;
     throw error;
   }
 
   response = await send(entry.access_token);
   if (response.status === 401) {
-    throw new api.LoginRequired('Your login was not accepted', response);
+    throw new LoginRequired('Your login was not accepted', response);
   }
   return response;
 };
@@ -297,7 +297,7 @@ export const logIn = async ({
     log.success('Logged in', print);
 
     // A key in the environment beats any login, so this one goes unused.
-    if (api.apiKey()) {
+    if (credentials.apiKey()) {
       log.meta(
         `${log.variable(
           'FORMSPREE_API_KEY',
@@ -318,7 +318,7 @@ export const logIn = async ({
  * code 4. A login that fails ends it with that failure.
  */
 export const offer = async (
-  error: api.LoginRequired,
+  error: LoginRequired,
   endpoint: string,
 ): Promise<boolean> => {
   const clientId = oauth.clientIdFor(endpoint);

@@ -1,9 +1,9 @@
 import chalk from 'chalk';
 import type { Argv } from 'yargs';
 import * as accounts from '../accounts.ts';
-import * as api from '../api.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
+import * as credentials from '../credentials.ts';
 import * as log from '../log.ts';
 import * as oauth from '../oauth.ts';
 import * as v1 from '../v1.ts';
@@ -15,7 +15,7 @@ const handler = v1.run(
     const listed = await formspree.listAccounts();
 
     const endpoint = oauth.endpoint();
-    const credential = api.apiKey(args.key) ? 'api_key' : 'login';
+    const credential = credentials.apiKey(args.key) ? 'api_key' : 'login';
 
     return {
       json: () => ({ endpoint, credential, ...listed }),
