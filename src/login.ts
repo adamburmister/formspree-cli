@@ -81,27 +81,63 @@ export const describe = (error: unknown, endpoint: string): Failure => {
   }
 };
 
+/** How the grant of a login that was put aside fared. */
+type Revoked = 'none' | 'revoked' | 'not_revoked';
+
 /**
- * Stores a login the device flow ended in, in place of any earlier one:
- * that one's grant is revoked rather than left live.
+ * Puts `next` in place of the stored login, or removes the stored login
+ * when `next` is null. The stored login's grant is revoked rather than
+ * left live. Both happen under the credentials lock, so a concurrent
+ * refresh can't rotate the refresh token out from under the revoke.
+ * Resolves with how the revoke went: 'none' when no login was stored.
  */
-const store = (
+const replace = async (
+  endpoint: string,
+  next: Credentials | null,
+): Promise<Revoked> => {
+  let revoked: Revoked = 'none';
+
+  await credentials.update(endpoint, async (current) => {
+    if (current) {
+      revoked = await oauth
+        .revokeToken({
+          endpoint,
+          clientId: current.client_id,
+          token: current.refresh_token,
+        })
+        .then(
+          () => 'revoked' as const,
+          // invalid_grant: the grant was already revoked or expired.
+          (error: unknown) =>
+            error instanceof OAuthError && error.code === 'invalid_grant'
+              ? 'revoked'
+              : 'not_revoked',
+        );
+    }
+    return next;
+  });
+
+  return revoked;
+};
+
+/** Stores a login the device flow ended in, in place of any earlier one. */
+const store = async (
   endpoint: string,
   clientId: string,
   data: TokenResponse,
-): Promise<Credentials | null> =>
-  credentials.update(endpoint, async (previous) => {
-    if (previous) {
-      await oauth
-        .revokeToken({
-          endpoint,
-          clientId: previous.client_id,
-          token: previous.refresh_token,
-        })
-        .catch(() => {});
-    }
-    return oauth.toCredentials(data, clientId);
-  });
+): Promise<Credentials> => {
+  const login = oauth.toCredentials(data, clientId);
+  await replace(endpoint, login);
+  return login;
+};
+
+/**
+ * Removes the stored login and revokes its grant. Resolves with 'none'
+ * when there was no login, and with 'not_revoked' when the login is gone
+ * from this machine but the server may still hold its grant.
+ */
+export const logOut = (endpoint: string): Promise<Revoked> =>
+  replace(endpoint, null);
 
 /**
  * Logs in with the OAuth device flow: shows the link, opens it in the
