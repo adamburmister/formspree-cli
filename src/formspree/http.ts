@@ -1,17 +1,39 @@
-import * as api from '../api.ts';
-import type { ApiRequest, ApiResponse } from '../api.ts';
+import axios, { type AxiosResponse, type Method } from 'axios';
+import * as credentials from '../credentials.ts';
 import type { Formspree, Idempotent } from '../formspree.ts';
-import { Refused, RequestFailed } from '../formspree.ts';
+import {
+  InvalidKey,
+  LoginRequired,
+  Refused,
+  RequestFailed,
+} from '../formspree.ts';
 import * as login from '../login.ts';
 import * as messages from '../messages.ts';
 import * as oauth from '../oauth.ts';
+import type { Problem } from '../types.ts';
+import { userAgent } from '../version.ts';
+
+/** An API request. `params` is the query string, `data` a JSON body. */
+interface ApiRequest {
+  method: Method;
+  path: string;
+  params?: Record<string, string> | undefined;
+  data?: unknown;
+  headers?: Record<string, string> | undefined;
+}
+
+/** An API response, whatever its status. */
+type ApiResponse<T = unknown> = Pick<
+  AxiosResponse<T>,
+  'status' | 'data' | 'headers'
+>;
 
 /**
  * Offers a login to a request that found none. Resolves with true once
  * there is a login to send the request again with.
  */
 export type LoginOffer = (
-  error: api.LoginRequired,
+  error: LoginRequired,
   endpoint: string,
 ) => Promise<boolean>;
 
@@ -28,6 +50,47 @@ const idempotencyHeaders = ({ idempotencyKey }: Idempotent = {}):
 
 const replayed = (response: ApiResponse): boolean =>
   String(response.headers?.['idempotent-replayed']).toLowerCase() === 'true';
+
+/**
+ * Sends an API request with a bearer credential: an OAuth access token or
+ * an API key, which the server takes the same way. Without a bearer the
+ * request carries no credential.
+ */
+const transport = <T>(
+  endpoint: string,
+  bearer: string | null,
+  { method, path, params, data, headers }: ApiRequest,
+): Promise<ApiResponse<T>> =>
+  axios.request<T>({
+    method,
+    url: `${endpoint}${path}`,
+    params,
+    data,
+    headers: {
+      ...headers,
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+      'User-Agent': userAgent,
+    },
+    timeout: oauth.REQUEST_TIMEOUT,
+    validateStatus: () => true,
+  });
+
+/**
+ * Sends an API request with an API key. Keys are sent as they are: no
+ * refresh, no lock.
+ */
+const withKey = async <T>(
+  endpoint: string,
+  request: ApiRequest,
+  key: string,
+): Promise<ApiResponse<T>> => {
+  const response = await transport<T>(endpoint, key, request);
+  if (response.status === 401) {
+    const problem = response.data as Problem | null | undefined;
+    throw new InvalidKey(problem?.detail, response);
+  }
+  return response;
+};
 
 export const connect = ({
   key,
@@ -49,18 +112,15 @@ export const connect = ({
     first = false;
 
     const attempt = async (): Promise<ApiResponse<T>> => {
-      const bearer = api.apiKey(key);
+      const bearer = credentials.apiKey(key);
       try {
-        if (anonymous) return await api.anonymous<T>(endpoint, request);
-        if (bearer) return await api.withKey<T>(endpoint, request, bearer);
+        if (anonymous) return await transport<T>(endpoint, null, request);
+        if (bearer) return await withKey<T>(endpoint, request, bearer);
         return await login.authorized(endpoint, (token) =>
-          api.send<T>(endpoint, token, request),
+          transport<T>(endpoint, token, request),
         );
       } catch (error) {
-        if (
-          error instanceof api.LoginRequired ||
-          error instanceof api.InvalidKey
-        ) {
+        if (error instanceof LoginRequired || error instanceof InvalidKey) {
           throw error;
         }
         throw new RequestFailed(endpoint, error);
@@ -73,7 +133,7 @@ export const connect = ({
     } catch (error) {
       const loggedIn =
         offer &&
-        error instanceof api.LoginRequired &&
+        error instanceof LoginRequired &&
         (await offer(error, endpoint));
       if (!loggedIn) throw error;
       response = await attempt();

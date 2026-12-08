@@ -2,23 +2,24 @@ import chalk from 'chalk';
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as creation from '../../creation.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import { EXIT } from '../../failure.ts';
 import { Failed } from '../../outcome.ts';
 import type { Result } from '../../outcome.ts';
+import * as runner from '../../runner.ts';
 import * as spinner from '../../spinner.ts';
 import type { SubmissionExport } from '../../types.ts';
 import { sleep } from '../../util.ts';
-import * as v1 from '../../v1.ts';
 
 /** How often to ask whether the file is made, and for how long. */
 export const POLL_INTERVAL = 2000;
 export const POLL_ATTEMPTS = 150;
 
 const builder = (yargs: Argv) =>
-  v1
-    .idempotencyOption(v1.options(yargs))
+  creation
+    .idempotencyOption(runner.options(yargs))
     .positional('form', {
       type: 'string',
       describe: "The form's id, form_…, or its hashid. Not needed with --id",
@@ -111,7 +112,7 @@ const begin = async (
   return started.body.export;
 };
 
-const handler = v1.run(async (args: ExportArgs, formspree) => {
+const handler = runner.run(async (args: ExportArgs, formspree) => {
   const started = await begin(args, formspree);
   const latest =
     args.wait && started.status === 'pending'

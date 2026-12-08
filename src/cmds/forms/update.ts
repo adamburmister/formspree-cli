@@ -4,11 +4,11 @@ import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
 import * as log from '../../log.ts';
 import { Failed } from '../../outcome.ts';
-import * as v1 from '../../v1.ts';
+import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
   forms
-    .bodyOptions(v1.options(yargs))
+    .bodyOptions(runner.options(yargs))
     .positional('form', {
       type: 'string',
       demandOption: true,
@@ -19,7 +19,7 @@ const builder = (yargs: Argv) =>
       describe: "The form's new name",
     });
 
-const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
+const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
   const data = forms.body(args);
   if (!Object.keys(data).length) {
     throw new Failed({

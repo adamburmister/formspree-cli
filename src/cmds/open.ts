@@ -8,12 +8,12 @@ import type { Formspree } from '../formspree.ts';
 import * as log from '../log.ts';
 import * as oauth from '../oauth.ts';
 import { Failed } from '../outcome.ts';
-import * as v1 from '../v1.ts';
+import * as runner from '../runner.ts';
 
 const DOCS = 'https://help.formspree.io';
 
 const builder = (yargs: Argv) =>
-  v1
+  runner
     .options(yargs)
     .positional('target', {
       type: 'string',
@@ -51,7 +51,7 @@ const page = async (args: OpenArgs, formspree: Formspree): Promise<string> => {
   return forms.dashboardUrl(form);
 };
 
-const handler = v1.run(async (args: OpenArgs, formspree) => {
+const handler = runner.run(async (args: OpenArgs, formspree) => {
   const url = await page(args, formspree);
 
   return {

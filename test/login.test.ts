@@ -1,16 +1,20 @@
 import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiResponse } from '../src/api.ts';
-import { LoginRequired } from '../src/api.ts';
 import * as browser from '../src/browser.ts';
 import type { Credentials } from '../src/credentials.ts';
+import { LoginRequired } from '../src/formspree.ts';
+import type { Answer } from '../src/formspree.ts';
 import { authorized, offer } from '../src/login.ts';
 import * as oauth from '../src/oauth.ts';
 import { Failed } from '../src/outcome.ts';
 import { Cancelled } from '../src/prompt.ts';
 import { CTRL_C, answerPrompts, setTTY, unsetTTY } from './helpers/clack.ts';
-import { fakeOAuthServer, output, useTempConfigDir } from './helpers/oauth.ts';
-import { post } from './helpers/v1.ts';
+import {
+  fakeOAuthServer,
+  output,
+  useTempConfigDir,
+  post,
+} from './helpers/oauth.ts';
 
 vi.mock('axios');
 vi.mock('@clack/prompts', () => import('./helpers/clack.ts'));
@@ -52,10 +56,9 @@ const stored = (): Credentials | undefined =>
 
 /** The API, taking only the access tokens given and answering 401 to the rest. */
 const apiTaking = (...valid: string[]) =>
-  vi.fn(async (token: string): Promise<ApiResponse> => ({
+  vi.fn(async (token: string): Promise<Answer> => ({
     status: valid.includes(token) ? 200 : 401,
     data: {},
-    headers: {},
   }));
 
 const sent = (api: ReturnType<typeof apiTaking>): string[] =>

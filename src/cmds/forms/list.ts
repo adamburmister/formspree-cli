@@ -3,16 +3,17 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
+import * as layout from '../../layout.ts';
 import * as log from '../../log.ts';
-import * as v1 from '../../v1.ts';
+import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  v1.options(yargs).option('project', {
+  runner.options(yargs).option('project', {
     type: 'string',
     describe: "Only this project's forms, by its id",
   });
 
-const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
+const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
   const listed = await formspree.listForms({ project: args.project });
 
   return {
@@ -24,7 +25,7 @@ const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
       }
 
       log.block(
-        v1.columns(
+        layout.columns(
           ['Name', 'ID', 'Form POST URL', 'Project'],
           listed.forms.map((form) => [
             forms.title(form),

@@ -1,18 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mode } from '../src/outcome.ts';
-import * as v1 from '../src/v1.ts';
+import * as runner from '../src/runner.ts';
 import {
   oauthError,
   output,
   tokenResponse,
   useTempConfigDir,
+  post,
 } from './helpers/oauth.ts';
-import { answer, login, post, problem, request } from './helpers/v1.ts';
+import { answer, login, request } from './helpers/http.ts';
+import { problem } from './helpers/formspree.ts';
 import { plainLayout } from './helpers/terminal.ts';
 
 vi.mock('axios');
 
-const listProjects = v1.run<Mode>(async (_args, formspree) => {
+const listProjects = runner.run<Mode>(async (_args, formspree) => {
   const listed = await formspree.listProjects();
   return { json: () => listed, text: () => {} };
 });

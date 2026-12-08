@@ -17,6 +17,13 @@ export interface Credentials {
 type Entries = Record<string, Credentials>;
 
 /**
+ * The API key to use instead of the stored login: the --key flag, then
+ * $FORMSPREE_API_KEY. Returns null when neither is set.
+ */
+export const apiKey = (flag?: string): string | null =>
+  flag || process.env.FORMSPREE_API_KEY || null;
+
+/**
  * The directory holding the CLI's files: $FORMSPREE_CONFIG_DIR, or
  * formspree/ under $XDG_CONFIG_HOME (default ~/.config).
  */

@@ -1,17 +1,18 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as creation from '../../creation.ts';
 import type { Created, Formspree } from '../../formspree.ts';
 import * as projects from '../../projects.ts';
 import * as prompt from '../../prompt.ts';
+import * as runner from '../../runner.ts';
 import * as steps from '../../steps.ts';
 import type { CreateProjectBody, ProjectResponse } from '../../types.ts';
 import type { Result } from '../../outcome.ts';
-import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
-  v1
-    .interactiveOption(v1.idempotencyOption(v1.options(yargs)))
+  creation
+    .interactiveOption(creation.idempotencyOption(runner.options(yargs)))
     .positional('name', {
       type: 'string',
       describe: "The project's name",
@@ -41,7 +42,7 @@ const show = (
   created: Created<ProjectResponse>,
   close?: () => void,
 ): Result =>
-  v1.created(created, ({ project, next_steps }) => {
+  creation.created(created, ({ project, next_steps }) => {
     projects.note(project, { guide: Boolean(close) });
     if (close) close();
     else console.log('');
@@ -51,11 +52,11 @@ const show = (
     });
   });
 
-const handler = v1.run(async (args: CreateArgs, formspree) => {
+const handler = runner.run(async (args: CreateArgs, formspree) => {
   // A project is its name and its account. In a terminal the command asks
   // for whichever wasn't given: --account answers its own question only.
   const missing = args.name === undefined || args.account === undefined;
-  if (!missing || !v1.asks(args, [])) {
+  if (!missing || !creation.asks(args, [])) {
     return show(args, await send(args, formspree));
   }
 

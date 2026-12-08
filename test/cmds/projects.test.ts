@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { output, plain } from '../helpers/oauth.ts';
-import { problem, run } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 import {
   fakeFormspree,
   formsStillRemoving,
   notFound,
   projectNotEmpty,
   type FakeFormspree,
+  problem,
 } from '../helpers/formspree.ts';
 import { Refused } from '../../src/formspree.ts';
 import chalk from 'chalk';

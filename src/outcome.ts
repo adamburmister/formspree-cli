@@ -1,10 +1,14 @@
 import chalk from 'chalk';
 import { Parser } from 'yargs/helpers';
 import * as agent from './agent.ts';
-import * as api from './api.ts';
 import { body, EXIT, exit, exitFor, exitForStatus } from './failure.ts';
 import type { Failure } from './failure.ts';
-import { Refused, RequestFailed } from './formspree.ts';
+import {
+  InvalidKey,
+  LoginRequired,
+  Refused,
+  RequestFailed,
+} from './formspree.ts';
 import * as log from './log.ts';
 import { Cancelled } from './prompt.ts';
 import * as steps from './steps.ts';
@@ -202,11 +206,9 @@ export const notLoggedIn = (reason: string): Failure => ({
  * Why the credential was refused. With --json, the API's own 401 is
  * printed as it came, when there is one.
  */
-const credentialRefused = (
-  error: api.LoginRequired | api.InvalidKey,
-): Result => {
+const credentialRefused = (error: LoginRequired | InvalidKey): Result => {
   const said = failure(
-    error instanceof api.LoginRequired
+    error instanceof LoginRequired
       ? notLoggedIn(error.message)
       : {
           code: 'INVALID_KEY',
@@ -242,7 +244,7 @@ const requestFailed = ({ cause, endpoint }: RequestFailed): Failure => {
 const ending = (mode: Mode, error: unknown): Result | undefined => {
   if (error instanceof Failed) return failure(error.failure);
   if (error instanceof Refused) return refused(error, Boolean(mode.key));
-  if (error instanceof api.LoginRequired || error instanceof api.InvalidKey) {
+  if (error instanceof LoginRequired || error instanceof InvalidKey) {
     return credentialRefused(error);
   }
   if (error instanceof RequestFailed) return failure(requestFailed(error));

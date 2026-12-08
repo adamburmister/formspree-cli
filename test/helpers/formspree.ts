@@ -73,6 +73,19 @@ const problemBody = (
   ...(steps.length ? { next_steps: steps } : {}),
 });
 
+/**
+ * A refusal with the given status and detail, for a test that does not
+ * care which one: the extra fields replace or add to the body's own.
+ */
+export const problem = (
+  status: number,
+  detail: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  ...problemBody('x', status, 'A problem', 'validation', detail),
+  ...extra,
+});
+
 /** The 422 for a request with fields that the server refuses. */
 const invalidRequest = (errors: FieldError[], steps: NextStep[] = []) =>
   problemBody(

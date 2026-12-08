@@ -5,11 +5,11 @@ import * as deletion from '../../deletion.ts';
 import * as forms from '../../forms.ts';
 import type { Formspree } from '../../formspree.ts';
 import * as prompt from '../../prompt.ts';
+import * as runner from '../../runner.ts';
 import * as submissions from '../../submissions.ts';
-import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
-  v1
+  runner
     .options(yargs)
     .positional('submission', {
       type: 'string',
@@ -40,7 +40,7 @@ const pickForm = async (formspree: Formspree): Promise<string | undefined> => {
   return form.id;
 };
 
-const handler = v1.run((args: DeleteArgs, formspree) =>
+const handler = runner.run((args: DeleteArgs, formspree) =>
   deletion.run(args, args.submission, {
     noun: 'submission',
     find: {

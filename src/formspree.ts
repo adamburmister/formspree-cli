@@ -1,4 +1,3 @@
-import * as api from './api.ts';
 import type {
   AccountsResponse,
   CreateFormBody,
@@ -48,8 +47,8 @@ export interface Created<T> {
  * the API body as it came, which --json prints unchanged (docs/adr/0001).
  *
  * An operation that fails rejects with a Failed: Refused when Formspree
- * says no, RequestFailed when no answer came back, and api.LoginRequired
- * or api.InvalidKey when the credential is missing or refused. A login
+ * says no, RequestFailed when no answer came back, and LoginRequired or
+ * InvalidKey when the credential is missing or refused. A login
  * offer that the runner passes in can also end it in its own way.
  */
 export interface Formspree {
@@ -109,6 +108,41 @@ export class Refused extends Error {
   }
 }
 
+/** An HTTP answer from the API: its status and its body. */
+export interface Answer {
+  status: number;
+  data: unknown;
+}
+
+/**
+ * Thrown when there is no usable token: never logged in, or the grant
+ * was revoked or expired. The fix is always `formspree login`. `response`
+ * is the API's 401, when it was the API that refused the token.
+ */
+export class LoginRequired extends Error {
+  response: Answer | undefined;
+
+  constructor(reason?: string, response?: Answer) {
+    super(reason || 'Not logged in');
+    this.name = 'LoginRequired';
+    this.response = response;
+  }
+}
+
+/**
+ * Thrown when the server refuses an API key. Logging in won't help:
+ * the key itself has to be fixed or replaced. `response` is the API's 401.
+ */
+export class InvalidKey extends Error {
+  readonly response: Answer | undefined;
+
+  constructor(reason?: string, response?: Answer) {
+    super(reason || 'The API key was not accepted');
+    this.name = 'InvalidKey';
+    this.response = response;
+  }
+}
+
 export class RequestFailed extends Error {
   readonly endpoint: string;
 
@@ -119,14 +153,13 @@ export class RequestFailed extends Error {
   }
 }
 
-export type Failed =
-  Refused | RequestFailed | api.LoginRequired | api.InvalidKey;
+export type Failed = Refused | RequestFailed | LoginRequired | InvalidKey;
 
 export const failed = (error: unknown): error is Failed =>
   error instanceof Refused ||
   error instanceof RequestFailed ||
-  error instanceof api.LoginRequired ||
-  error instanceof api.InvalidKey;
+  error instanceof LoginRequired ||
+  error instanceof InvalidKey;
 
 export const optional = async <T>(request: Promise<T>): Promise<T | null> => {
   try {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { command as cmd } from '../../src/cmds/deploy.ts';
 import { version } from '../../src/version.ts';
 import { muteConsole } from '../helpers/oauth.ts';
-import { run } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('@formspree/deploy');

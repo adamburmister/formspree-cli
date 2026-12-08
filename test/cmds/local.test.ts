@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { command as add } from '../../src/cmds/forms/add.ts';
 import { command as init } from '../../src/cmds/init.ts';
 import { output } from '../helpers/oauth.ts';
-import { run } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 
 // The commands that only touch the local formspree.json.
 

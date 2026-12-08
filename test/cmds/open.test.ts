@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { output } from '../helpers/oauth.ts';
-import { run } from '../helpers/v1.ts';
+import { run } from '../helpers/runner.ts';
 import {
   fakeFormspree,
   notFound,

@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as api from '../../src/api.ts';
 import * as browser from '../../src/browser.ts';
 import type { Formspree } from '../../src/formspree.ts';
-import { optional, Refused, RequestFailed } from '../../src/formspree.ts';
+import {
+  InvalidKey,
+  LoginRequired,
+  optional,
+  Refused,
+  RequestFailed,
+} from '../../src/formspree.ts';
 import { connect } from '../../src/formspree/http.ts';
 import { offer } from '../../src/login.ts';
 import { Failed } from '../../src/outcome.ts';
@@ -16,17 +21,17 @@ import {
   response,
   tokenResponse,
   useTempConfigDir,
+  post,
 } from '../helpers/oauth.ts';
 import {
   ENDPOINT,
   answer,
   headers,
   login,
-  post,
-  problem,
   request,
   requests,
-} from '../helpers/v1.ts';
+} from '../helpers/http.ts';
+import { problem } from '../helpers/formspree.ts';
 
 vi.mock('axios');
 vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
@@ -377,7 +382,7 @@ describe('each operation', () => {
     answer(401, problem(401, 'This API key was revoked.'));
 
     await expect(connect({ key: 'fsk_revoked' }).listForms()).rejects.toThrow(
-      api.InvalidKey,
+      InvalidKey,
     );
   });
 });
@@ -516,7 +521,7 @@ describe('an operation that finds no login, in a terminal', () => {
     const formspree = connect({ offerLogin: offer });
 
     await formspree.listProjects();
-    await expect(formspree.listProjects()).rejects.toThrow(api.LoginRequired);
+    await expect(formspree.listProjects()).rejects.toThrow(LoginRequired);
 
     expect(asked).toEqual([]);
   });
@@ -524,7 +529,7 @@ describe('an operation that finds no login, in a terminal', () => {
   describe('but does not offer', () => {
     const notOffered = async (
       formspree: Formspree,
-      error: new (...args: never[]) => Error = api.LoginRequired,
+      error: new (...args: never[]) => Error = LoginRequired,
     ) => {
       serveLogin();
       const { asked } = answerPrompts([true]);
@@ -553,7 +558,7 @@ describe('an operation that finds no login, in a terminal', () => {
 
       await notOffered(
         connect({ key: 'fsk_revoked', offerLogin: offer }),
-        api.InvalidKey,
+        InvalidKey,
       );
     });
 
@@ -567,8 +572,8 @@ describe('optional', () => {
   it.each([
     ['a refusal', new Refused(404, problem(404, 'Not found'))],
     ['no answer', new RequestFailed(ENDPOINT, new Error('reset'))],
-    ['no login', new api.LoginRequired()],
-    ['a rejected key', new api.InvalidKey()],
+    ['no login', new LoginRequired()],
+    ['a rejected key', new InvalidKey()],
   ])('resolves with null after %s', async (_, error) => {
     await expect(optional(Promise.reject(error))).resolves.toBeNull();
   });

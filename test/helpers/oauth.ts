@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import axios from 'axios';
 import { vi, type Mock } from 'vitest';
-import { post } from './v1.ts';
 
 /** A mocked HTTP response: what the code under test reads of one. */
 export interface Reply {
@@ -10,6 +10,19 @@ export interface Reply {
   data: unknown;
   headers?: Record<string, string>;
 }
+
+/**
+ * axios.post, mocked by the test file with `vi.mock('axios')`: the OAuth
+ * requests go through it. Typed as the mock it is and by what the tests
+ * answer with.
+ */
+export const post = axios.post as unknown as Mock<
+  (
+    url: string,
+    body?: string,
+    config?: { headers?: Record<string, string> },
+  ) => Promise<Reply>
+>;
 
 /**
  * Points the credentials store at a fresh temporary directory.

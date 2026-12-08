@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AGENT_VARIABLES } from '../src/agent.ts';
+import { AGENT_VARIABLES, JSON_BY_DEFAULT } from '../src/agent.ts';
 import { BANNER_LINES, bannerAt } from './helpers/banner.ts';
 import { plain } from './helpers/oauth.ts';
 
@@ -79,6 +79,26 @@ it.each([
     expect(help[0]).toBe('');
     expect(bannerAt(help)).toBe(1);
     expect(help.join('\n')).toContain('Options:');
+  },
+);
+
+// The commands that declare --json themselves, and one that takes the
+// shared option.
+it.each([
+  'deploy',
+  'init',
+  'login',
+  'logout',
+  'forms add',
+  'forms validate',
+  'forms list',
+])(
+  'says in `formspree %s --help` that --json is on for an AI agent',
+  (name) => {
+    const help = cli([...name.split(' '), '--help'], PIPED);
+    const json = help.find((line) => line.trim().startsWith('--json'));
+
+    expect(json).toContain(JSON_BY_DEFAULT);
   },
 );
 
