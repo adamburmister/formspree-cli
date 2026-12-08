@@ -4,9 +4,9 @@ import * as accounts from '../accounts.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
 import * as credentials from '../credentials.ts';
+import * as endpoints from '../endpoints.ts';
 import * as layout from '../layout.ts';
 import * as log from '../log.ts';
-import * as oauth from '../oauth.ts';
 import * as runner from '../runner.ts';
 
 const builder = (yargs: Argv) => runner.options(yargs);
@@ -15,7 +15,7 @@ const handler = runner.run(
   async (args: Args<typeof builder>, formspree) => {
     const listed = await formspree.listAccounts();
 
-    const endpoint = oauth.endpoint();
+    const endpoint = endpoints.current();
     const credential = credentials.apiKey(args.key) ? 'api_key' : 'login';
 
     return {

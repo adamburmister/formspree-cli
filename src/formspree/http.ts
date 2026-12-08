@@ -1,5 +1,6 @@
 import axios, { type AxiosResponse, type Method } from 'axios';
 import * as credentials from '../credentials.ts';
+import * as endpoints from '../endpoints.ts';
 import type { Formspree, Idempotent } from '../formspree.ts';
 import {
   InvalidKey,
@@ -8,7 +9,6 @@ import {
   RequestFailed,
 } from '../formspree.ts';
 import * as login from '../login.ts';
-import * as messages from '../messages.ts';
 import * as oauth from '../oauth.ts';
 import type { Problem } from '../types.ts';
 import { userAgent } from '../version.ts';
@@ -103,13 +103,13 @@ export const connect = ({
     request: ApiRequest,
     { anonymous = false }: { anonymous?: boolean } = {},
   ): Promise<ApiResponse<T>> => {
-    const endpoint = oauth.endpoint();
+    const endpoint = endpoints.current();
     // Only a command's first request offers a login. It is the one that
     // finds there is none, and nothing is on the screen yet for the
     // question to break into, such as a spinner.
     const offer = first ? offerLogin : undefined;
     // On stderr: a data command's stdout is its output.
-    if (first) messages.usingEndpoint(endpoint, console.error);
+    if (first) endpoints.notice(endpoint, console.error);
     first = false;
 
     const attempt = async (): Promise<ApiResponse<T>> => {
