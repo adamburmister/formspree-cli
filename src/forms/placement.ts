@@ -99,16 +99,16 @@ type ProjectChoice =
   | { kind: 'new' };
 
 /**
- * Asks which project a form goes into: one of `choices`, the default
+ * Asks which project a form goes into: one of `offered`, the default
  * project, or a new one. The default project is the one the API uses when
  * none is named, made if it's missing, so it's only offered on its own
- * when it isn't among the choices.
+ * when it isn't among those.
  */
 const pickProject = (
   p: Prompts,
-  choices: readonly Project[],
+  offered: readonly Project[],
 ): Promise<ProjectChoice> => {
-  const options: Option<ProjectChoice>[] = choices.map((project) => ({
+  const options: Option<ProjectChoice>[] = offered.map((project) => ({
     value: { kind: 'existing', id: project.id },
     label: projects.title(project),
     hint: project.id,
@@ -150,7 +150,7 @@ export const ask = async (
   const answers: Placement = {};
 
   // With --account, only that account's projects are a choice.
-  const choices =
+  const offered =
     known.account === undefined
       ? known.projects
       : known.projects.filter(
@@ -159,8 +159,8 @@ export const ask = async (
 
   if (projectGiven(known)) {
     // The command line already said where the form goes.
-  } else if (choices.length) {
-    const picked = await pickProject(p, choices);
+  } else if (offered.length) {
+    const picked = await pickProject(p, offered);
 
     if (picked.kind === 'new') {
       answers.projectName = prompt.entered(
