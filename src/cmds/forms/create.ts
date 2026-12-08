@@ -5,13 +5,8 @@ import * as creation from '../../creation.ts';
 import * as forms from '../../forms.ts';
 import * as contents from '../../forms/contents.ts';
 import * as placement from '../../forms/placement.ts';
-import type { Created, Formspree } from '../../formspree.ts';
-import * as layout from '../../layout.ts';
-import * as prompt from '../../prompt.ts';
 import * as runner from '../../runner.ts';
 import * as steps from '../../steps.ts';
-import type { CreateFormBody, FormResponse } from '../../types.ts';
-import type { Result } from '../../outcome.ts';
 
 const builder = (yargs: Argv) =>
   placement.options(
@@ -29,59 +24,33 @@ const builder = (yargs: Argv) =>
 
 type CreateArgs = Args<typeof builder>;
 
-const send = (args: CreateArgs, formspree: Formspree) => {
-  const data: CreateFormBody = {
-    ...contents.body(args),
-    ...placement.body(args),
-  };
-  return formspree.createForm(data, { idempotencyKey: args.idempotencyKey });
-};
-
-/**
- * The new form. A person sees its details in a note, the HTML for it bare,
- * so it copies clean, and what's left to do in a box. With `close` the
- * note is drawn as the last part of the questions, which `close` ends.
- */
-const show = (
-  args: CreateArgs,
-  created: Created<FormResponse>,
-  close?: () => void,
-): Result =>
-  creation.created(created, ({ form, next_steps }) => {
-    layout.note(`Form created: ${forms.created(form)}`, forms.details(form), {
-      guide: Boolean(close),
-    });
-    if (close) close();
-    else console.log('');
-    forms.embed(form);
-    steps.print(next_steps, { withKey: Boolean(args.key) });
-  });
-
-const handler = runner.run(async (args: CreateArgs, formspree) => {
-  // With none of the form's contents given, in a terminal, the command
-  // asks instead. --project, --project-name and --account only say where
-  // it goes: each answers its own question, and the rest are still asked.
-  if (contents.given(args) || !creation.asks(args)) {
-    return show(args, await send(args, formspree));
-  }
-
-  const choices = await placement.choices(args, formspree);
-
-  return prompt.session(async (p) => {
-    p.intro('New form');
-    const answers = await forms.ask(p, { ...args, ...choices });
-
-    const created = await prompt.spinning(
-      p,
-      'Creating the form',
-      'The form was not created',
-      () => send({ ...args, ...answers }, formspree),
-    );
-    return show(args, created, () =>
-      p.outro('Add it to your site with the HTML below.'),
-    );
-  });
-});
+const handler = runner.run((args: CreateArgs, formspree) =>
+  creation.run(args, {
+    noun: 'form',
+    // Any of the form's contents on the command line say what to make, so
+    // nothing is asked. --project, --project-name and --account only say
+    // where it goes: each answers its own question, and the rest are
+    // still asked.
+    given: contents.given(args),
+    known: () => placement.choices(args, formspree),
+    ask: (p, choices) => forms.ask(p, { ...args, ...choices }),
+    send: (answered) =>
+      formspree.createForm(
+        { ...contents.body(answered), ...placement.body(answered) },
+        { idempotencyKey: answered.idempotencyKey },
+      ),
+    shown: ({ form }) => ({
+      line: forms.created(form),
+      details: forms.details(form),
+    }),
+    // The HTML has nothing drawn around it, so that it copies clean.
+    after: ({ form, next_steps }) => {
+      forms.embed(form);
+      steps.print(next_steps, { withKey: Boolean(args.key) });
+    },
+    outro: 'Add it to your site with the HTML below.',
+  }),
+);
 
 export const command: Command<typeof builder> = {
   command: 'create [name]',

@@ -5,6 +5,7 @@ import { Failed } from './outcome.ts';
 import type { Mode, Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
+import { capitalized } from './util.ts';
 
 /** The thing to delete, and what to call it when asking and reporting. */
 export interface Target {
@@ -47,9 +48,6 @@ export interface Deletable<C extends { id: string }, T extends Target> {
   /** Deletes it. Resolves with more for the JSON report, if there is any. */
   delete(target: T): Promise<Record<string, unknown> | void>;
 }
-
-const capitalized = (noun: string): string =>
-  noun.charAt(0).toUpperCase() + noun.slice(1);
 
 /**
  * How a delete ends with nothing deleted. Only a person at a terminal gets

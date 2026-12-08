@@ -20,3 +20,7 @@ export const errorCode = (error: unknown): string | undefined => {
  */
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A word with its first letter in capitals: `form` as `Form`. */
+export const capitalized = (word: string): string =>
+  word.charAt(0).toUpperCase() + word.slice(1);
