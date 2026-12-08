@@ -15,7 +15,8 @@ import { logIn } from './login.ts';
 import * as messages from './messages.ts';
 import * as oauth from './oauth.ts';
 import * as prompt from './prompt.ts';
-import type { NextStep, Problem } from './types.ts';
+import * as steps from './steps.ts';
+import type { Problem } from './types.ts';
 import { errorCode, isObject } from './util.ts';
 
 export { UsageError } from './failure.ts';
@@ -81,49 +82,14 @@ const detail = (line: string): void => {
 };
 
 /**
- * Prints the steps a response says are left, in a box. `rewrite` maps a
- * step's name to a line that replaces the server's, which is written for
- * API callers, or to null to leave the step out. With `linkedOnly`, steps
- * without a link are left out, unless `rewrite` has a line for them: those
- * are the agent's steps, which name routes and tools. With `stderr` the box
- * goes there, for the steps that come with an error.
- */
-export const nextSteps = (
-  steps: readonly NextStep[] | undefined,
-  {
-    rewrite = {},
-    linkedOnly = false,
-    stderr = false,
-  }: {
-    rewrite?: Record<string, string | null>;
-    linkedOnly?: boolean;
-    stderr?: boolean;
-  } = {},
-): void => {
-  const shown = (steps ?? []).filter((step) => {
-    const replacement = rewrite[step.step];
-    if (replacement !== undefined) return replacement !== null;
-    return !linkedOnly || Boolean(step.url);
-  });
-  if (!shown.length) return;
-
-  const lines = shown.flatMap((step) => {
-    const replacement = rewrite[step.step];
-    if (replacement) return [`- ${replacement}`];
-    return [
-      `- ${step.detail}`,
-      ...(step.url ? [`  ${chalk.cyan(step.url)}`] : []),
-    ];
-  });
-  prompt.box(lines.join('\n'), 'Next steps', { stderr });
-  (stderr ? console.error : console.log)('');
-};
-
-/**
  * Says why the API refused a request. v1 answers with an RFC 9457 problem;
  * a few older errors are still { ok: false, error }.
  */
-const reportProblem = (status: number, data: unknown): void => {
+const reportProblem = (
+  status: number,
+  data: unknown,
+  withKey: boolean,
+): void => {
   const body: Problem = isObject(data) ? data : {};
   const legacy = isObject(body.error) ? body.error.message : body.error;
   const reason = body.detail || legacy || 'Request failed';
@@ -154,17 +120,7 @@ const reportProblem = (status: number, data: unknown): void => {
     console.error('');
   }
 
-  nextSteps(body.next_steps, {
-    rewrite: {
-      // Sent to a login that lacks a scope, never to a key. A login asks
-      // for every scope the CLI's commands need, so a new one has it.
-      request_scope: `Log in again to approve the missing access: ${log.variable(
-        'formspree login',
-      )}`,
-    },
-    linkedOnly: true,
-    stderr: true,
-  });
+  steps.print(body.next_steps, { withKey, stderr: true });
 };
 
 /** What there is to do about having no login the API will take. */
@@ -241,7 +197,7 @@ const requestFailed = (
 
 export const refused = (args: CommonArgs, { status, body }: Refused): void => {
   if (!args.json) {
-    reportProblem(status, body);
+    reportProblem(status, body, Boolean(args.key));
   } else if (isObject(body)) {
     console.log(JSON.stringify(body, null, 2));
   } else {

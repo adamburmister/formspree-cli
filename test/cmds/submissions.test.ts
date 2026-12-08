@@ -8,6 +8,7 @@ import {
 } from '../helpers/formspree.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { Refused } from '../../src/formspree.ts';
+import type { SubmissionsQuery } from '../../src/formspree.ts';
 import type {
   FormDetail,
   Submission,
@@ -394,12 +395,62 @@ describe('submissions list', () => {
 
       await run(list, { ...defaults, ...week });
 
-      const shown = output(console.log);
-      expect(shown).toContain(
-        `More submissions: formspree submissions list ${FORM} --cursor ${cursorAt(20)}`,
+      // The cursor keeps the window, so the dates aren't needed again.
+      const [[{ after, before }]] = formspree.sent('listSubmissions') as [
+        [SubmissionsQuery],
+      ];
+      const shown = plain(output(console.log));
+      expect(shown).toMatch(
+        new RegExp(
+          `More submissions: formspree submissions list ${FORM} --cursor ${cursorAt(20, { after, before }).replaceAll('.', '\\.')}$`,
+          'm',
+        ),
       );
       expect(shown).not.toContain('--after');
       expect(shown).not.toContain('--before');
+    });
+
+    it('lists the rest of the window from the cursor alone', async () => {
+      // One a day from 1 to 25 December: 7 of them before the 8th.
+      formspree.submissions = Array.from({ length: 25 }, (_, i) => ({
+        ...submission(`sub_${String(i).padStart(13, '0')}`),
+        created_at: `2026-12-${String(i + 1).padStart(2, '0')}T12:00:00Z`,
+      }));
+
+      await run(list, { ...defaults, limit: 5, before: week.before });
+      const { next_cursor } = formspree.answered('listSubmissions');
+      await run(list, { ...defaults, limit: 5, cursor: next_cursor ?? '' });
+
+      const rest = formspree.answered('listSubmissions');
+      expect(rest.submissions.map((s) => s.created_at.slice(0, 10))).toEqual([
+        '2026-12-02',
+        '2026-12-01',
+      ]);
+      expect(rest).toMatchObject({
+        total_count: 7,
+        has_more: false,
+        next_cursor: null,
+      });
+    });
+
+    it('is refused by the API when a cursor comes with another window', async () => {
+      formspree.submissions = many(21);
+      await run(list, { ...defaults, ...week });
+      const { next_cursor } = formspree.answered('listSubmissions');
+
+      // The CLI refuses this itself, so only another client sends it.
+      await expect(
+        formspree.listSubmissions({
+          form: FORM,
+          limit: 20,
+          content: true,
+          cursor: next_cursor ?? '',
+          before: new Date('2026-12-09T00:00:00Z'),
+        }),
+      ).rejects.toMatchObject({
+        status: 422,
+        body: { errors: [{ path: 'created_before' }] },
+      });
     });
 
     it('prints the page as sent, with no count line, for --json', async () => {
@@ -521,7 +572,7 @@ describe('submissions delete', () => {
   describe('with no submission named', () => {
     const other: FormDetail = {
       ...form,
-      id: 'form_8kq4m7wvxh3c9',
+      id: 'form_7kq4m7wvxh3c9',
       hashid: 'newslett',
       name: 'Newsletter',
     };

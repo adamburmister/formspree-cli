@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AGENT_VARIABLES, detected, prefersJson } from '../src/agent.ts';
-import { styled } from '../src/terminal.ts';
+import { assumeWidth, styled } from '../src/terminal.ts';
 
 const tty = (value: boolean): void => {
   Object.defineProperty(process.stdout, 'isTTY', {
@@ -92,4 +92,25 @@ describe('styled', () => {
       expect(styled({ isTTY: false })).toBe(true);
     },
   );
+});
+
+describe('assumeWidth', () => {
+  it('gives a terminal that reports 0 columns a width of 80', () => {
+    const stream = { columns: 0 };
+
+    assumeWidth(stream);
+
+    expect(stream.columns).toBe(80);
+  });
+
+  it('leaves a width that a terminal reports, or none, as it is', () => {
+    const wide = { columns: 120 };
+    const piped: { columns?: number } = {};
+
+    assumeWidth(wide);
+    assumeWidth(piped);
+
+    expect(wide.columns).toBe(120);
+    expect(piped.columns).toBeUndefined();
+  });
 });

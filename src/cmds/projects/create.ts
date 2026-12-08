@@ -2,9 +2,9 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import type { Created, Formspree } from '../../formspree.ts';
-import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
 import * as prompt from '../../prompt.ts';
+import * as steps from '../../steps.ts';
 import type { CreateProjectBody, ProjectResponse } from '../../types.ts';
 import * as v1 from '../../v1.ts';
 
@@ -44,12 +44,9 @@ const show = (
     projects.note(project, { guide: Boolean(close) });
     if (close) close();
     else console.log('');
-    v1.nextSteps(next_steps, {
-      rewrite: {
-        create_form: `Add a form to it: ${log.variable(
-          `formspree forms create --project ${project.id}`,
-        )}`,
-      },
+    steps.print(next_steps, {
+      project: project.id,
+      withKey: Boolean(args.key),
     });
   });
 

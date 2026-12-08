@@ -67,16 +67,16 @@ const form: FormDetail = {
 };
 
 const VERIFY =
-  "Click the verification link we emailed to team@acme.example. You can resend it under Linked Emails in your account settings. Submissions aren't emailed to an address until it's verified.";
+  'Click the verification link that we sent to team@acme.example. To send the link again, go to Linked Emails in your account settings. We do not email submissions to an address until you verify it.';
 
 // What a create answers with, as the server's step registry words it.
 const nextSteps: NextStep[] = [
   {
     step: 'wire_endpoint',
-    title: 'Wire your form to its endpoint',
+    title: 'Connect your form to its endpoint',
     actor: 'agent',
     detail:
-      "Set your HTML form's action to submission_url and its method to POST, or POST JSON to it with Accept: application/json.",
+      "Set your HTML form's action to submission_url and its method to POST. Or, send JSON to submission_url in a POST request with Accept: application/json.",
   },
   {
     step: 'verify_email',
@@ -124,7 +124,7 @@ afterEach(() => {
 
 const other: FormDetail = {
   ...form,
-  id: 'form_8kq4m7wvxh3c9',
+  id: 'form_7kq4m7wvxh3c9',
   name: 'Newsletter',
   hashid: 'mnopqrst',
   url: 'https://formspree.io/f/mnopqrst',
@@ -143,7 +143,7 @@ describe('forms list', () => {
   it('lists forms in a table, under column headers', async () => {
     const loose: FormDetail = {
       ...form,
-      id: 'form_8kq4m7wvxh3c9',
+      id: 'form_7kq4m7wvxh3c9',
       name: null,
       hashid: 'mnopqrst',
       url: 'https://formspree.io/f/mnopqrst',
@@ -160,7 +160,7 @@ describe('forms list', () => {
         '',
         '  Name           ID                  Form POST URL                    Project',
         '  Contact form   form_2pn3z4prqzza1  https://formspree.io/f/xyzabcde  proj_2pn3r0jq7zz0t',
-        '  Untitled form  form_8kq4m7wvxh3c9  https://formspree.io/f/mnopqrst  -',
+        '  Untitled form  form_7kq4m7wvxh3c9  https://formspree.io/f/mnopqrst  -',
         '',
       ].join('\n'),
     );
@@ -174,13 +174,13 @@ describe('forms list', () => {
   });
 
   it('narrows to one project with --project', async () => {
-    formspree.projects = [{ ...marketingProject, id: 'proj_empty000000' }];
+    formspree.projects = [{ ...marketingProject, id: 'proj_000000000empt' }];
     formspree.forms = [form];
 
-    await run(list, { project: 'proj_empty000000' });
+    await run(list, { project: 'proj_000000000empt' });
 
     expect(formspree.calls).toEqual([
-      { operation: 'listForms', args: [{ project: 'proj_empty000000' }] },
+      { operation: 'listForms', args: [{ project: 'proj_000000000empt' }] },
     ]);
     expect(output(console.log)).toContain('No forms yet');
     expect(output(console.log)).not.toContain('Contact form');
@@ -300,6 +300,34 @@ describe('forms create', () => {
     });
   });
 
+  it('puts the form in the project with that name, made only if missing', async () => {
+    await run(create, { projectName: 'Marketing site' });
+    await run(create, { projectName: 'Landing pages' });
+    await run(create, { projectName: 'Landing pages' });
+
+    const [first, second, third] = formspree.forms.map(
+      (form) => form.project_id,
+    );
+    expect(first).toBe(marketingProject.id);
+    expect(third).toBe(second);
+    expect(formspree.projects.map((project) => project.name)).toEqual([
+      'Marketing site',
+      'Landing pages',
+    ]);
+  });
+
+  it("puts a form that names no project in the account's Default Project", async () => {
+    await run(create, { name: 'Contact form' });
+    await run(create, { name: 'Newsletter' });
+
+    const [first, second] = formspree.forms.map((form) => form.project_id);
+    expect(second).toBe(first);
+    expect(formspree.projects.map((project) => project.name)).toEqual([
+      'Marketing site',
+      'Default Project',
+    ]);
+  });
+
   it('shows the endpoint and what is left to do', async () => {
     const { framed } = answerPrompts();
 
@@ -324,8 +352,13 @@ describe('forms create', () => {
     );
     // Off a set of questions, the note stands on its own.
     expect(details?.guide).toBe(false);
+    // The HTML above is the agent's step, so the box has the user's.
     expect(steps?.message).toBe(
-      [`- ${VERIFY}`, '  https://formspree.io/account'].join('\n'),
+      [
+        '- Verify the notification address',
+        `  ${VERIFY}`,
+        '  https://formspree.io/account',
+      ].join('\n'),
     );
     expect(process.exitCode).toBeUndefined();
   });
@@ -343,7 +376,8 @@ describe('forms create', () => {
     const shown = output(console.log).split('\n');
     expect(shown[0]).toBe(`✔ Form created: Contact form (${id})`);
     expect(shown).toContain('  Next steps:');
-    expect(shown).toContain(`  - ${VERIFY}`);
+    expect(shown).toContain('  - Verify the notification address');
+    expect(shown).toContain(`    ${VERIFY}`);
     expect(output(console.log)).toContain(`  Submit to  ${url}`);
   });
 
@@ -418,6 +452,16 @@ describe('forms create', () => {
         { app: 'mailchimp' },
       ],
     });
+  });
+
+  it("says why the API refuses a --from file's field that a form doesn't have", async () => {
+    await run(create, { from: jsonFile({ name: 'Contact form', nmae: 'x' }) });
+
+    expect(output(console.error)).toContain(
+      'nmae: Extra inputs are not permitted',
+    );
+    expect(formspree.forms).toEqual([]);
+    expect(process.exitCode).toBe(1);
   });
 
   it.each([
@@ -573,7 +617,8 @@ describe('forms create', () => {
         kind: 'box',
         title: 'Next steps',
         message: [
-          '- Compare plans and upgrade in the dashboard.',
+          '- Upgrade the plan',
+          '  Compare plans and upgrade in the dashboard.',
           '  https://formspree.io/plans',
         ].join('\n'),
         stderr: true,
@@ -584,37 +629,28 @@ describe('forms create', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it("leaves an agent's step out of an error", async () => {
-    formspree.fail(
-      'createForm',
-      new Refused(
-        422,
-        problem(422, 'project_id is not a project id.', {
-          next_steps: [
-            {
-              step: 'list_projects',
-              title: 'List the projects this key can see',
-              actor: 'agent',
-              detail: 'The list has every id you can use.',
-              operation: {
-                id: 'listProjects',
-                method: 'GET',
-                href: 'https://formspree.io/api/v1/projects',
-              },
-            },
-          ],
-        }),
-      ),
-    );
-
+  it("says an error's agent step as the CLI command for it", async () => {
     const { framed } = answerPrompts();
 
     await run(create, { project: 'nope' });
 
-    // A step that is an API call is for whoever is calling the API.
-    expect(output(console.error)).toContain('is not a project id. (422)');
-    expect(framed).toEqual([]);
-    expect(output(console.error)).not.toContain('every id you can use');
+    // The step's API call is said as the command that makes it.
+    expect(output(console.error)).toContain(
+      'project_id: That is not a project id. project_id must be a project id, like proj_2pn3r0jq7zz0t.',
+    );
+    expect(framed).toEqual([
+      {
+        kind: 'box',
+        title: 'Next steps',
+        message: [
+          '- List the projects that you can use',
+          '  formspree projects list',
+        ].join('\n'),
+        stderr: true,
+        guide: false,
+      },
+    ]);
+    expect(output(console.error)).not.toContain('every id that you can use');
     expect(output(console.error)).not.toContain('/api/v1/projects');
     expect(process.exitCode).toBe(1);
   });
@@ -819,7 +855,7 @@ describe('forms create, asking', () => {
     id: 'proj_2pn3r0jq7zz0t',
     name: 'Marketing site',
   };
-  const docs: ListedProject = { id: 'proj_docs000000000', name: 'Docs' };
+  const docs: ListedProject = { id: 'proj_0000000000dcs', name: 'Docs' };
 
   // The questions, as the stand-in for clack records them.
   const NAME = {
@@ -923,7 +959,7 @@ describe('forms create, asking', () => {
         { app: 'slack' },
         { app: 'mailchimp' },
       ],
-      project_id: 'proj_docs000000000',
+      project_id: 'proj_0000000000dcs',
     });
     expect(spinner.start).toHaveBeenCalledWith('Creating the form');
     // The spinner leaves no line of its own: the note says it was created.
@@ -1038,7 +1074,7 @@ describe('forms create, asking', () => {
   });
 
   it('offers the default project once, starting on it when it exists', async () => {
-    const standing = { id: 'proj_default000000', name: 'Default Project' };
+    const standing = { id: 'proj_0000000000def', name: 'Default Project' };
     seed({ projects: [marketing, standing] });
     const { asked } = answerPrompts([]);
 
@@ -1052,7 +1088,7 @@ describe('forms create, asking', () => {
     expect(createdBody()).toEqual({
       captcha: null,
       name: 'New Form',
-      project_id: 'proj_default000000',
+      project_id: 'proj_0000000000def',
     });
   });
 
@@ -1416,16 +1452,16 @@ describe('forms delete', () => {
         {
           kind: 'confirm',
           message:
-            'Delete form Newsletter (form_8kq4m7wvxh3c9) and its submissions?',
+            'Delete form Newsletter (form_7kq4m7wvxh3c9) and its submissions?',
         },
       ]);
       expect(formspree.calls).toEqual([
         { operation: 'listForms', args: [] },
-        { operation: 'deleteForm', args: ['form_8kq4m7wvxh3c9'] },
+        { operation: 'deleteForm', args: ['form_7kq4m7wvxh3c9'] },
       ]);
       expect(formspree.forms).toEqual([form]);
       expect(output(console.log)).toContain(
-        'Form deleted: Newsletter (form_8kq4m7wvxh3c9)',
+        'Form deleted: Newsletter (form_7kq4m7wvxh3c9)',
       );
       // One question and a confirmation aren't a form: no banner.
       expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
@@ -1537,9 +1573,9 @@ describe('forms delete', () => {
   });
 
   it('reports a form that is not there', async () => {
-    await run(del, { form: 'nope', yes: true });
+    await run(del, { form: 'form_2pn3z4prqzzzz', yes: true });
 
-    expect(output(console.error)).toContain(notFound.detail);
+    expect(output(console.error)).toContain(notFound.form.detail);
     expect(output(console.log)).not.toContain('Form deleted');
     expect(formspree.forms).toEqual([form]);
     expect(process.exitCode).toBe(3);
@@ -1656,9 +1692,36 @@ describe('forms validate', () => {
   });
 
   it('reports a form that is not there', async () => {
+    await run(validate, { form: 'form_2pn3z4prqzzzz', fields: [] });
+
+    expect(output(console.error)).toContain(notFound.form.detail);
+    expect(process.exitCode).toBe(3);
+  });
+
+  it("refuses an id that can't be a form's, and says how to list them", async () => {
+    const { framed } = answerPrompts();
+
     await run(validate, { form: 'nope', fields: [] });
 
-    expect(output(console.error)).toContain(notFound.detail);
-    expect(process.exitCode).toBe(3);
+    // The API checks an id's shape before it looks the id up.
+    expect(output(console.error)).toContain(
+      'form_id: That is not a form id. form_id must be a form id, like form_2pn3z4prqzza1.',
+    );
+    expect(framed.map(({ message }) => message)).toEqual([
+      ['- List the forms that you can use', '  formspree forms list'].join(
+        '\n',
+      ),
+    ]);
+    expect(formspree.sent('validateSubmission')).toHaveLength(1);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('says which kind of id it was given in place of a project id', async () => {
+    await run(validate, { form: 'proj_2pn3r0jq7zz0t', fields: [] });
+
+    expect(output(console.error)).toContain(
+      'form_id: That is a project id. form_id must be a form id, like form_2pn3z4prqzza1.',
+    );
+    expect(process.exitCode).toBe(1);
   });
 });

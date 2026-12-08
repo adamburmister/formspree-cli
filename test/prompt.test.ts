@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plain } from './helpers/oauth.ts';
 import { box, note } from '../src/prompt.ts';
+import { assumeWidth } from '../src/terminal.ts';
 
 // The real @clack/prompts: these check what it draws for the CLI.
 
@@ -90,6 +91,45 @@ describe('note', () => {
 
     expect(stdout).toContain(colored);
     expect(stdout).not.toContain('\u001b[2m\u001b[36m');
+  });
+});
+
+describe('in a terminal that reports 0 columns', () => {
+  beforeEach(() => {
+    Object.defineProperty(process.stdout, 'columns', {
+      value: 0,
+      configurable: true,
+      writable: true,
+    });
+    // As the CLI does when it starts.
+    assumeWidth(process.stdout);
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(process.stdout, 'columns');
+  });
+
+  // clack fits a frame to the width, and throws when the width is 0.
+  it('draws a box', () => {
+    box('- Upgrade the plan.', 'Next steps');
+
+    expect(lines(stdout)).toEqual([
+      '╭─ Next steps ───────────╮',
+      '│  - Upgrade the plan.   │',
+      '╰────────────────────────╯',
+    ]);
+  });
+
+  it('draws a note, a line to each line of text', () => {
+    note('reCAPTCHA  off', 'Form details');
+
+    expect(lines(stdout)).toEqual([
+      '◇  Form details ───╮',
+      '│                  │',
+      '│  reCAPTCHA  off  │',
+      '│                  │',
+      '╰──────────────────╯',
+    ]);
   });
 });
 

@@ -23,6 +23,9 @@ import { versionCheck } from './version_check.ts';
 // refers to. Quiet: dotenv would otherwise announce itself on stdout.
 loadEnv({ quiet: true });
 
+terminal.assumeWidth(process.stdout);
+terminal.assumeWidth(process.stderr);
+
 const argv = hideBin(process.argv);
 
 const cli = yargs(argv)

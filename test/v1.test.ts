@@ -57,7 +57,7 @@ describe('a command that fails', () => {
   it.each([
     ['a cancelled prompt', new Cancelled(), 130],
     ['input it cannot use', new v1.UsageError('Bad flag'), 2],
-    ['a refusal', new Refused(404, notFound), 3],
+    ['a refusal', new Refused(404, notFound.form), 3],
     ['no answer', new RequestFailed('https://formspree.io', new Error()), 1],
   ])('ends after %s with exit code %i', async (_, error, code) => {
     await v1.run(async () => {

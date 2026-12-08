@@ -17,3 +17,13 @@ export const styled = (
     (forced !== undefined && !OFF.has(forced.toLowerCase()))
   );
 };
+
+/**
+ * Gives a terminal that reports 0 columns, such as a pseudo-terminal opened
+ * without a size, the 80 that clack assumes for a stream with no width. At
+ * 0, clack and yargs wrap a line one letter at a time, and a box throws.
+ * Node sets the real width again when the terminal is resized.
+ */
+export const assumeWidth = (stream: { columns?: number }): void => {
+  if (stream.columns === 0) stream.columns = 80;
+};

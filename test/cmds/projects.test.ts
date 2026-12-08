@@ -3,7 +3,9 @@ import { output, plain } from '../helpers/oauth.ts';
 import { problem, run } from '../helpers/v1.ts';
 import {
   fakeFormspree,
+  formsStillRemoving,
   notFound,
+  projectNotEmpty,
   type FakeFormspree,
 } from '../helpers/formspree.ts';
 import { Refused } from '../../src/formspree.ts';
@@ -61,7 +63,7 @@ const createStep: NextStep = {
   step: 'create_form',
   title: 'Add a form to the project',
   actor: 'agent',
-  detail: "Send this project's id as project_id to add a form to it.",
+  detail: 'To add a form to this project, send its id as project_id.',
   operation: {
     id: 'createForm',
     method: 'POST',
@@ -142,35 +144,32 @@ describe('projects get', () => {
   });
 
   it("shows the problem's detail for an id the login can't see", async () => {
-    formspree.fail(
-      'getProject',
-      new Refused(
-        404,
-        problem(
-          404,
-          'Nothing with that id exists on the accounts this key can use.',
-          {
-            next_steps: [
-              {
-                step: 'list_resources',
-                title: 'List what this key can see',
-                actor: 'agent',
-                detail:
-                  'GET /api/v1/projects and GET /api/v1/forms return every id you can use.',
-              },
-            ],
-          },
-        ),
-      ),
-    );
+    const { framed } = answerPrompts();
 
-    await run(get, { project: 'proj_nope' });
+    await run(get, { project: 'proj_2pn3r0jq7zzzz' });
 
     const shown = output(console.error);
-    expect(shown).toContain('Nothing with that id exists');
-    expect(shown).toContain('(404)');
-    // A step with no link is written for API callers, not CLI users.
+    expect(shown).toContain(`${notFound.project.detail} (404)`);
+    // The routes in the step are said as the commands that call them.
+    expect(framed.map(({ message }) => message)).toEqual([
+      [
+        '- List the projects and forms that you can use',
+        '  formspree projects list',
+        '  formspree forms list',
+      ].join('\n'),
+    ]);
     expect(shown).not.toContain('GET /api/v1/projects');
+    expect(process.exitCode).toBe(3);
+  });
+
+  it('carries --key into the commands that it suggests, but not the key', async () => {
+    const { framed } = answerPrompts();
+
+    await run(get, { project: 'proj_2pn3r0jq7zzzz', key: 'sk_test_secret' });
+
+    // Without it, the command would run as the saved login instead.
+    expect(framed[0]?.message).toContain('formspree projects list --key <key>');
+    expect(output(console.error)).not.toContain('sk_test_secret');
     expect(process.exitCode).toBe(3);
   });
 
@@ -186,7 +185,7 @@ describe('projects get', () => {
               title: 'Ask the user for more access',
               actor: 'agent',
               detail:
-                "This token wasn't granted projects:read. Start the sign-in again asking for it, and the user approves it on the consent screen.",
+                'This token does not have projects:read. Start the sign-in again and ask for projects:read. The user then approves it on the consent screen.',
             },
           ],
         }),
@@ -205,8 +204,10 @@ describe('projects get', () => {
       {
         kind: 'box',
         title: 'Next steps',
-        message:
-          '- Log in again to approve the missing access: formspree login',
+        message: [
+          '- Log in again to approve the missing access',
+          '  formspree login',
+        ].join('\n'),
         stderr: true,
         guide: false,
       },
@@ -261,7 +262,10 @@ describe('projects create', () => {
       {
         kind: 'box',
         title: 'Next steps',
-        message: `- Add a form to it: formspree forms create --project ${id}`,
+        message: [
+          '- Add a form to the project',
+          `  formspree forms create --project ${id}`,
+        ].join('\n'),
         stderr: false,
         guide: false,
       },
@@ -351,18 +355,18 @@ describe('projects create', () => {
   });
 
   it('shows the reason from an error that is not a problem yet', async () => {
+    // A blocked account's create still gets the legacy body.
     formspree.offSpec();
     formspree.fail(
       'createProject',
-      new Refused(403, {
-        ok: false,
-        error: { message: 'Projects limit reached', code: 'OVER_LIMIT' },
+      new Refused(451, {
+        error: { message: 'Not Permitted', code: 'NOT_PERMITTED' },
       }),
     );
 
-    await run(create, { name: 'One too many' });
+    await run(create, { name: 'Marketing site' });
 
-    expect(output(console.error)).toContain('Projects limit reached (403)');
+    expect(output(console.error)).toContain('Not Permitted (451)');
     expect(process.exitCode).toBe(1);
   });
 
@@ -591,6 +595,18 @@ describe('projects rename', () => {
     expect(formspree.projects[0]?.name).toBe('Docs site');
     expect(output(console.log)).toContain('Project renamed: Docs site');
   });
+
+  it("says why the API refuses a name that's empty", async () => {
+    formspree.projects = [project];
+
+    await run(rename, { project: 'proj_2pn3r0jq7zz0t', name: '' });
+
+    expect(output(console.error)).toContain(
+      'name: String should have at least 1 character',
+    );
+    expect(formspree.projects[0]?.name).toBe(project.name);
+    expect(process.exitCode).toBe(1);
+  });
 });
 
 describe('projects delete', () => {
@@ -607,36 +623,11 @@ describe('projects delete', () => {
   };
   const newsletter: FormDetail = {
     ...contact,
-    id: 'form_8kq4m7wvxh3c9',
+    id: 'form_7kq4m7wvxh3c9',
     name: 'Newsletter',
     hashid: 'mnopqrst',
     url: 'https://formspree.io/f/mnopqrst',
   };
-
-  const hasForms = problem(
-    409,
-    'Only a project with no forms can be deleted. Delete its forms first.',
-    {
-      type: 'https://help.formspree.io/articles/api-errors/project-not-empty',
-      next_steps: [
-        {
-          step: 'delete_forms',
-          title: "Delete the project's forms",
-          actor: 'agent',
-          detail:
-            'GET /api/v1/forms?project_id=<project_id> lists them, and DELETE /api/v1/forms/<form_id> deletes each one.',
-        },
-      ],
-    },
-  );
-  const stillRemoving = problem(
-    409,
-    "The project's deleted forms are still being removed. Retry in a moment.",
-    {
-      type: 'https://help.formspree.io/articles/api-errors/project-not-empty',
-      retryable: true,
-    },
-  );
 
   const called = (): unknown[][] =>
     formspree.calls.map(({ operation, args }) => [operation, ...args]);
@@ -731,15 +722,16 @@ describe('projects delete', () => {
   });
 
   it('reports a project that is not there', async () => {
+    const MISSING = 'proj_2pn3r0jq7zzzz';
     formspree.projects = [];
 
-    await run(del, { project: 'nope', yes: true });
+    await run(del, { project: MISSING, yes: true });
 
     expect(called()).toEqual([
-      ['getProject', 'nope'],
-      ['listForms', { project: 'nope' }],
+      ['getProject', MISSING],
+      ['listForms', { project: MISSING }],
     ]);
-    expect(output(console.error)).toContain(notFound.detail);
+    expect(output(console.error)).toContain(notFound.project.detail);
     expect(output(console.log)).not.toContain('Project deleted');
     expect(process.exitCode).toBe(3);
   });
@@ -760,7 +752,7 @@ describe('projects delete', () => {
         '- Contact form (form_2pn3z4prqzza1)',
       );
       expect(output(console.error)).toContain(
-        '- Newsletter (form_8kq4m7wvxh3c9)',
+        '- Newsletter (form_7kq4m7wvxh3c9)',
       );
       expect(plain(asked[0]?.message ?? '')).toBe(
         `Delete project ${TITLE}, its 2 forms and their submissions?`,
@@ -770,7 +762,7 @@ describe('projects delete', () => {
         ['listForms', { project: ID }],
         ['deleteProject', ID],
         ['deleteForm', 'form_2pn3z4prqzza1'],
-        ['deleteForm', 'form_8kq4m7wvxh3c9'],
+        ['deleteForm', 'form_7kq4m7wvxh3c9'],
         ['deleteProject', ID],
       ]);
       expect(formspree.forms).toEqual([]);
@@ -779,7 +771,7 @@ describe('projects delete', () => {
         'Form deleted: Contact form (form_2pn3z4prqzza1)',
       );
       expect(output(console.log)).toContain(
-        'Form deleted: Newsletter (form_8kq4m7wvxh3c9)',
+        'Form deleted: Newsletter (form_7kq4m7wvxh3c9)',
       );
       expect(output(console.log)).toContain(`Project deleted: ${TITLE}`);
       expect(process.exitCode).toBeUndefined();
@@ -819,7 +811,7 @@ describe('projects delete', () => {
       expect(called().slice(2)).toEqual([
         ['deleteProject', ID],
         ['deleteForm', 'form_2pn3z4prqzza1'],
-        ['deleteForm', 'form_8kq4m7wvxh3c9'],
+        ['deleteForm', 'form_7kq4m7wvxh3c9'],
         ['deleteProject', ID],
       ]);
       expect(formspree.forms).toEqual([]);
@@ -832,7 +824,7 @@ describe('projects delete', () => {
 
       expect(JSON.parse(output(console.log))).toEqual({
         deleted: ID,
-        forms: ['form_2pn3z4prqzza1', 'form_8kq4m7wvxh3c9'],
+        forms: ['form_2pn3z4prqzza1', 'form_7kq4m7wvxh3c9'],
       });
     });
 
@@ -872,7 +864,7 @@ describe('projects delete', () => {
       expect(called().slice(2)).toEqual([
         ['deleteProject', ID],
         ['deleteForm', 'form_2pn3z4prqzza1'],
-        ['deleteForm', 'form_8kq4m7wvxh3c9'],
+        ['deleteForm', 'form_7kq4m7wvxh3c9'],
       ]);
       expect(formspree.forms).toEqual([newsletter]);
       expect(formspree.projects).toEqual([project]);
@@ -885,8 +877,8 @@ describe('projects delete', () => {
     });
 
     it('waits while the deleted forms are still being removed', async () => {
-      formspree.fail('deleteProject', new Refused(409, hasForms));
-      formspree.fail('deleteProject', new Refused(409, stillRemoving), {
+      formspree.fail('deleteProject', new Refused(409, projectNotEmpty));
+      formspree.fail('deleteProject', new Refused(409, formsStillRemoving), {
         times: 2,
       });
 
@@ -921,7 +913,7 @@ describe('projects delete', () => {
 
   describe('when forms deleted earlier are still being removed', () => {
     const never = () =>
-      formspree.fail('deleteProject', new Refused(409, stillRemoving), {
+      formspree.fail('deleteProject', new Refused(409, formsStillRemoving), {
         times: 15,
       });
 
@@ -936,7 +928,7 @@ describe('projects delete', () => {
       expect(sleep).toHaveBeenCalledTimes(14);
       expect(formspree.projects).toEqual([project]);
       expect(output(console.error)).toContain(
-        "The project's deleted forms are still being removed. Retry in a moment. (409)",
+        `${formsStillRemoving.detail} (409)`,
       );
       expect(output(console.error)).toContain(
         `Run formspree projects delete ${ID} again in a moment.`,
@@ -950,26 +942,30 @@ describe('projects delete', () => {
 
       await run(del, { project: ID, yes: true, json: true });
 
-      expect(JSON.parse(output(console.log))).toEqual(stillRemoving);
+      expect(JSON.parse(output(console.log))).toEqual(formsStillRemoving);
       expect(process.exitCode).toBe(1);
     });
 
     it('does not wait on forms that are not deleted', async () => {
       // None were listed, yet the API says the project has some.
-      formspree.fail('deleteProject', new Refused(409, hasForms));
+      formspree.fail('deleteProject', new Refused(409, projectNotEmpty));
 
       await run(del, { project: ID, yes: true });
 
       expect(sleep).not.toHaveBeenCalled();
       expect(output(console.error)).toContain(
-        'Only a project with no forms can be deleted. Delete its forms first. (409)',
+        `${projectNotEmpty.detail} (409)`,
       );
       expect(process.exitCode).toBe(1);
     });
   });
 
   describe('with no project named', () => {
-    const other: Project = { ...project, id: 'proj_other', name: 'Docs site' };
+    const other: Project = {
+      ...project,
+      id: 'proj_2pn3r0jq7zz2b',
+      name: 'Docs site',
+    };
     const PICKER = {
       kind: 'select',
       message: 'Project to delete',
@@ -993,16 +989,19 @@ describe('projects delete', () => {
         })),
       ).toEqual([
         PICKER,
-        { kind: 'confirm', message: 'Delete project Docs site (proj_other)?' },
+        {
+          kind: 'confirm',
+          message: 'Delete project Docs site (proj_2pn3r0jq7zz2b)?',
+        },
       ]);
       expect(called()).toEqual([
         ['listProjects'],
-        ['listForms', { project: 'proj_other' }],
-        ['deleteProject', 'proj_other'],
+        ['listForms', { project: 'proj_2pn3r0jq7zz2b' }],
+        ['deleteProject', 'proj_2pn3r0jq7zz2b'],
       ]);
       expect(formspree.projects).toEqual([project]);
       expect(output(console.log)).toContain(
-        'Project deleted: Docs site (proj_other)',
+        'Project deleted: Docs site (proj_2pn3r0jq7zz2b)',
       );
     });
 
