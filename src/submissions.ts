@@ -1,12 +1,12 @@
 import chalk from 'chalk';
 import type { Formspree, SubmissionsQuery } from './formspree.ts';
+import * as layout from './layout.ts';
 import * as log from './log.ts';
 import { Failed } from './outcome.ts';
 import type { Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import type { Submission, SubmissionsResponse } from './types.ts';
-import * as v1 from './v1.ts';
 
 /**
  * How many submissions a page holds in a terminal. The API's default is
@@ -89,7 +89,7 @@ export const show = (submission: Submission, width = 0): void => {
   const pairs = Object.entries(submission.fields ?? {}).map(
     ([name, value]) => [name, lines(value)] as const,
   );
-  v1.rows(pairs, width);
+  layout.rows(pairs, width);
   if (!pairs.length) console.log('');
 };
 
@@ -106,7 +106,7 @@ const showPage = (submissions: readonly Submission[]): void => {
     return;
   }
   log.block(
-    v1.columns(
+    layout.columns(
       ['ID', 'Received'],
       submissions.map((submission) => [
         submission.id,

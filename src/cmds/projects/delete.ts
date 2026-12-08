@@ -9,10 +9,10 @@ import * as log from '../../log.ts';
 import * as outcome from '../../outcome.ts';
 import { Failed, Unfinished } from '../../outcome.ts';
 import * as projects from '../../projects.ts';
+import * as runner from '../../runner.ts';
 import * as spinner from '../../spinner.ts';
 import type { FormSummary, Project } from '../../types.ts';
 import { sleep } from '../../util.ts';
-import * as v1 from '../../v1.ts';
 
 // A deleted form is hidden at once, but the server removes it in the
 // background, and until then the project still counts as having forms.
@@ -21,7 +21,7 @@ const ATTEMPTS = 15;
 const PAUSE = 2000;
 
 const builder = (yargs: Argv) =>
-  v1
+  runner
     .options(yargs)
     .positional('project', {
       type: 'string',
@@ -170,7 +170,7 @@ const remove = async (
   return { forms: deleted };
 };
 
-const handler = v1.run((args: DeleteArgs, formspree) =>
+const handler = runner.run((args: DeleteArgs, formspree) =>
   deletion.run(args, args.project, {
     noun: 'project',
     find: {

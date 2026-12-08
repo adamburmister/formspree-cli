@@ -3,10 +3,10 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as deletion from '../../deletion.ts';
 import * as forms from '../../forms.ts';
-import * as v1 from '../../v1.ts';
+import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  v1
+  runner
     .options(yargs)
     .positional('form', {
       type: 'string',
@@ -21,7 +21,7 @@ const builder = (yargs: Argv) =>
 
 type DeleteArgs = Args<typeof builder>;
 
-const handler = v1.run((args: DeleteArgs, formspree) =>
+const handler = runner.run((args: DeleteArgs, formspree) =>
   deletion.run(args, args.form, {
     noun: 'form',
     find: {

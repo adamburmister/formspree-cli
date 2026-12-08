@@ -1,32 +1,28 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as input from '../../input.ts';
 import * as log from '../../log.ts';
 import { EXIT } from '../../failure.ts';
 import { Failed } from '../../outcome.ts';
-import * as v1 from '../../v1.ts';
+import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  yargs
-    .positional('form', {
-      type: 'string',
-      demandOption: true,
-      describe: "The form's id, form_…, or its hashid",
-    })
-    .positional('fields', {
-      type: 'string',
-      array: true,
-      describe: 'The submission, as name=value pairs',
-    })
-    .option('from', {
-      type: 'string',
-      describe: 'A JSON file holding the submission. Pairs win',
-    })
-    .option('stdin', {
-      type: 'boolean',
-      describe: 'Read that JSON from stdin instead of a file',
-    })
-    .conflicts('from', 'stdin')
+  input
+    .options(
+      yargs
+        .positional('form', {
+          type: 'string',
+          demandOption: true,
+          describe: "The form's id, form_…, or its hashid",
+        })
+        .positional('fields', {
+          type: 'string',
+          array: true,
+          describe: 'The submission, as name=value pairs',
+        }),
+      'A JSON file holding the submission. Pairs win',
+    )
     .option('json', {
       type: 'boolean',
       describe: 'Print the API response as JSON',
@@ -43,7 +39,7 @@ type ValidateArgs = Args<typeof builder>;
  * than read from or assigned through the object's prototype.
  */
 const submission = (args: ValidateArgs): Record<string, unknown> => {
-  const data = v1.input(args);
+  const data = input.read(args);
   const values = new Map<string, string | string[]>();
 
   for (const pair of args.fields ?? []) {
@@ -72,7 +68,7 @@ const submission = (args: ValidateArgs): Record<string, unknown> => {
   return data;
 };
 
-const handler = v1.run(async (args: ValidateArgs, formspree) => {
+const handler = runner.run(async (args: ValidateArgs, formspree) => {
   const result = await formspree.validateSubmission(
     args.form,
     submission(args),

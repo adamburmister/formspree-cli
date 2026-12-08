@@ -3,10 +3,10 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
-import * as v1 from '../../v1.ts';
+import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  v1
+  runner
     .options(yargs)
     .positional('project', {
       type: 'string',
@@ -19,7 +19,7 @@ const builder = (yargs: Argv) =>
       describe: 'Its new name',
     });
 
-const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
+const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
   const renamed = await formspree.updateProject(args.project, {
     name: args.name,
   });

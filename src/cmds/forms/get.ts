@@ -4,11 +4,11 @@ import { withExamples } from '../../command.ts';
 import * as forms from '../../forms.ts';
 import * as log from '../../log.ts';
 import * as prompt from '../../prompt.ts';
+import * as runner from '../../runner.ts';
 import * as submissions from '../../submissions.ts';
-import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
-  v1
+  runner
     .options(yargs)
     .positional('form', {
       type: 'string',
@@ -35,7 +35,7 @@ const wantsSubmissions = async (args: GetArgs): Promise<boolean> => {
   );
 };
 
-const handler = v1.run(async (args: GetArgs, formspree) => {
+const handler = runner.run(async (args: GetArgs, formspree) => {
   const found = await formspree.getForm(args.form);
   const { form } = found;
   const page = submissions.list(formspree, {

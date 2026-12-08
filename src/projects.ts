@@ -1,11 +1,11 @@
 import chalk from 'chalk';
 import * as accounts from './accounts.ts';
+import * as layout from './layout.ts';
 import * as log from './log.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import * as terminal from './terminal.ts';
 import type { Account, Project } from './types.ts';
-import * as v1 from './v1.ts';
 
 /** What `projects create` already knows before it asks anything. */
 export interface KnownProject {
@@ -35,7 +35,7 @@ export const line = (project: Project): string =>
 export const created = (project: Project): string =>
   `${title(project)} ${chalk.gray('(')}${log.id(project.id)}${chalk.gray(')')}`;
 
-const details = (project: Project): v1.Pairs => {
+const details = (project: Project): layout.Pairs => {
   const dashboard = project.links?.dashboard;
 
   return [
@@ -49,7 +49,7 @@ const details = (project: Project): v1.Pairs => {
 
 /** Prints one project's details. */
 export const show = (project: Project): void => {
-  v1.rows(details(project));
+  layout.rows(details(project));
 };
 
 /**
@@ -62,7 +62,7 @@ export const note = (
   options: { guide?: boolean } = {},
 ): void => {
   const title = `Project created: ${created(project)}`;
-  const rows = v1.table(details(project));
+  const rows = layout.table(details(project));
 
   // Piped somewhere, it's said as every other result is, with no frame.
   if (!terminal.styled(process.stdout)) {

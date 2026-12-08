@@ -2,11 +2,11 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import { Failed } from '../../outcome.ts';
+import * as runner from '../../runner.ts';
 import * as submissions from '../../submissions.ts';
-import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
-  v1
+  runner
     .options(yargs)
     .positional('form', {
       type: 'string',
@@ -42,7 +42,7 @@ const builder = (yargs: Argv) =>
       describe: "Each submission's fields. --no-content lists ids and times",
     });
 
-const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
+const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
   submissions.checkLimit(args.limit);
   if (args.cursor && (args.after ?? args.before) !== undefined) {
     throw new Failed({

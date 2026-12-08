@@ -6,11 +6,11 @@ import { withExamples } from '../command.ts';
 import * as credentials from '../credentials.ts';
 import * as log from '../log.ts';
 import * as oauth from '../oauth.ts';
-import * as v1 from '../v1.ts';
+import * as runner from '../runner.ts';
 
-const builder = (yargs: Argv) => v1.options(yargs);
+const builder = (yargs: Argv) => runner.options(yargs);
 
-const handler = v1.run(
+const handler = runner.run(
   async (args: Args<typeof builder>, formspree) => {
     const listed = await formspree.listAccounts();
 

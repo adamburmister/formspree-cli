@@ -1,18 +1,23 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as creation from '../../creation.ts';
 import * as forms from '../../forms.ts';
 import { optional } from '../../formspree.ts';
 import type { Created, Formspree } from '../../formspree.ts';
 import * as prompt from '../../prompt.ts';
+import * as runner from '../../runner.ts';
 import * as steps from '../../steps.ts';
 import type { CreateFormBody, FormResponse } from '../../types.ts';
 import type { Result } from '../../outcome.ts';
-import * as v1 from '../../v1.ts';
 
 const builder = (yargs: Argv) =>
   forms
-    .bodyOptions(v1.interactiveOption(v1.idempotencyOption(v1.options(yargs))))
+    .bodyOptions(
+      creation.interactiveOption(
+        creation.idempotencyOption(runner.options(yargs)),
+      ),
+    )
     .positional('name', {
       type: 'string',
       describe: "The form's name",
@@ -53,7 +58,7 @@ const show = (
   created: Created<FormResponse>,
   close?: () => void,
 ): Result =>
-  v1.created(created, ({ form, next_steps }) => {
+  creation.created(created, ({ form, next_steps }) => {
     forms.note(form, { guide: Boolean(close) });
     if (close) close();
     else console.log('');
@@ -61,7 +66,7 @@ const show = (
     steps.print(next_steps, { withKey: Boolean(args.key) });
   });
 
-const handler = v1.run(async (args: CreateArgs, formspree) => {
+const handler = runner.run(async (args: CreateArgs, formspree) => {
   // The options that say what the form is. With none of them, in a
   // terminal, the command asks instead. --project, --project-name and
   // --account only say where it goes: each answers its own question, and
@@ -76,7 +81,7 @@ const handler = v1.run(async (args: CreateArgs, formspree) => {
     args.from,
     args.stdin,
   ];
-  if (!v1.asks(args, contents)) {
+  if (!creation.asks(args, contents)) {
     return show(args, await send(args, formspree));
   }
 

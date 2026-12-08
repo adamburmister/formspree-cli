@@ -2,6 +2,8 @@ import chalk from 'chalk';
 import type { Option } from '@clack/prompts';
 import type { Argv } from 'yargs';
 import * as accounts from './accounts.ts';
+import * as input from './input.ts';
+import * as layout from './layout.ts';
 import * as log from './log.ts';
 import * as projects from './projects.ts';
 import * as prompt from './prompt.ts';
@@ -19,7 +21,6 @@ import type {
   Project,
 } from './types.ts';
 import { isObject } from './util.ts';
-import * as v1 from './v1.ts';
 
 /** A form's name, as the lists and questions show it. */
 export const title = (form: FormSummary): string =>
@@ -60,7 +61,7 @@ const captcha = (form: FormDetail): string | null => {
   return form.captcha ? 'on' : 'off';
 };
 
-const details = (form: FormDetail): v1.Pairs => {
+const details = (form: FormDetail): layout.Pairs => {
   const dashboard = form.links?.dashboard;
 
   return [
@@ -82,7 +83,7 @@ const details = (form: FormDetail): v1.Pairs => {
 
 /** Prints one form's details. */
 export const show = (form: FormDetail): void => {
-  v1.rows(details(form));
+  layout.rows(details(form));
 };
 
 const escape = (value: string): string =>
@@ -215,7 +216,7 @@ export const note = (
   options: { guide?: boolean } = {},
 ): void => {
   const title = `Form created: ${created(form)}`;
-  const rows = v1.table(details(form));
+  const rows = layout.table(details(form));
 
   // Piped somewhere, it's said as every other result is, with no frame.
   if (!terminal.styled(process.stdout)) {
@@ -238,7 +239,7 @@ export const embed = (form: FormDetail): void => {
     console.log(`  ${line}`);
   }
   console.log('');
-  v1.rows([['Code examples', chalk.cyan(examplesUrl(form))]]);
+  layout.rows([['Code examples', chalk.cyan(examplesUrl(form))]]);
 };
 
 /** What the options that describe a form's contents parse to. */
@@ -256,44 +257,37 @@ export interface FormContentArgs {
 
 /** The options that describe a form, shared by create and update. */
 export const bodyOptions = <T>(yargs: Argv<T>) =>
-  yargs
-    .option('form-key', {
-      type: 'string',
-      describe: "The form's key, for /p/<project_id>/f/<key>",
-    })
-    .option('email', {
-      type: 'string',
-      array: true,
-      describe: 'Email submissions to this address. Repeat for several',
-    })
-    .option('webhook', {
-      type: 'string',
-      describe: 'POST submissions to this URL',
-    })
-    .option('app', {
-      type: 'string',
-      array: true,
-      describe:
-        'Send submissions to this app, connected later in the dashboard. Repeat for several',
-    })
-    .option('redirect', {
-      type: 'string',
-      describe: 'Where to send people after they submit',
-    })
-    .option('recaptcha', {
-      type: 'boolean',
-      describe: 'Turn reCAPTCHA on, or off with --no-recaptcha',
-    })
-    .option('from', {
-      type: 'string',
-      describe:
-        'A JSON file with the form as in formspree.json (name, key, fields, captcha, actions), plus redirect. Flags win',
-    })
-    .option('stdin', {
-      type: 'boolean',
-      describe: 'Read that JSON from stdin instead of a file',
-    })
-    .conflicts('from', 'stdin');
+  input.options(
+    yargs
+      .option('form-key', {
+        type: 'string',
+        describe: "The form's key, for /p/<project_id>/f/<key>",
+      })
+      .option('email', {
+        type: 'string',
+        array: true,
+        describe: 'Email submissions to this address. Repeat for several',
+      })
+      .option('webhook', {
+        type: 'string',
+        describe: 'POST submissions to this URL',
+      })
+      .option('app', {
+        type: 'string',
+        array: true,
+        describe:
+          'Send submissions to this app, connected later in the dashboard. Repeat for several',
+      })
+      .option('redirect', {
+        type: 'string',
+        describe: 'Where to send people after they submit',
+      })
+      .option('recaptcha', {
+        type: 'boolean',
+        describe: 'Turn reCAPTCHA on, or off with --no-recaptcha',
+      }),
+    'A JSON file with the form as in formspree.json (name, key, fields, captcha, actions), plus redirect. Flags win',
+  );
 
 /**
  * What makes two actions the same kind: the API takes one of each. It's
@@ -314,7 +308,7 @@ const kindOf = (item: unknown): string | undefined => {
  */
 export const body = (args: FormContentArgs): FormBody => {
   // Whatever the file holds is sent as it is: the API says what's wrong.
-  const data = v1.input(args) as FormBody;
+  const data = input.read(args) as FormBody;
   const actions: ActionInput[] = [];
 
   if (args.name !== undefined) data.name = args.name;

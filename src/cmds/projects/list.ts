@@ -3,15 +3,15 @@ import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
-import * as v1 from '../../v1.ts';
+import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  v1.options(yargs).option('account', {
+  runner.options(yargs).option('account', {
     type: 'string',
     describe: "Only this account's projects, by its acct_ id",
   });
 
-const handler = v1.run(async (args: Args<typeof builder>, formspree) => {
+const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
   const listed = await formspree.listProjects({ account: args.account });
 
   return {
