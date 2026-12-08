@@ -5,6 +5,7 @@ import * as http from './formspree/http.ts';
 import * as login from './login.ts';
 import * as outcome from './outcome.ts';
 import type { Result } from './outcome.ts';
+import * as prompt from './prompt.ts';
 
 /** The options every command that uses the Formspree port takes. */
 export const options = <T>(yargs: Argv<T>) =>
@@ -33,7 +34,7 @@ export const run = <A extends outcome.Mode>(
       args,
       http.connect({
         key: args.key,
-        offerLogin: offers && !args.json ? login.offer : undefined,
+        offerLogin: offers && prompt.canAsk(args) ? login.offer : undefined,
       }),
     ),
   );

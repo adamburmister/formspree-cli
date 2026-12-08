@@ -46,12 +46,22 @@ export const entered = (value: string | undefined): string | undefined =>
   value?.trim() || undefined;
 
 /** Whether someone is at a terminal to answer questions. */
-export const interactive = (): boolean => Boolean(process.stdin.isTTY);
+const interactive = (): boolean => Boolean(process.stdin.isTTY);
+
+/**
+ * Whether a command can ask its questions: someone is at a terminal to
+ * answer them. --json is for a program to read, so it never asks, even in
+ * a terminal. Creates, deletes and the login offer all ask by this rule.
+ */
+export const canAsk = (mode: { json?: boolean | undefined }): boolean =>
+  !mode.json && interactive();
 
 /**
  * Whether someone is at a terminal to answer a question and to read what
  * it brings. For a question that only offers more output: with stdout
- * piped to a file, nobody would see the question's point.
+ * piped to a file, nobody would see the question's point. It needs no
+ * --json check, as `canAsk` does, because only a command's text output
+ * asks it, and --json prints no text.
  */
 export const attended = (): boolean =>
   interactive() && Boolean(process.stdout.isTTY);

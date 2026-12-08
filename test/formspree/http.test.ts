@@ -547,12 +547,6 @@ describe('an operation that finds no login, in a terminal', () => {
       expect(post).not.toHaveBeenCalled();
     };
 
-    it('off a terminal', async () => {
-      setTTY(false);
-
-      await notOffered(connect({ offerLogin: offer }));
-    });
-
     it('on a server the CLI has no client id for', async () => {
       vi.unstubAllEnvs();
       vi.stubEnv('FORMSPREE_API_URL', 'https://review.formspree.io');

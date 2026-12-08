@@ -97,8 +97,7 @@ export const run = async <C extends { id: string }, T extends Target>(
   resource: Deletable<C, T>,
 ): Promise<Result> => {
   const { noun } = resource;
-  // --json is for a program to read, so it never asks, even in a terminal.
-  const asks = !args.json && prompt.interactive();
+  const asks = prompt.canAsk(args);
 
   if (id === undefined && !asks) {
     throw new Failed({

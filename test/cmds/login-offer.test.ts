@@ -59,6 +59,18 @@ it('offers no login with --json, and prints the problem as JSON', async () => {
   expect(process.exitCode).toBe(4);
 });
 
+it('offers no login off a terminal, and says how to log in', async () => {
+  setTTY(false);
+  const { asked } = answerPrompts([true]);
+
+  await run(listForms, {});
+
+  expect(asked).toEqual([]);
+  expect(post).not.toHaveBeenCalled();
+  expect(output(console.error)).toContain('formspree login');
+  expect(process.exitCode).toBe(4);
+});
+
 it('offers no login for whoami, since whether there is one is its answer', async () => {
   const { asked } = answerPrompts([true]);
 

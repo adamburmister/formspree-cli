@@ -29,7 +29,7 @@ export const interactiveOption = <T>(yargs: Argv<T>) =>
 export const asks = (args: {
   interactive?: boolean | undefined;
   json?: boolean | undefined;
-}): boolean => args.interactive !== false && !args.json && prompt.interactive();
+}): boolean => args.interactive !== false && prompt.canAsk(args);
 
 /**
  * The line that says a create was a replay: an earlier request with the
