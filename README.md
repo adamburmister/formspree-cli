@@ -38,7 +38,7 @@ FORMSPREE_API_KEY=<your-api-key> formspree whoami
 
 The CLI uses a key as it is and does not refresh it. If the server rejects the key, fix or replace the key. A new login does not fix this problem. A key needs no login, so `formspree login` does not accept a key.
 
-`formspree deploy` uses a deploy key, not a login or an API key.
+`formspree deploy` uses a deploy key, not a login or an API key. You find the deploy key under **Settings** in the dashboard. Give it with the `--key` (`-k`) flag, or set the `FORMSPREE_DEPLOY_KEY` environment variable. The CLI also reads `FORMSPREE_DEPLOY_KEY` from a `.env` file in the folder where you run the command.
 
 ## Projects and forms
 
