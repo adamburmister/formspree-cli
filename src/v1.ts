@@ -104,7 +104,7 @@ export const offerLogin: http.LoginOffer = async (error, endpoint) => {
  * through, and prints how it ended.
  */
 export const run = <A extends outcome.Mode>(
-  handler: (args: A, formspree: Formspree) => Promise<Result | void>,
+  handler: (args: A, formspree: Formspree) => Promise<Result>,
   { offerLogin: offers = true }: { offerLogin?: boolean } = {},
 ) =>
   outcome.run((args: A) =>

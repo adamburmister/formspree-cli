@@ -165,6 +165,6 @@ cli.fail((message, error) => {
 });
 
 // What yargs refused is reported as a command's failure is.
-await outcome.run(async () => {
+await outcome.attempt({ json }, async () => {
   await cli.parse();
-})({ json });
+});

@@ -247,29 +247,35 @@ const end = async (mode: Mode, result: Result): Promise<void> => {
 };
 
 /**
+ * Runs `work`, and if it throws, prints how it failed and sets the exit
+ * code. An error it doesn't know is a bug, which it throws on, so the run
+ * ends with its stack.
+ */
+export const attempt = async (
+  mode: Mode,
+  work: () => Promise<void>,
+): Promise<void> => {
+  try {
+    await work();
+  } catch (error) {
+    const cause = error instanceof Unfinished ? error.cause : error;
+    if (cause instanceof Cancelled) {
+      // The prompt has already said so.
+      exit(EXIT.interrupted);
+    } else {
+      const result = ending(mode, cause);
+      if (!result) throw cause;
+      await end(mode, result);
+    }
+    if (error instanceof Unfinished) detail(error.note);
+  }
+};
+
+/**
  * Runs a command's handler and prints how it ended: the result it returns,
- * or the failure it throws. A handler that returns nothing has said all it
- * has to say.
+ * or the failure it throws.
  */
 export const run =
-  <A extends Mode>(
-    handler: (args: A) => Promise<Result | void> | Result | void,
-  ) =>
-  async (args: A): Promise<void> => {
-    try {
-      const result = await handler(args);
-      if (result) await end(args, result);
-    } catch (error) {
-      const cause = error instanceof Unfinished ? error.cause : error;
-      if (cause instanceof Cancelled) {
-        // The prompt has already said so.
-        exit(EXIT.interrupted);
-      } else {
-        const result = ending(args, cause);
-        // A bug, which cli.ts reports with its own message.
-        if (!result) throw cause;
-        await end(args, result);
-      }
-      if (error instanceof Unfinished) detail(error.note);
-    }
-  };
+  <A extends Mode>(handler: (args: A) => Promise<Result> | Result) =>
+  (args: A): Promise<void> =>
+    attempt(args, async () => end(args, await handler(args)));

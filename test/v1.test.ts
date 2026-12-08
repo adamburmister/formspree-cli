@@ -12,7 +12,8 @@ import { answer, login, post, problem, request } from './helpers/v1.ts';
 vi.mock('axios');
 
 const listProjects = v1.run<Mode>(async (_args, formspree) => {
-  await formspree.listProjects();
+  const listed = await formspree.listProjects();
+  return { json: () => listed, text: () => {} };
 });
 
 let credentialsFile: string;

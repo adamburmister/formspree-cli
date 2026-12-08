@@ -56,13 +56,6 @@ describe('a command that does what was asked', () => {
     expect(JSON.parse(output(console.log))).toEqual({ id: 'form_1' });
     expect(process.exitCode).toBe(1);
   });
-
-  it('prints nothing more when the command has said it all', async () => {
-    await outcome.run(() => undefined)({ json: true });
-
-    expect(console.log).not.toHaveBeenCalled();
-    expect(process.exitCode).toBeUndefined();
-  });
 });
 
 describe('a failure the CLI words itself', () => {

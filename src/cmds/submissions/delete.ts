@@ -4,7 +4,6 @@ import { withExamples } from '../../command.ts';
 import * as deletion from '../../deletion.ts';
 import * as forms from '../../forms.ts';
 import type { Formspree } from '../../formspree.ts';
-import * as log from '../../log.ts';
 import * as prompt from '../../prompt.ts';
 import * as submissions from '../../submissions.ts';
 import * as v1 from '../../v1.ts';
@@ -30,13 +29,10 @@ const builder = (yargs: Argv) =>
 
 type DeleteArgs = Args<typeof builder>;
 
+/** Asks which form the submission came to. Undefined when there are none. */
 const pickForm = async (formspree: Formspree): Promise<string | undefined> => {
   const listed = await formspree.listForms();
-
-  if (!listed.forms.length) {
-    log.meta('No forms, so no submissions to delete');
-    return undefined;
-  }
+  if (!listed.forms.length) return undefined;
 
   const form = await prompt.session((p) =>
     forms.pick(p, 'Form the submission came to', listed.forms),
@@ -56,7 +52,7 @@ const handler = v1.run((args: DeleteArgs, formspree) =>
     // The form first, unless --form names it, then its newest submissions.
     list: async () => {
       const form = args.form ?? (await pickForm(formspree));
-      if (!form) return undefined;
+      if (form === undefined) return 'No forms, so no submissions to delete';
 
       const listed = await formspree.listSubmissions({
         form,

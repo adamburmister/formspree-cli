@@ -25,8 +25,8 @@ export interface Deletable<C extends { id: string }, T extends Target> {
   find: Step;
   /** What a delete loses for good, said when nobody can confirm it. */
   lost: string;
-  /** What to pick from. Undefined when it has said why there's nothing. */
-  list(): Promise<readonly C[] | undefined>;
+  /** What to pick from, or why there's nothing to pick. */
+  list(): Promise<readonly C[] | string>;
   /** Asks which of `choices` is meant, with `message` as the question. */
   pick(p: Prompts, message: string, choices: readonly C[]): Promise<C>;
   /**
@@ -50,16 +50,22 @@ export interface Deletable<C extends { id: string }, T extends Target> {
 const capitalized = (noun: string): string =>
   noun.charAt(0).toUpperCase() + noun.slice(1);
 
-/** Lists and asks which to delete. Undefined when there's nothing to pick. */
+/**
+ * How a delete ends with nothing deleted. Only a person at a terminal gets
+ * here, because --json never asks, but the JSON would say the same.
+ */
+const nothing = (why: string): Result => ({
+  json: () => ({ deleted: null }),
+  text: () => log.meta(why),
+});
+
+/** Lists and asks which to delete. Resolves with why, if nothing can be. */
 const choose = async <C extends { id: string }, T extends Target>(
   resource: Deletable<C, T>,
-): Promise<T | undefined> => {
+): Promise<T | string> => {
   const choices = await resource.list();
-  if (!choices) return undefined;
-  if (!choices.length) {
-    log.meta(`No ${resource.noun}s to delete`);
-    return undefined;
-  }
+  if (typeof choices === 'string') return choices;
+  if (!choices.length) return `No ${resource.noun}s to delete`;
 
   const choice = await prompt.session((p) =>
     resource.pick(p, `${capitalized(resource.noun)} to delete`, choices),
@@ -84,15 +90,15 @@ const agreed = async <C extends { id: string }, T extends Target>(
 
 /**
  * Deletes the one with `id`, or with no id, one picked from a list. It asks
- * first unless --yes says not to. Where nobody can pick or answer, or
- * with --json, it refuses before any request. Resolves with what was deleted, or with
- * nothing when it has said why nothing was.
+ * first unless --yes says not to. Where nobody can pick or answer, or with
+ * --json, it refuses before any request. Resolves with what was deleted,
+ * or with why nothing was.
  */
 export const run = async <C extends { id: string }, T extends Target>(
   args: Mode & { yes?: boolean | undefined },
   id: string | undefined,
   resource: Deletable<C, T>,
-): Promise<Result | void> => {
+): Promise<Result> => {
   const { noun } = resource;
   // --json is for a program to read, so it never asks, even in a terminal.
   const asks = !args.json && prompt.interactive();
@@ -119,13 +125,12 @@ export const run = async <C extends { id: string }, T extends Target>(
 
   const target =
     id === undefined ? await choose(resource) : await resource.target(id);
-  if (!target) return;
+  if (typeof target === 'string') return nothing(target);
 
   if (args.yes) {
     resource.withYes?.(target);
   } else if (!(await agreed(resource, target))) {
-    log.meta('Nothing deleted');
-    return;
+    return nothing('Nothing deleted');
   }
 
   const more = await resource.delete(target);
