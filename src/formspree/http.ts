@@ -45,7 +45,8 @@ export interface ConnectOptions {
 const segment = (id: string): string => encodeURIComponent(id);
 
 const idempotencyHeaders = ({ idempotencyKey }: Idempotent = {}):
-  Record<string, string> | undefined =>
+  | Record<string, string>
+  | undefined =>
   idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
 
 const replayed = (response: ApiResponse): boolean =>
@@ -160,11 +161,11 @@ export const connect = ({
   return {
     listAccounts: () => body({ method: 'get', path: '/api/v1/accounts' }),
 
-    listProjects: ({ account } = {}) =>
+    listProjects: (query) =>
       body({
         method: 'get',
         path: '/api/v1/projects',
-        params: account ? { account_id: account } : undefined,
+        params: query?.account ? { account_id: query.account } : undefined,
       }),
     getProject: (id) =>
       body({ method: 'get', path: `/api/v1/projects/${segment(id)}` }),
@@ -180,11 +181,11 @@ export const connect = ({
     deleteProject: (id) =>
       none({ method: 'delete', path: `/api/v1/projects/${segment(id)}` }),
 
-    listForms: ({ project } = {}) =>
+    listForms: (query) =>
       body({
         method: 'get',
         path: '/api/v1/forms',
-        params: project ? { project_id: project } : undefined,
+        params: query?.project ? { project_id: query.project } : undefined,
       }),
     getForm: (id) =>
       body({ method: 'get', path: `/api/v1/forms/${segment(id)}` }),
