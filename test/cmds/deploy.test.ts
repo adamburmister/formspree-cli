@@ -23,6 +23,8 @@ beforeEach(() => {
   muteConsole();
   vi.stubEnv('MY_SECRET', 'pa$$w0rd');
   vi.stubEnv('API_KEY', '12345');
+  // The Next steps box as plain lines, through console.error.
+  vi.stubEnv('FORCE_COLOR', '0');
 });
 
 afterEach(() => {
