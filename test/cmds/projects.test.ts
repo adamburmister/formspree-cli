@@ -61,7 +61,7 @@ const createStep: NextStep = {
   step: 'create_form',
   title: 'Add a form to the project',
   actor: 'agent',
-  detail: "Send this project's id as project_id to add a form to it.",
+  detail: 'To add a form to this project, send its id as project_id.',
   operation: {
     id: 'createForm',
     method: 'POST',
@@ -153,10 +153,10 @@ describe('projects get', () => {
             next_steps: [
               {
                 step: 'list_resources',
-                title: 'List what this key can see',
+                title: 'List what this API key can use',
                 actor: 'agent',
                 detail:
-                  'GET /api/v1/projects and GET /api/v1/forms return every id you can use.',
+                  'GET /api/v1/projects and GET /api/v1/forms return every id that you can use.',
               },
             ],
           },
@@ -164,12 +164,21 @@ describe('projects get', () => {
       ),
     );
 
+    const { framed } = answerPrompts();
+
     await run(get, { project: 'proj_nope' });
 
     const shown = output(console.error);
     expect(shown).toContain('Nothing with that id exists');
     expect(shown).toContain('(404)');
-    // A step with no link is written for API callers, not CLI users.
+    // The routes in the step are said as the commands that call them.
+    expect(framed.map(({ message }) => message)).toEqual([
+      [
+        '- List the projects and forms that you can use',
+        '  formspree projects list',
+        '  formspree forms list',
+      ].join('\n'),
+    ]);
     expect(shown).not.toContain('GET /api/v1/projects');
     expect(process.exitCode).toBe(3);
   });
@@ -186,7 +195,7 @@ describe('projects get', () => {
               title: 'Ask the user for more access',
               actor: 'agent',
               detail:
-                "This token wasn't granted projects:read. Start the sign-in again asking for it, and the user approves it on the consent screen.",
+                'This token does not have projects:read. Start the sign-in again and ask for projects:read. The user then approves it on the consent screen.',
             },
           ],
         }),
@@ -205,8 +214,10 @@ describe('projects get', () => {
       {
         kind: 'box',
         title: 'Next steps',
-        message:
-          '- Log in again to approve the missing access: formspree login',
+        message: [
+          '- Log in again to approve the missing access',
+          '  formspree login',
+        ].join('\n'),
         stderr: true,
         guide: false,
       },
@@ -261,7 +272,10 @@ describe('projects create', () => {
       {
         kind: 'box',
         title: 'Next steps',
-        message: `- Add a form to it: formspree forms create --project ${id}`,
+        message: [
+          '- Add a form to the project',
+          `  formspree forms create --project ${id}`,
+        ].join('\n'),
         stderr: false,
         guide: false,
       },

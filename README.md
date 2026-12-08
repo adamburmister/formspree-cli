@@ -247,6 +247,20 @@ The fields have these meanings:
 - `retryable` is a boolean. If it is `true`, the same command can succeed later without changes.
 - If a step in `next_steps` is a command that you can run as it is, the step has a `command` field, for example `formspree login`. The field never repeats the command that you typed, so it never holds a key that you gave on the command line.
 
+A step that comes from the API has no `command` field. Its `actor` is `user` or `agent`. A `user` step is for a person and has a link to a page. An `agent` step names an API call. The CLI has a command for these `agent` steps:
+
+| Step               | Command                                              |
+| ------------------ | ---------------------------------------------------- |
+| `request_scope`    | `formspree login`                                    |
+| `list_resources`   | `formspree projects list` and `formspree forms list` |
+| `list_accounts`    | `formspree whoami`                                   |
+| `list_projects`    | `formspree projects list`                            |
+| `list_forms`       | `formspree forms list`                               |
+| `list_submissions` | `formspree submissions list <form>`                  |
+| `create_form`      | `formspree forms create --project <project>`         |
+
+In a terminal, the box of next steps shows each `user` step with its link. It shows each `agent` step in the table as its command. It does not show the other `agent` steps.
+
 ## Development
 
 The CLI is written in TypeScript, in `src/`. Node runs the TypeScript source directly, so you do not need a build step during development:

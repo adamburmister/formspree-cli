@@ -19,6 +19,7 @@
 - Add `open`, which opens the dashboard, a form's or project's page, or the docs in your browser. `--url` prints the link instead.
 - A command that needs a login and finds none offers to log in, in a terminal, then carries on.
 - When a login lacks the access a command needs, the error says to log in again with `formspree login`.
+- The box of next steps shows a step for you with its title, its detail, and its link. It shows a step for an agent as the CLI command that does it, for example `formspree projects list` after a project ID that is not valid.
 - Logging in opens the link in your browser as well as printing it. `login --no-browser` only prints it.
 - Refuse an option or command that the CLI does not know, instead of ignoring it.
 - Add `--json` to `whoami`, `logout`, `init`, `deploy`, and `forms add`.

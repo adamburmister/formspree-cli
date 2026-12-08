@@ -5,6 +5,7 @@ import * as forms from '../../forms.ts';
 import { optional } from '../../formspree.ts';
 import type { Created, Formspree } from '../../formspree.ts';
 import * as prompt from '../../prompt.ts';
+import * as steps from '../../steps.ts';
 import type { CreateFormBody, FormResponse } from '../../types.ts';
 import * as v1 from '../../v1.ts';
 
@@ -56,8 +57,7 @@ const show = (
     if (close) close();
     else console.log('');
     forms.embed(form);
-    // The snippet is how to wire the endpoint, so that step isn't repeated.
-    v1.nextSteps(next_steps, { rewrite: { wire_endpoint: null } });
+    steps.print(next_steps);
   });
 
 const handler = v1.run(async (args: CreateArgs, formspree) => {

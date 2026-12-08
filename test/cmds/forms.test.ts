@@ -67,16 +67,16 @@ const form: FormDetail = {
 };
 
 const VERIFY =
-  "Click the verification link we emailed to team@acme.example. You can resend it under Linked Emails in your account settings. Submissions aren't emailed to an address until it's verified.";
+  'Click the verification link that we sent to team@acme.example. To send the link again, go to Linked Emails in your account settings. We do not email submissions to an address until you verify it.';
 
 // What a create answers with, as the server's step registry words it.
 const nextSteps: NextStep[] = [
   {
     step: 'wire_endpoint',
-    title: 'Wire your form to its endpoint',
+    title: 'Connect your form to its endpoint',
     actor: 'agent',
     detail:
-      "Set your HTML form's action to submission_url and its method to POST, or POST JSON to it with Accept: application/json.",
+      "Set your HTML form's action to submission_url and its method to POST. Or, send JSON to submission_url in a POST request with Accept: application/json.",
   },
   {
     step: 'verify_email',
@@ -324,8 +324,13 @@ describe('forms create', () => {
     );
     // Off a set of questions, the note stands on its own.
     expect(details?.guide).toBe(false);
+    // The HTML above is the agent's step, so the box has the user's.
     expect(steps?.message).toBe(
-      [`- ${VERIFY}`, '  https://formspree.io/account'].join('\n'),
+      [
+        '- Verify the notification address',
+        `  ${VERIFY}`,
+        '  https://formspree.io/account',
+      ].join('\n'),
     );
     expect(process.exitCode).toBeUndefined();
   });
@@ -343,7 +348,8 @@ describe('forms create', () => {
     const shown = output(console.log).split('\n');
     expect(shown[0]).toBe(`✔ Form created: Contact form (${id})`);
     expect(shown).toContain('  Next steps:');
-    expect(shown).toContain(`  - ${VERIFY}`);
+    expect(shown).toContain('  - Verify the notification address');
+    expect(shown).toContain(`    ${VERIFY}`);
     expect(output(console.log)).toContain(`  Submit to  ${url}`);
   });
 
@@ -573,7 +579,8 @@ describe('forms create', () => {
         kind: 'box',
         title: 'Next steps',
         message: [
-          '- Compare plans and upgrade in the dashboard.',
+          '- Upgrade the plan',
+          '  Compare plans and upgrade in the dashboard.',
           '  https://formspree.io/plans',
         ].join('\n'),
         stderr: true,
@@ -584,7 +591,7 @@ describe('forms create', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it("leaves an agent's step out of an error", async () => {
+  it("says an error's agent step as the CLI command for it", async () => {
     formspree.fail(
       'createForm',
       new Refused(
@@ -593,9 +600,9 @@ describe('forms create', () => {
           next_steps: [
             {
               step: 'list_projects',
-              title: 'List the projects this key can see',
+              title: 'List the projects that this API key can use',
               actor: 'agent',
-              detail: 'The list has every id you can use.',
+              detail: 'The list shows every id that you can use.',
               operation: {
                 id: 'listProjects',
                 method: 'GET',
@@ -611,10 +618,21 @@ describe('forms create', () => {
 
     await run(create, { project: 'nope' });
 
-    // A step that is an API call is for whoever is calling the API.
+    // The step's API call is said as the command that makes it.
     expect(output(console.error)).toContain('is not a project id. (422)');
-    expect(framed).toEqual([]);
-    expect(output(console.error)).not.toContain('every id you can use');
+    expect(framed).toEqual([
+      {
+        kind: 'box',
+        title: 'Next steps',
+        message: [
+          '- List the projects that you can use',
+          '  formspree projects list',
+        ].join('\n'),
+        stderr: true,
+        guide: false,
+      },
+    ]);
+    expect(output(console.error)).not.toContain('every id that you can use');
     expect(output(console.error)).not.toContain('/api/v1/projects');
     expect(process.exitCode).toBe(1);
   });
