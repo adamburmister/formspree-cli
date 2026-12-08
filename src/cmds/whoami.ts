@@ -4,6 +4,7 @@ import * as accounts from '../accounts.ts';
 import type { Args, Command } from '../command.ts';
 import { withExamples } from '../command.ts';
 import * as credentials from '../credentials.ts';
+import * as layout from '../layout.ts';
 import * as log from '../log.ts';
 import * as oauth from '../oauth.ts';
 import * as runner from '../runner.ts';
@@ -25,7 +26,7 @@ const handler = runner.run(
             ? `Using an API key for ${endpoint}`
             : `Logged in to ${endpoint}`,
         );
-        log.block(
+        layout.block(
           listed.accounts.map(
             (account) =>
               `${accounts.name(account)} ${chalk.gray(`(${account.kind}, ${account.id})`)}`,

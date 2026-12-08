@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import chalk from 'chalk';
+import type { Print } from './log.ts';
 
 type Cell = string | readonly string[] | null | undefined | false;
 
@@ -45,6 +46,16 @@ export const columns = (
     row.map((cell, i) => pad(cell, i, i === row.length - 1)).join('  ');
 
   return [chalk.gray(line(headers)), ...cells.map(line)];
+};
+
+/** Prints lines indented under a blank line, with a blank line after. */
+export const block = (
+  lines: readonly string[],
+  print: Print = console.log,
+): void => {
+  print('');
+  for (const line of lines) print(`  ${line}`);
+  print('');
 };
 
 /** Prints label and value pairs as a table, indented, then a blank line. */

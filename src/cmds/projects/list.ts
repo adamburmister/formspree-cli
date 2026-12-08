@@ -1,6 +1,7 @@
 import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
+import * as layout from '../../layout.ts';
 import * as log from '../../log.ts';
 import * as projects from '../../projects.ts';
 import * as runner from '../../runner.ts';
@@ -22,7 +23,7 @@ const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
         return;
       }
 
-      log.block(listed.projects.map(projects.line));
+      layout.block(listed.projects.map(projects.line));
     },
   };
 });

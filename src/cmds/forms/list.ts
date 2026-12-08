@@ -24,7 +24,7 @@ const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
         return;
       }
 
-      log.block(
+      layout.block(
         layout.columns(
           ['Name', 'ID', 'Form POST URL', 'Project'],
           listed.forms.map((form) => [
