@@ -27,6 +27,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "node src/cli.ts",
     "format": "prettier --write .",
+    "openapi": "node scripts/openapi.ts",
     "prepack": "npm run build",
     "prepare": "husky || true",
     "release": "np",

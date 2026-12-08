@@ -1,0 +1,4465 @@
+{
+  "components": {
+    "schemas": {
+      "Account": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^acct_[0-9a-f]{20}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/AccountLinks"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "links"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
+      "AccountEmails": {
+        "additionalProperties": false,
+        "properties": {
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "verified": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verified",
+            "type": "array"
+          }
+        },
+        "required": [
+          "verified",
+          "pending"
+        ],
+        "title": "AccountEmails",
+        "type": "object"
+      },
+      "AccountLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "projects": {
+            "title": "Projects",
+            "type": "string"
+          },
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "projects"
+        ],
+        "title": "AccountLinks",
+        "type": "object"
+      },
+      "AccountResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CurrentAccount"
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "title": "AccountResponse",
+        "type": "object"
+      },
+      "AccountsLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self"
+        ],
+        "title": "AccountsLinks",
+        "type": "object"
+      },
+      "AccountsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/AccountsLinks"
+          }
+        },
+        "required": [
+          "accounts",
+          "links"
+        ],
+        "title": "AccountsResponse",
+        "type": "object"
+      },
+      "AppAction": {
+        "additionalProperties": false,
+        "description": "An app the user connects in the dashboard: credentials never go\nthrough the API.",
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in formspree.json; ignored.",
+            "title": "Type"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "title": "AppAction",
+        "type": "object"
+      },
+      "AutoresponseAction": {
+        "additionalProperties": false,
+        "properties": {
+          "fromName": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Fromname",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tmpl_ id of an autoresponse template in the form's project, as listTemplates returns it. null detaches the one attached. Left out, the form keeps the one it has.",
+            "title": "Template Id"
+          },
+          "type": {
+            "const": "autoresponse",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "fromName",
+          "subject",
+          "message"
+        ],
+        "title": "AutoresponseAction",
+        "type": "object"
+      },
+      "Captcha": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "recaptcha",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Captcha",
+        "type": "object"
+      },
+      "CreateExport": {
+        "additionalProperties": false,
+        "properties": {
+          "form_id": {
+            "description": "A form_ id, or the form's hashid.",
+            "title": "Form Id",
+            "type": "string"
+          },
+          "format": {
+            "default": "json",
+            "description": "The file to make.",
+            "enum": [
+              "csv",
+              "json"
+            ],
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_id"
+        ],
+        "title": "CreateExport",
+        "type": "object"
+      },
+      "CreateForm": {
+        "additionalProperties": false,
+        "description": "Lands in project_id, or the project named `project` (made if missing,\nwhich needs projects:write), or the account's Default Project.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account to create it on, when there's no project_id and the key covers several. An acct_ id, or the account's bare public_id.",
+            "title": "Account Id"
+          },
+          "actions": {
+            "anyOf": [
+              {
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/EmailAction"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WebhookAction"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AutoresponseAction"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AppAction"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions"
+          },
+          "captcha": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Captcha"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null turns reCAPTCHA off."
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[a-zA-Z0-9]": {
+                    "$ref": "#/components/schemas/FieldRules"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 255
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9-_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For /p/<project_id>/f/<key>.",
+            "title": "Key"
+          },
+          "name": {
+            "default": "New Form",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A project's name.",
+            "title": "Project"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A proj_ id, or the project's bare number.",
+            "title": "Project Id"
+          },
+          "redirect": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to send people after.",
+            "title": "Redirect"
+          }
+        },
+        "title": "CreateForm",
+        "type": "object"
+      },
+      "CreateProject": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed only when this key covers several accounts. An acct_ id, or the account's bare public_id.",
+            "title": "Account Id"
+          },
+          "name": {
+            "default": "New Project",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "CreateProject",
+        "type": "object"
+      },
+      "CreateTemplate": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The email's HTML, as a Mustache template. A submission template can use each form field by its name, {{#_fields}}{{_name}}: {{_value}}{{/_fields}} to list them all, {{_time}}, {{_host}} and {{_unsubscribe}}. An autoresponse template can use {{autoresponse_message}}, {{_time}} and {{_host}}, and the submission's fields only when the project has a verified sending domain.",
+            "title": "Body"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A submission template's sender name. An autoresponse is sent with its action's own fromName.",
+            "title": "From Name"
+          },
+          "name": {
+            "default": "New Template",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CSS, inlined into the HTML when the email is sent.",
+            "title": "Style"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A submission template's subject. An autoresponse is sent with its action's own subject.",
+            "title": "Subject"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plain-text part, a Mustache template with the same variables as body. Without it the plain-text part carries none of the email's content.",
+            "title": "Text"
+          },
+          "type": {
+            "enum": [
+              "submission",
+              "autoresponse"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "CreateTemplate",
+        "type": "object"
+      },
+      "CurrentAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "emails": {
+            "$ref": "#/components/schemas/AccountEmails"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "form_count": {
+            "title": "Form Count",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An analytics id, not the account's id.",
+            "title": "Id"
+          },
+          "invoice_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Address"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "team"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "monthly_submissions": {
+            "title": "Monthly Submissions",
+            "type": "integer"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "registered_on": {
+            "description": "Legacy OAuth tokens get it as 04:20 AM UTC - 13 October 2026.",
+            "examples": [
+              "2026-10-13T04:20:11Z"
+            ],
+            "title": "Registered On",
+            "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "first_name",
+          "last_name",
+          "team_name",
+          "email",
+          "plan",
+          "registered_on",
+          "invoice_address",
+          "emails",
+          "form_count",
+          "monthly_submissions"
+        ],
+        "title": "CurrentAccount",
+        "type": "object"
+      },
+      "EmailAction": {
+        "additionalProperties": false,
+        "properties": {
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tmpl_ id of a submission template in the form's project, as listTemplates returns it. null detaches the one attached. Left out, the form keeps the one it has.",
+            "title": "Template Id"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "description": "One address, or several.",
+            "title": "To"
+          },
+          "type": {
+            "const": "email",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "to"
+        ],
+        "title": "EmailAction",
+        "type": "object"
+      },
+      "Export": {
+        "additionalProperties": false,
+        "properties": {
+          "form_id": {
+            "pattern": "^form_[0123456789abcdefghjkmnpqrstvwxyz]{13}$",
+            "title": "Form Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/ExportLinks"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "completed",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file, once completed. The link works for an hour; ask again for a new one.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "form_id",
+          "status",
+          "url",
+          "links"
+        ],
+        "title": "Export",
+        "type": "object"
+      },
+      "ExportLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "self": {
+            "description": "Where to check on this export.",
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "form"
+        ],
+        "title": "ExportLinks",
+        "type": "object"
+      },
+      "ExportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "export": {
+            "$ref": "#/components/schemas/Export"
+          }
+        },
+        "required": [
+          "export"
+        ],
+        "title": "ExportResponse",
+        "type": "object"
+      },
+      "FieldError": {
+        "properties": {
+          "allowed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "description": "Dotted, e.g. actions.0.to; empty for the whole body.",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "message"
+        ],
+        "title": "FieldError",
+        "type": "object"
+      },
+      "FieldRules": {
+        "additionalProperties": false,
+        "properties": {
+          "accept": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MIME types, like image/* or application/pdf. File extensions like .pdf aren't matched.",
+            "title": "Accept"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "maxlength": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxlength"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "minlength": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minlength"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "text",
+                  "email",
+                  "numeric",
+                  "datetime-local",
+                  "url",
+                  "file"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "title": "FieldRules",
+        "type": "object"
+      },
+      "Form": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "The account it belongs to: an acct_ id, or the bare public_id for partner OAuth tokens.",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legacy OAuth tokens get it as Tue, 13 Oct 2026 04:20:11 GMT.",
+            "examples": [
+              "2026-10-13T04:20:11Z"
+            ],
+            "title": "Created At"
+          },
+          "emails": {
+            "description": "Missing from the POST /forms response.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "hashid": {
+            "title": "Hashid",
+            "type": "string"
+          },
+          "id": {
+            "description": "The form's id. A path's form_id takes it, or the hashid. Not sent to partner OAuth tokens.",
+            "pattern": "^form_[0123456789abcdefghjkmnpqrstvwxyz]{13}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "links": {
+            "$ref": "#/components/schemas/FormLinks",
+            "description": "Not sent to legacy OAuth tokens.",
+            "title": "Links"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legacy OAuth tokens only. An email action's status says whether its addresses are verified.",
+            "title": "Verified"
+          }
+        },
+        "required": [
+          "account_id",
+          "name",
+          "project_id",
+          "hashid",
+          "url",
+          "key",
+          "created_at"
+        ],
+        "title": "Form",
+        "type": "object"
+      },
+      "FormAction": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "fromName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Autoresponse actions. The default when none is set.",
+            "title": "Fromname"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Autoresponse actions.",
+            "title": "Message"
+          },
+          "status": {
+            "description": "disabled: turned off in the dashboard. pending_verification: an address in `to` isn't verified yet. needs_connection: the user connects the app in the dashboard. upgrade_required: the account's plan doesn't run it. Response only: leave it out when you send an action back.",
+            "enum": [
+              "active",
+              "disabled",
+              "pending_verification",
+              "needs_connection",
+              "upgrade_required"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Autoresponse actions. The default when none is set.",
+            "title": "Subject"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email and autoresponse actions: the tmpl_ id of the email template attached, or null.",
+            "title": "Template Id"
+          },
+          "to": {
+            "description": "Email actions.",
+            "items": {
+              "type": "string"
+            },
+            "title": "To",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "FormAction",
+        "type": "object"
+      },
+      "FormCaptcha": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "description": "The provider in use. Only recaptcha can be set here; the others come with the user's own keys, set in the dashboard.",
+            "enum": [
+              "recaptcha",
+              "hcaptcha",
+              "turnstile"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "FormCaptcha",
+        "type": "object"
+      },
+      "FormDetail": {
+        "additionalProperties": false,
+        "description": "A form as GET, PATCH and an account key's create return it.",
+        "properties": {
+          "account_id": {
+            "description": "The account it belongs to: an acct_ id, or the bare public_id for partner OAuth tokens.",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/FormAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "captcha": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormCaptcha"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legacy OAuth tokens get it as Tue, 13 Oct 2026 04:20:11 GMT.",
+            "examples": [
+              "2026-10-13T04:20:11Z"
+            ],
+            "title": "Created At"
+          },
+          "emails": {
+            "description": "Missing from the POST /forms response.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "fields": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "hashid": {
+            "title": "Hashid",
+            "type": "string"
+          },
+          "id": {
+            "description": "The form's id. A path's form_id takes it, or the hashid. Not sent to partner OAuth tokens.",
+            "pattern": "^form_[0123456789abcdefghjkmnpqrstvwxyz]{13}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "links": {
+            "$ref": "#/components/schemas/FormLinks",
+            "description": "Not sent to legacy OAuth tokens.",
+            "title": "Links"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "submission_url": {
+            "title": "Submission Url",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legacy OAuth tokens only. An email action's status says whether its addresses are verified.",
+            "title": "Verified"
+          }
+        },
+        "required": [
+          "account_id",
+          "name",
+          "project_id",
+          "hashid",
+          "url",
+          "key",
+          "created_at"
+        ],
+        "title": "FormDetail",
+        "type": "object"
+      },
+      "FormLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "dashboard": {
+            "title": "Dashboard",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "self": {
+            "title": "Self",
+            "type": "string"
+          },
+          "submissions": {
+            "title": "Submissions",
+            "type": "string"
+          },
+          "validate": {
+            "title": "Validate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "project",
+          "submissions",
+          "dashboard"
+        ],
+        "title": "FormLinks",
+        "type": "object"
+      },
+      "FormResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/FormDetail"
+          },
+          "next_steps": {
+            "description": "On a create or a PATCH.",
+            "items": {
+              "$ref": "#/components/schemas/NextStep"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "form"
+        ],
+        "title": "FormResponse",
+        "type": "object"
+      },
+      "FormsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "forms": {
+            "items": {
+              "$ref": "#/components/schemas/Form"
+            },
+            "title": "Forms",
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/ListLinks",
+            "description": "Not sent to legacy OAuth tokens.",
+            "title": "Links"
+          },
+          "total_count": {
+            "description": "The number of items in the list. Not sent to legacy OAuth tokens.",
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "forms"
+        ],
+        "title": "FormsResponse",
+        "type": "object"
+      },
+      "IndexLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "api_catalog": {
+            "title": "Api Catalog",
+            "type": "string"
+          },
+          "docs": {
+            "title": "Docs",
+            "type": "string"
+          },
+          "mcp": {
+            "title": "Mcp",
+            "type": "string"
+          },
+          "openapi": {
+            "title": "Openapi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "openapi",
+          "api_catalog",
+          "docs",
+          "mcp"
+        ],
+        "title": "IndexLinks",
+        "type": "object"
+      },
+      "IndexOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation_id",
+          "method",
+          "path",
+          "summary",
+          "href"
+        ],
+        "title": "IndexOperation",
+        "type": "object"
+      },
+      "IndexResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/IndexLinks"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/IndexOperation"
+            },
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "links",
+          "operations"
+        ],
+        "title": "IndexResponse",
+        "type": "object"
+      },
+      "LegacyError": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "code"
+        ],
+        "title": "LegacyError",
+        "type": "object"
+      },
+      "ListLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self"
+        ],
+        "title": "ListLinks",
+        "type": "object"
+      },
+      "NextStep": {
+        "additionalProperties": false,
+        "description": "Something left to do, and who does it: the agent or its user.",
+        "properties": {
+          "actor": {
+            "enum": [
+              "agent",
+              "user"
+            ],
+            "title": "Actor",
+            "type": "string"
+          },
+          "detail": {
+            "minLength": 1,
+            "title": "Detail",
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/StepOperation",
+            "title": "Operation"
+          },
+          "step": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "title",
+          "actor",
+          "detail"
+        ],
+        "title": "NextStep",
+        "type": "object"
+      },
+      "OneAccountResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "title": "OneAccountResponse",
+        "type": "object"
+      },
+      "OpenApiDocument": {
+        "description": "An OpenAPI 3.1 document.",
+        "properties": {
+          "info": {
+            "additionalProperties": true,
+            "title": "Info",
+            "type": "object"
+          },
+          "openapi": {
+            "title": "Openapi",
+            "type": "string"
+          },
+          "paths": {
+            "additionalProperties": true,
+            "title": "Paths",
+            "type": "object"
+          }
+        },
+        "required": [
+          "openapi",
+          "info",
+          "paths"
+        ],
+        "title": "OpenApiDocument",
+        "type": "object"
+      },
+      "PreviewTemplate": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The email's HTML, as a Mustache template. A submission template can use each form field by its name, {{#_fields}}{{_name}}: {{_value}}{{/_fields}} to list them all, {{_time}}, {{_host}} and {{_unsubscribe}}. An autoresponse template can use {{autoresponse_message}}, {{_time}} and {{_host}}, and the submission's fields only when the project has a verified sending domain.",
+            "title": "Body"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A submission template's sender name. An autoresponse is sent with its action's own fromName.",
+            "title": "From Name"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CSS, inlined into the HTML when the email is sent.",
+            "title": "Style"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A submission template's subject. An autoresponse is sent with its action's own subject.",
+            "title": "Subject"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plain-text part, a Mustache template with the same variables as body. Without it the plain-text part carries none of the email's content.",
+            "title": "Text"
+          },
+          "type": {
+            "enum": [
+              "submission",
+              "autoresponse"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "PreviewTemplate",
+        "type": "object"
+      },
+      "Problem": {
+        "description": "An RFC 9457 problem. `ok` and `error` stay until the Vercel integration\nreads problems.",
+        "properties": {
+          "accounts": {
+            "description": "account-required: the accounts to choose from.",
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/LegacyError"
+              }
+            ],
+            "title": "Error"
+          },
+          "errors": {
+            "description": "invalid-request: what to fix.",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "example": {
+            "additionalProperties": true,
+            "description": "invalid-request: a body the route accepts.",
+            "title": "Example",
+            "type": "object"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "next_steps": {
+            "items": {
+              "$ref": "#/components/schemas/NextStep"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          },
+          "ok": {
+            "const": false,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "owner_action_required": {
+            "title": "Owner Action Required",
+            "type": "boolean"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "category",
+          "retryable",
+          "owner_action_required",
+          "ok",
+          "error"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "Project": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "The account it belongs to: an acct_ id, or the bare public_id for partner OAuth tokens.",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "apikey": {
+            "description": "The deploy key. Partner OAuth tokens only.",
+            "title": "Apikey",
+            "type": "string"
+          },
+          "connections": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connections"
+          },
+          "domain_whitelist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Whitelist"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "cli",
+              "dashboard"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/ProjectLinks",
+            "description": "Not sent to legacy OAuth tokens.",
+            "title": "Links"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "kind",
+          "name",
+          "timezone",
+          "domain_whitelist",
+          "connections"
+        ],
+        "title": "Project",
+        "type": "object"
+      },
+      "ProjectLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "dashboard": {
+            "title": "Dashboard",
+            "type": "string"
+          },
+          "forms": {
+            "title": "Forms",
+            "type": "string"
+          },
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "account",
+          "forms",
+          "dashboard"
+        ],
+        "title": "ProjectLinks",
+        "type": "object"
+      },
+      "ProjectResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "next_steps": {
+            "description": "On a create by an account key.",
+            "items": {
+              "$ref": "#/components/schemas/NextStep"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          },
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "title": "ProjectResponse",
+        "type": "object"
+      },
+      "ProjectsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CurrentAccount",
+            "description": "With ?include_account.",
+            "title": "Account"
+          },
+          "links": {
+            "$ref": "#/components/schemas/ListLinks",
+            "description": "Not sent to legacy OAuth tokens.",
+            "title": "Links"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "total_count": {
+            "description": "The number of items in the list. Not sent to legacy OAuth tokens.",
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "title": "ProjectsResponse",
+        "type": "object"
+      },
+      "StepOperation": {
+        "additionalProperties": false,
+        "description": "The one API call an agent's step is.",
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "description": "The route's operationId, which is also its MCP tool's name. Left off for a route outside the /api/v1 documents.",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "href"
+        ],
+        "title": "StepOperation",
+        "type": "object"
+      },
+      "Submission": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "examples": [
+              "2026-10-13T05:02:17Z"
+            ],
+            "title": "Created At",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "description": "The field values. Left out with exclude=content.",
+            "title": "Fields",
+            "type": "object"
+          },
+          "form_id": {
+            "pattern": "^form_[0123456789abcdefghjkmnpqrstvwxyz]{13}$",
+            "title": "Form Id",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^sub_[0-9a-hjkmnp-tv-z]{13}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/SubmissionLinks"
+          }
+        },
+        "required": [
+          "id",
+          "form_id",
+          "created_at",
+          "links"
+        ],
+        "title": "Submission",
+        "type": "object"
+      },
+      "SubmissionError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message",
+          "code"
+        ],
+        "title": "SubmissionError",
+        "type": "object"
+      },
+      "SubmissionLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "form"
+        ],
+        "title": "SubmissionLinks",
+        "type": "object"
+      },
+      "SubmissionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "submission": {
+            "$ref": "#/components/schemas/Submission"
+          }
+        },
+        "required": [
+          "submission"
+        ],
+        "title": "SubmissionResponse",
+        "type": "object"
+      },
+      "SubmissionsLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "next": {
+            "description": "While has_more.",
+            "title": "Next",
+            "type": "string"
+          },
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "form"
+        ],
+        "title": "SubmissionsLinks",
+        "type": "object"
+      },
+      "SubmissionsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "links": {
+            "$ref": "#/components/schemas/SubmissionsLinks"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it, unchanged, as cursor for the next page. It carries total_count and the window to that page. null on the last one.",
+            "title": "Next Cursor"
+          },
+          "submissions": {
+            "items": {
+              "$ref": "#/components/schemas/Submission"
+            },
+            "title": "Submissions",
+            "type": "array"
+          },
+          "total_count": {
+            "description": "The number of submissions in the whole list, not only this page. The first page, the one without a cursor, counts them, and every page after it repeats that count: it doesn't change while you page.",
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "submissions",
+          "total_count",
+          "has_more",
+          "next_cursor",
+          "links"
+        ],
+        "title": "SubmissionsResponse",
+        "type": "object"
+      },
+      "Template": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/TemplateLinks"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "type": {
+            "enum": [
+              "submission",
+              "autoresponse"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "type",
+          "subject",
+          "from_name",
+          "links",
+          "body",
+          "style",
+          "text"
+        ],
+        "title": "Template",
+        "type": "object"
+      },
+      "TemplateLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "self": {
+            "title": "Self",
+            "type": "string"
+          }
+        },
+        "required": [
+          "self",
+          "project"
+        ],
+        "title": "TemplateLinks",
+        "type": "object"
+      },
+      "TemplatePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Name"
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "html",
+          "subject",
+          "from_name",
+          "text"
+        ],
+        "title": "TemplatePreview",
+        "type": "object"
+      },
+      "TemplateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "next_steps": {
+            "description": "On a create.",
+            "items": {
+              "$ref": "#/components/schemas/NextStep"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          },
+          "template": {
+            "$ref": "#/components/schemas/Template"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "TemplateResponse",
+        "type": "object"
+      },
+      "TemplateSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/TemplateLinks"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "type": {
+            "enum": [
+              "submission",
+              "autoresponse"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "type",
+          "subject",
+          "from_name",
+          "links"
+        ],
+        "title": "TemplateSummary",
+        "type": "object"
+      },
+      "TemplatesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/ListLinks"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSummary"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates",
+          "links"
+        ],
+        "title": "TemplatesResponse",
+        "type": "object"
+      },
+      "UpdateForm": {
+        "additionalProperties": false,
+        "description": "The formspree.json form schema, plus redirect. Only what's sent\nchanges: fields and actions are added or replaced by name and kind, never\nremoved.",
+        "properties": {
+          "actions": {
+            "anyOf": [
+              {
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/EmailAction"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WebhookAction"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AutoresponseAction"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AppAction"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions"
+          },
+          "captcha": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Captcha"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null turns reCAPTCHA off."
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[a-zA-Z0-9]": {
+                    "$ref": "#/components/schemas/FieldRules"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 255
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9-_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For /p/<project_id>/f/<key>.",
+            "title": "Key"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "redirect": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to send people after.",
+            "title": "Redirect"
+          }
+        },
+        "title": "UpdateForm",
+        "type": "object"
+      },
+      "UpdateProject": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "UpdateProject",
+        "type": "object"
+      },
+      "UpdateTemplate": {
+        "additionalProperties": false,
+        "description": "Only what's sent changes, and null clears a field (a name stays). A\ntemplate's type is fixed once it's created.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The email's HTML, as a Mustache template. A submission template can use each form field by its name, {{#_fields}}{{_name}}: {{_value}}{{/_fields}} to list them all, {{_time}}, {{_host}} and {{_unsubscribe}}. An autoresponse template can use {{autoresponse_message}}, {{_time}} and {{_host}}, and the submission's fields only when the project has a verified sending domain.",
+            "title": "Body"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A submission template's sender name. An autoresponse is sent with its action's own fromName.",
+            "title": "From Name"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CSS, inlined into the HTML when the email is sent.",
+            "title": "Style"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A submission template's subject. An autoresponse is sent with its action's own subject.",
+            "title": "Subject"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plain-text part, a Mustache template with the same variables as body. Without it the plain-text part carries none of the email's content.",
+            "title": "Text"
+          }
+        },
+        "title": "UpdateTemplate",
+        "type": "object"
+      },
+      "ValidationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "errors"
+        ],
+        "title": "ValidationResult",
+        "type": "object"
+      },
+      "WebhookAction": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "webhook",
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "url"
+        ],
+        "title": "WebhookAction",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "description": "An account key (fsk_...), made on the API tab of the account settings.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Formspree API",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "links": {
+                    "api_catalog": "https://formspree.io/.well-known/api-catalog",
+                    "docs": "https://formspree.io/llms.txt",
+                    "mcp": "https://formspree.io/mcp",
+                    "openapi": "https://formspree.io/api/v1/openapi.json"
+                  },
+                  "operations": [
+                    {
+                      "href": "https://formspree.io/api/v1/accounts",
+                      "method": "GET",
+                      "operation_id": "listAccounts",
+                      "path": "/api/v1/accounts",
+                      "summary": "List the accounts this key can use"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/IndexResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "security": [],
+        "summary": "List every operation, with links to the OpenAPI document",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    },
+    "/account": {
+      "get": {
+        "operationId": "getAccount",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "schema": {
+              "description": "Which account, when the key covers several. An acct_ id, or the account's bare public_id.",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "account": {
+                    "email": "adam@example.com",
+                    "emails": {
+                      "pending": [],
+                      "verified": [
+                        "adam@example.com"
+                      ]
+                    },
+                    "first_name": "Adam",
+                    "form_count": 3,
+                    "id": "a1b2c3d4e5f6a7b8c9d0",
+                    "invoice_address": null,
+                    "kind": "user",
+                    "last_name": null,
+                    "monthly_submissions": 12,
+                    "plan": "v1_free",
+                    "registered_on": "2026-10-13T04:20:11Z",
+                    "team_name": null
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get the account this key acts on",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    },
+    "/accounts": {
+      "get": {
+        "operationId": "listAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "accounts": [
+                    {
+                      "id": "acct_7d3f9a2c8e1b4f6a0c55",
+                      "kind": "team",
+                      "links": {
+                        "projects": "https://formspree.io/api/v1/projects?account_id=acct_7d3f9a2c8e1b4f6a0c55",
+                        "self": "https://formspree.io/api/v1/accounts/acct_7d3f9a2c8e1b4f6a0c55"
+                      },
+                      "name": "Acme Agency"
+                    }
+                  ],
+                  "links": {
+                    "self": "https://formspree.io/api/v1/accounts"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "List the accounts this key can use",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    },
+    "/accounts/{account_id}": {
+      "get": {
+        "operationId": "getAccountById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "account": {
+                    "id": "acct_7d3f9a2c8e1b4f6a0c55",
+                    "kind": "team",
+                    "links": {
+                      "projects": "https://formspree.io/api/v1/projects?account_id=acct_7d3f9a2c8e1b4f6a0c55",
+                      "self": "https://formspree.io/api/v1/accounts/acct_7d3f9a2c8e1b4f6a0c55"
+                    },
+                    "name": "Acme Agency"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/OneAccountResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get one of the accounts this key can use",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    },
+    "/exports": {
+      "post": {
+        "operationId": "exportSubmissions",
+        "parameters": [
+          {
+            "description": "A retry with the same key and body within 24 hours returns the first response and creates nothing.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "export": {
+                    "form_id": "form_2pn3z4prqzza1",
+                    "id": "xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80",
+                    "links": {
+                      "form": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                      "self": "https://formspree.io/api/v1/exports/xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80"
+                    },
+                    "status": "pending",
+                    "url": null
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start an export of a form's submissions to a file",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/exports/{export_id}": {
+      "get": {
+        "operationId": "getExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "export": {
+                    "form_id": "form_2pn3z4prqzza1",
+                    "id": "xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80",
+                    "links": {
+                      "form": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                      "self": "https://formspree.io/api/v1/exports/xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80"
+                    },
+                    "status": "completed",
+                    "url": "https://formspree-exports.s3.amazonaws.com/xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80/formspree_xyzabcde_export.csv"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Check on an export, and get its download link once it's done",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    },
+    "/forms": {
+      "get": {
+        "operationId": "listForms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "description": "Only this project's forms. A proj_ id, or the project's bare number.",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "schema": {
+              "description": "Only this account's forms. An acct_ id, or the account's bare public_id.",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "forms": [
+                    {
+                      "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                      "created_at": "2026-10-13T04:20:11Z",
+                      "emails": [
+                        "team@acme.example"
+                      ],
+                      "hashid": "xyzabcde",
+                      "id": "form_2pn3z4prqzza1",
+                      "key": null,
+                      "links": {
+                        "dashboard": "https://formspree.io/forms/xyzabcde",
+                        "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                        "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                        "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                        "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
+                      },
+                      "name": "Contact form",
+                      "project_id": "proj_2pn3r0jq7zz0t",
+                      "url": "https://formspree.io/f/xyzabcde"
+                    }
+                  ],
+                  "links": {
+                    "self": "https://formspree.io/api/v1/forms"
+                  },
+                  "total_count": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FormsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "List forms",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      },
+      "post": {
+        "operationId": "createForm",
+        "parameters": [
+          {
+            "description": "A retry with the same key and body within 24 hours returns the first response and creates nothing.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "form": {
+                    "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                    "actions": [
+                      {
+                        "status": "pending_verification",
+                        "template_id": null,
+                        "to": [
+                          "team@acme.example"
+                        ],
+                        "type": "email"
+                      },
+                      {
+                        "app": "mailchimp",
+                        "status": "needs_connection"
+                      }
+                    ],
+                    "captcha": null,
+                    "created_at": "2026-10-13T04:20:11Z",
+                    "emails": [
+                      "team@acme.example"
+                    ],
+                    "fields": {
+                      "email": {
+                        "required": true,
+                        "type": "email"
+                      }
+                    },
+                    "hashid": "xyzabcde",
+                    "id": "form_2pn3z4prqzza1",
+                    "key": null,
+                    "links": {
+                      "dashboard": "https://formspree.io/forms/xyzabcde",
+                      "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                      "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                      "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
+                    },
+                    "name": "Contact form",
+                    "project_id": "proj_2pn3r0jq7zz0t",
+                    "submission_url": "https://formspree.io/f/xyzabcde",
+                    "url": "https://formspree.io/f/xyzabcde"
+                  },
+                  "next_steps": [
+                    {
+                      "actor": "agent",
+                      "detail": "Set your HTML form's action to submission_url and its method to POST. Or, send JSON to submission_url in a POST request with Accept: application/json.",
+                      "step": "wire_endpoint",
+                      "title": "Connect your form to its endpoint"
+                    },
+                    {
+                      "actor": "user",
+                      "detail": "Click the verification link that we sent to team@acme.example. To send the link again, go to Linked Emails in your account settings. We do not email submissions to an address until you verify it.",
+                      "step": "verify_email",
+                      "title": "Verify the notification address",
+                      "url": "https://formspree.io/account"
+                    },
+                    {
+                      "actor": "user",
+                      "detail": "Connect mailchimp in the dashboard. Until you do, we do not send submissions to those apps.",
+                      "step": "connect_actions",
+                      "title": "Connect the apps",
+                      "url": "https://formspree.io/forms/xyzabcde/finish-setup"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FormResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Create a form",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/forms/{form_id}": {
+      "delete": {
+        "operationId": "deleteForm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Delete a form and its submissions",
+        "x-mcp-annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      },
+      "get": {
+        "operationId": "getForm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "form": {
+                    "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                    "actions": [
+                      {
+                        "status": "pending_verification",
+                        "template_id": null,
+                        "to": [
+                          "team@acme.example"
+                        ],
+                        "type": "email"
+                      },
+                      {
+                        "app": "mailchimp",
+                        "status": "needs_connection"
+                      }
+                    ],
+                    "captcha": null,
+                    "created_at": "2026-10-13T04:20:11Z",
+                    "emails": [
+                      "team@acme.example"
+                    ],
+                    "fields": {
+                      "email": {
+                        "required": true,
+                        "type": "email"
+                      }
+                    },
+                    "hashid": "xyzabcde",
+                    "id": "form_2pn3z4prqzza1",
+                    "key": null,
+                    "links": {
+                      "dashboard": "https://formspree.io/forms/xyzabcde",
+                      "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                      "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                      "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
+                    },
+                    "name": "Contact form",
+                    "project_id": "proj_2pn3r0jq7zz0t",
+                    "submission_url": "https://formspree.io/f/xyzabcde",
+                    "url": "https://formspree.io/f/xyzabcde"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FormResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get a form, by its form_ id or its hashid",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      },
+      "patch": {
+        "operationId": "updateForm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "form": {
+                    "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                    "actions": [
+                      {
+                        "status": "pending_verification",
+                        "template_id": null,
+                        "to": [
+                          "team@acme.example"
+                        ],
+                        "type": "email"
+                      },
+                      {
+                        "app": "mailchimp",
+                        "status": "needs_connection"
+                      }
+                    ],
+                    "captcha": null,
+                    "created_at": "2026-10-13T04:20:11Z",
+                    "emails": [
+                      "team@acme.example"
+                    ],
+                    "fields": {
+                      "email": {
+                        "required": true,
+                        "type": "email"
+                      }
+                    },
+                    "hashid": "xyzabcde",
+                    "id": "form_2pn3z4prqzza1",
+                    "key": null,
+                    "links": {
+                      "dashboard": "https://formspree.io/forms/xyzabcde",
+                      "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                      "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                      "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
+                    },
+                    "name": "Contact form",
+                    "project_id": "proj_2pn3r0jq7zz0t",
+                    "submission_url": "https://formspree.io/f/xyzabcde",
+                    "url": "https://formspree.io/f/xyzabcde"
+                  },
+                  "next_steps": [
+                    {
+                      "actor": "agent",
+                      "detail": "Set your HTML form's action to submission_url and its method to POST. Or, send JSON to submission_url in a POST request with Accept: application/json.",
+                      "step": "wire_endpoint",
+                      "title": "Connect your form to its endpoint"
+                    },
+                    {
+                      "actor": "user",
+                      "detail": "Click the verification link that we sent to team@acme.example. To send the link again, go to Linked Emails in your account settings. We do not email submissions to an address until you verify it.",
+                      "step": "verify_email",
+                      "title": "Verify the notification address",
+                      "url": "https://formspree.io/account"
+                    },
+                    {
+                      "actor": "user",
+                      "detail": "Connect mailchimp in the dashboard. Until you do, we do not send submissions to those apps.",
+                      "step": "connect_actions",
+                      "title": "Connect the apps",
+                      "url": "https://formspree.io/forms/xyzabcde/finish-setup"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FormResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a form. Fields and actions you leave out stay as they are",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/forms/{form_id}/validate": {
+      "post": {
+        "operationId": "validateSubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "errors": [
+                    {
+                      "code": "TYPE_EMAIL",
+                      "field": "email",
+                      "message": "Should be an email"
+                    }
+                  ],
+                  "valid": false
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "security": [],
+        "summary": "Check a submission against a form's rules, storing nothing",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "getOpenApi",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "info": {
+                    "title": "Formspree API",
+                    "version": "1"
+                  },
+                  "openapi": "3.1.0",
+                  "paths": {}
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiDocument"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "security": [],
+        "summary": "Get this OpenAPI 3.1 document",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "cli",
+                "dashboard"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "schema": {
+              "description": "Only this account's projects. A key on several accounts needs it for include_account. An acct_ id, or the account's bare public_id.",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_account",
+            "schema": {
+              "description": "Any non-empty value adds the account to the response.",
+              "title": "Include Account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "links": {
+                    "self": "https://formspree.io/api/v1/projects"
+                  },
+                  "projects": [
+                    {
+                      "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                      "connections": null,
+                      "domain_whitelist": null,
+                      "id": "proj_2pn3r0jq7zz0t",
+                      "kind": "dashboard",
+                      "links": {
+                        "account": "https://formspree.io/api/v1/accounts/acct_7d3f9a2c8e1b4f6a0c55",
+                        "dashboard": "https://formspree.io/projects/3122252403177421850",
+                        "forms": "https://formspree.io/api/v1/forms?project_id=proj_2pn3r0jq7zz0t",
+                        "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t"
+                      },
+                      "name": "Marketing site",
+                      "timezone": "UTC"
+                    }
+                  ],
+                  "total_count": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "List projects",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      },
+      "post": {
+        "operationId": "createProject",
+        "parameters": [
+          {
+            "description": "A retry with the same key and body within 24 hours returns the first response and creates nothing.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "next_steps": [
+                    {
+                      "actor": "agent",
+                      "detail": "To add a form to this project, send its id as project_id.",
+                      "operation": {
+                        "href": "https://formspree.io/api/v1/forms",
+                        "id": "createForm",
+                        "method": "POST"
+                      },
+                      "step": "create_form",
+                      "title": "Add a form to the project"
+                    }
+                  ],
+                  "project": {
+                    "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                    "connections": null,
+                    "domain_whitelist": null,
+                    "id": "proj_2pn3r0jq7zz0t",
+                    "kind": "dashboard",
+                    "links": {
+                      "account": "https://formspree.io/api/v1/accounts/acct_7d3f9a2c8e1b4f6a0c55",
+                      "dashboard": "https://formspree.io/projects/3122252403177421850",
+                      "forms": "https://formspree.io/api/v1/forms?project_id=proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t"
+                    },
+                    "name": "Marketing site",
+                    "timezone": "UTC"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Create a project",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/projects/{project_id}": {
+      "delete": {
+        "operationId": "deleteProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Delete a project that has no forms",
+        "x-mcp-annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      },
+      "get": {
+        "operationId": "getProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "project": {
+                    "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                    "connections": null,
+                    "domain_whitelist": null,
+                    "id": "proj_2pn3r0jq7zz0t",
+                    "kind": "dashboard",
+                    "links": {
+                      "account": "https://formspree.io/api/v1/accounts/acct_7d3f9a2c8e1b4f6a0c55",
+                      "dashboard": "https://formspree.io/projects/3122252403177421850",
+                      "forms": "https://formspree.io/api/v1/forms?project_id=proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t"
+                    },
+                    "name": "Marketing site",
+                    "timezone": "UTC"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get a project",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      },
+      "patch": {
+        "operationId": "updateProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "project": {
+                    "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                    "connections": null,
+                    "domain_whitelist": null,
+                    "id": "proj_2pn3r0jq7zz0t",
+                    "kind": "dashboard",
+                    "links": {
+                      "account": "https://formspree.io/api/v1/accounts/acct_7d3f9a2c8e1b4f6a0c55",
+                      "dashboard": "https://formspree.io/projects/3122252403177421850",
+                      "forms": "https://formspree.io/api/v1/forms?project_id=proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t"
+                    },
+                    "name": "Marketing site",
+                    "timezone": "UTC"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Rename a project",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/projects/{project_id}/templates": {
+      "get": {
+        "operationId": "listTemplates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "links": {
+                    "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t/templates"
+                  },
+                  "templates": [
+                    {
+                      "from_name": "Acme",
+                      "id": "tmpl_2pn3r0jq8a1b2",
+                      "links": {
+                        "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                        "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t/templates/tmpl_2pn3r0jq8a1b2"
+                      },
+                      "name": "Branded notification",
+                      "project_id": "proj_2pn3r0jq7zz0t",
+                      "subject": "New message from {{name}}",
+                      "type": "submission"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "List a project's email templates, without their bodies",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      },
+      "post": {
+        "operationId": "createTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A retry with the same key and body within 24 hours returns the first response and creates nothing.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "next_steps": [
+                    {
+                      "actor": "agent",
+                      "detail": "Get the form's email action from GET /api/v1/forms/<form_id>. Remove its status, and set its template_id to this template's id. Then send the action in PATCH /api/v1/forms/<form_id>.",
+                      "step": "attach_template",
+                      "title": "Attach the template to a form"
+                    }
+                  ],
+                  "template": {
+                    "body": "<h1>{{name}} wrote</h1><p>{{message}}</p>",
+                    "from_name": "Acme",
+                    "id": "tmpl_2pn3r0jq8a1b2",
+                    "links": {
+                      "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t/templates/tmpl_2pn3r0jq8a1b2"
+                    },
+                    "name": "Branded notification",
+                    "project_id": "proj_2pn3r0jq7zz0t",
+                    "style": "h1 { color: #b00020; }",
+                    "subject": "New message from {{name}}",
+                    "text": "{{name}} wrote: {{message}}",
+                    "type": "submission"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Create an email template in a project",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/projects/{project_id}/templates/preview": {
+      "post": {
+        "operationId": "previewTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "from_name": "Acme",
+                  "html": "<html><head></head><body><h1 style=\"color: #b00020;\">Irwin Jones wrote</h1><p>Hello!\n\nThis is a preview message!</p></body></html>",
+                  "subject": "New message from Irwin Jones",
+                  "text": "Irwin Jones wrote: Hello!\n\nThis is a preview message!"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatePreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Render a template against a sample submission, saving nothing",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/projects/{project_id}/templates/{template_id}": {
+      "delete": {
+        "operationId": "deleteTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Delete an email template that no form uses",
+        "x-mcp-annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      },
+      "get": {
+        "operationId": "getTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "template": {
+                    "body": "<h1>{{name}} wrote</h1><p>{{message}}</p>",
+                    "from_name": "Acme",
+                    "id": "tmpl_2pn3r0jq8a1b2",
+                    "links": {
+                      "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t/templates/tmpl_2pn3r0jq8a1b2"
+                    },
+                    "name": "Branded notification",
+                    "project_id": "proj_2pn3r0jq7zz0t",
+                    "style": "h1 { color: #b00020; }",
+                    "subject": "New message from {{name}}",
+                    "text": "{{name}} wrote: {{message}}",
+                    "type": "submission"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get an email template, with its body",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      },
+      "patch": {
+        "operationId": "updateTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "template": {
+                    "body": "<h1>{{name}} wrote</h1><p>{{message}}</p>",
+                    "from_name": "Acme",
+                    "id": "tmpl_2pn3r0jq8a1b2",
+                    "links": {
+                      "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
+                      "self": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t/templates/tmpl_2pn3r0jq8a1b2"
+                    },
+                    "name": "Branded notification",
+                    "project_id": "proj_2pn3r0jq7zz0t",
+                    "style": "h1 { color: #b00020; }",
+                    "subject": "New message from {{name}}",
+                    "text": "{{name}} wrote: {{message}}",
+                    "type": "submission"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an email template. Fields you leave out stay as they are",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      }
+    },
+    "/submissions": {
+      "get": {
+        "operationId": "listSubmissions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "exclude",
+            "schema": {
+              "description": "content leaves out the field values, `fields`.",
+              "enum": [
+                "content"
+              ],
+              "title": "Exclude",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "description": "Whose submissions. A form_ id, or the form's hashid.",
+              "title": "Form Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next_cursor of the page before. It keeps the first page's created_after and created_before, so you can leave them out. It doesn't keep limit or exclude, so send those again.",
+              "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_after",
+            "schema": {
+              "description": "Only submissions created at this time or later. An ISO 8601 date-time, such as 2026-12-01T09:00:00Z. A time without an offset is UTC.",
+              "format": "date-time",
+              "title": "Created After",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_before",
+            "schema": {
+              "description": "Only submissions created before this time, not at it, so windows that share an end neither overlap nor leave a gap. An ISO 8601 date-time, such as 2026-12-01T09:00:00Z. A time without an offset is UTC.",
+              "format": "date-time",
+              "title": "Created Before",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "has_more": true,
+                  "links": {
+                    "form": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                    "next": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1&limit=1&cursor=3HQgJcTp1RX.2",
+                    "self": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1&limit=1"
+                  },
+                  "next_cursor": "3HQgJcTp1RX.2",
+                  "submissions": [
+                    {
+                      "created_at": "2026-10-13T05:02:17Z",
+                      "fields": {
+                        "email": "jane@example.com",
+                        "message": "Do you ship to Melbourne?"
+                      },
+                      "form_id": "form_2pn3z4prqzza1",
+                      "id": "sub_2pbfeqrs7zzbx",
+                      "links": {
+                        "form": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                        "self": "https://formspree.io/api/v1/submissions/sub_2pbfeqrs7zzbx"
+                      }
+                    }
+                  ],
+                  "total_count": 2
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "List a form's submissions, newest first",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    },
+    "/submissions/{submission_id}": {
+      "delete": {
+        "operationId": "deleteSubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Delete a submission",
+        "x-mcp-annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        }
+      },
+      "get": {
+        "operationId": "getSubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude",
+            "schema": {
+              "description": "content leaves out the field values, `fields`.",
+              "enum": [
+                "content"
+              ],
+              "title": "Exclude",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "submission": {
+                    "created_at": "2026-10-13T05:02:17Z",
+                    "fields": {
+                      "email": "jane@example.com",
+                      "message": "Do you ship to Melbourne?"
+                    },
+                    "form_id": "form_2pn3z4prqzza1",
+                    "id": "sub_2pbfeqrs7zzbx",
+                    "links": {
+                      "form": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
+                      "self": "https://formspree.io/api/v1/submissions/sub_2pbfeqrs7zzbx"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get a submission",
+        "x-mcp-annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "https://formspree.io/api/v1"
+    }
+  ]
+}
