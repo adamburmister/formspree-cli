@@ -1,6 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { available, open } from '../src/browser.ts';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));

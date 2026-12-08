@@ -1,5 +1,12 @@
 import fs from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import * as browser from '../src/browser.ts';
 import type { Credentials } from '../src/credentials.ts';
 import { LoginRequired } from '../src/formspree.ts';

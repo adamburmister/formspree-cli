@@ -4,7 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { AGENT_VARIABLES, JSON_BY_DEFAULT } from '../src/agent.ts';
 import { BANNER_LINES, bannerAt } from './helpers/banner.ts';
 import { plain } from './helpers/oauth.ts';

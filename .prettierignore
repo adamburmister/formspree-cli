@@ -1,5 +1,0 @@
-dist
-package-lock.json
-.github
-# Written by `npm run openapi`, as the server sends it.
-test/helpers/openapi.json

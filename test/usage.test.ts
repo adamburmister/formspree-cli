@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { closest, commandOf, explain } from '../src/usage.ts';
 
 const OPTIONS = ['email', 'webhook', 'app', 'project', 'yes', 'json', 'help'];

@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
 import { Refused, RequestFailed } from '../src/formspree.ts';
 import * as outcome from '../src/outcome.ts';
 import { Failed, Unfinished } from '../src/outcome.ts';
