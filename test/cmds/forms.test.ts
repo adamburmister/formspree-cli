@@ -308,6 +308,18 @@ describe('forms create', () => {
     });
   });
 
+  it('keeps the placement in a --from file, unless a flag says otherwise', async () => {
+    const from = jsonFile({ name: 'Contact form', project: 'Docs' });
+
+    await run(create, { from });
+    await run(create, { from, projectName: 'Marketing site' });
+
+    expect(formspree.sent('createForm').map(([body]) => body)).toEqual([
+      { name: 'Contact form', project: 'Docs' },
+      { name: 'Contact form', project: 'Marketing site' },
+    ]);
+  });
+
   it('puts the form in the project with that name, made only if missing', async () => {
     await run(create, { projectName: 'Marketing site' });
     await run(create, { projectName: 'Landing pages' });
@@ -1327,6 +1339,19 @@ describe('forms create, asking', () => {
 
     expect(asked).toEqual([]);
     expect(operations()).toEqual(['createForm']);
+  });
+
+  it.each([
+    ['--no-stdin', { stdin: false }],
+    ['an empty --from', { from: '' }],
+  ])('still asks when %s gives nothing to read', async (_case, args) => {
+    seed({});
+    const { asked } = answerPrompts([]);
+
+    await run(create, args);
+
+    expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
+    expect(createdBody()).toEqual({ name: 'New Form', captcha: null });
   });
 
   it('asks nothing when nobody is at a terminal', async () => {

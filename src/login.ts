@@ -312,17 +312,18 @@ export const logIn = async ({
 };
 
 /**
- * Asks to log in, in a terminal, when a request finds no login. Resolves
- * with true once logged in, and with false when there is nobody to ask
- * or no client to log in with. Turned down, it ends the command with exit
- * code 4. A login that fails ends it with that failure.
+ * Asks to log in when a request finds no login. The runner gives it to a
+ * command only when someone can answer. Resolves with true once logged
+ * in, and with false when there is no client to log in with. Turned down,
+ * it ends the command with exit code 4. A login that fails ends it with
+ * that failure.
  */
 export const offer = async (
   error: LoginRequired,
   endpoint: string,
 ): Promise<boolean> => {
   const clientId = oauth.clientIdFor(endpoint);
-  if (!prompt.interactive() || !clientId) return false;
+  if (!clientId) return false;
 
   const agreed = await prompt.session((p) =>
     p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),

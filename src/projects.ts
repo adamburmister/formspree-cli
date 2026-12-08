@@ -13,10 +13,10 @@ export interface KnownProject {
 }
 
 /** What the questions add, under the options' names. */
-export interface ProjectAnswers {
+export type ProjectAnswers = {
   name?: string;
   account?: string;
-}
+};
 
 /** A project's name, as the lists and questions show it. */
 export const title = (project: Project): string =>

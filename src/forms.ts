@@ -1,21 +1,17 @@
 import chalk from 'chalk';
-import type { Option } from '@clack/prompts';
-import * as accounts from './accounts.ts';
 import * as contents from './forms/contents.ts';
 import type { Answers } from './forms/contents.ts';
+import * as placement from './forms/placement.ts';
+import type { Choices, Placement } from './forms/placement.ts';
 import * as layout from './layout.ts';
 import * as log from './log.ts';
-import * as projects from './projects.ts';
-import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import type {
-  Account,
   FieldRules,
   FieldType,
   FormAction,
   FormDetail,
   FormSummary,
-  Project,
 } from './types.ts';
 
 /** A form's name, as the lists and questions show it. */
@@ -214,51 +210,6 @@ export const embed = (form: FormDetail): void => {
   layout.rows([['Code examples', chalk.cyan(examplesUrl(form))]]);
 };
 
-const DEFAULT_PROJECT_NAME = 'Default Project';
-
-/** Where a form can go, as the project question resolves. */
-type ProjectChoice =
-  | { kind: 'existing'; id: string }
-  | { kind: 'default' }
-  | { kind: 'new' };
-
-/**
- * Asks which project a form goes into: one of `choices`, the default
- * project, or a new one. The default project is the one the API uses when
- * none is named, made if it's missing, so it's only offered on its own
- * when it isn't among the choices.
- */
-const pickProject = (
-  p: Prompts,
-  choices: readonly Project[],
-): Promise<ProjectChoice> => {
-  const options: Option<ProjectChoice>[] = choices.map((project) => ({
-    value: { kind: 'existing', id: project.id },
-    label: projects.title(project),
-    hint: project.id,
-  }));
-  // The cursor starts on an option by identity, so it's given the very
-  // value the list holds.
-  let initialValue = options.find(
-    (option) => option.label === DEFAULT_PROJECT_NAME,
-  )?.value;
-
-  if (!initialValue) {
-    initialValue = { kind: 'default' };
-    options.push({
-      value: initialValue,
-      label: DEFAULT_PROJECT_NAME,
-      hint: 'made if missing',
-    });
-  }
-  options.push({ value: { kind: 'new' }, label: 'New project…' });
-
-  return p.select<ProjectChoice>({ message: 'Project', options, initialValue });
-};
-
-const nameRequired = (value: string | undefined): string | undefined =>
-  prompt.entered(value) ? undefined : 'Give it a name';
-
 /**
  * Asks which of `choices` is meant, with `message` saying what for.
  * Resolves with the form.
@@ -279,33 +230,16 @@ export const pick = (
   });
 
 /** What `forms create` already knows before it asks anything. */
-export interface KnownForm {
-  name?: string | undefined;
-  /** A project's id. */
-  project?: string | undefined;
-  projectName?: string | undefined;
-  account?: string | undefined;
-  accounts: readonly Account[];
-  projects: readonly Project[];
-}
+export type KnownForm = Placement & Choices & { name?: string | undefined };
 
 /** What the questions add, under the options' names. */
-export type FormAnswers = Answers & {
-  name?: string;
-  project?: string;
-  projectName?: string | undefined;
-  /** Set to undefined to drop an --account the picked project replaces. */
-  account?: string | undefined;
-};
+export type FormAnswers = Answers & Placement & { name?: string };
 
 /**
- * Asks for what `forms create` takes as options: the name and placement,
- * then the contents. Everything can be left as it is, except the account
- * when there are several and the form isn't going into a project that
- * already exists.
- *
- * The name, project and account are asked for only when the command line
- * didn't give them.
+ * Asks for what `forms create` takes as options: the name, the placement,
+ * then the contents. The name and the placement are asked for only when
+ * the command line didn't give them. Everything can be left as it is,
+ * except the account when the placement needs one.
  */
 export const ask = async (
   p: Prompts,
@@ -321,52 +255,6 @@ export const ask = async (
     });
   }
 
-  // With --account, only that account's projects are a choice.
-  const choices =
-    known.account === undefined
-      ? known.projects
-      : known.projects.filter(
-          (project) => project.account_id === known.account,
-        );
-
-  if (known.project !== undefined || known.projectName !== undefined) {
-    // The command line already said where the form goes.
-  } else if (choices.length) {
-    const picked = await pickProject(p, choices);
-
-    if (picked.kind === 'new') {
-      answers.projectName = prompt.entered(
-        await p.text({
-          message: 'Project name',
-          validate: nameRequired,
-        }),
-      );
-    } else if (picked.kind === 'existing') {
-      answers.project = picked.id;
-      // The API takes a project or an account, and the project has one.
-      if (known.account !== undefined) answers.account = undefined;
-    }
-  } else {
-    // No defaultValue: naming the default project needs more access than
-    // leaving it to the API.
-    answers.projectName = prompt.entered(
-      await p.text({
-        message: 'Project name',
-        placeholder: DEFAULT_PROJECT_NAME,
-      }),
-    );
-  }
-
-  // An existing project already has an account; anything else needs one.
-  const intoExisting =
-    known.project !== undefined || answers.project !== undefined;
-  if (
-    known.accounts.length > 1 &&
-    !intoExisting &&
-    known.account === undefined
-  ) {
-    answers.account = await accounts.pick(p, known.accounts);
-  }
-
-  return { ...answers, ...(await contents.ask(p)) };
+  const placed = await placement.ask(p, known);
+  return { ...answers, ...placed, ...(await contents.ask(p)) };
 };

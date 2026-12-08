@@ -56,15 +56,16 @@ export interface Source {
   stdin?: boolean | undefined;
 }
 
-/** Whether --from or --stdin was passed. */
+/**
+ * Whether --from or --stdin gives a JSON object to read: --stdin, or
+ * --from with a path. --no-stdin and an empty --from give none.
+ */
 export const given = (args: Source): boolean =>
-  args.from !== undefined || args.stdin !== undefined;
+  args.stdin === true || Boolean(args.from);
 
 /**
  * The JSON object a command was given with --from or --stdin, else an
  * empty one.
  */
-export const read = (args: Source): Record<string, unknown> => {
-  if (args.stdin) return readJson();
-  return args.from ? readJson(args.from) : {};
-};
+export const read = (args: Source): Record<string, unknown> =>
+  given(args) ? readJson(args.stdin ? undefined : args.from) : {};
