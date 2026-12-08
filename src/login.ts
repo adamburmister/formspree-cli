@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 import * as api from './api.ts';
+import type { ApiResponse } from './api.ts';
 import * as browser from './browser.ts';
 import * as credentials from './credentials.ts';
 import type { Credentials } from './credentials.ts';
@@ -138,6 +139,99 @@ const store = async (
  */
 export const logOut = (endpoint: string): Promise<Revoked> =>
   replace(endpoint, null);
+
+// Refresh a little early so a token doesn't expire mid-request.
+const EXPIRY_MARGIN = 60 * 1000;
+
+/** Whether the entry's access token has expired, or is about to. */
+const expired = (entry: Credentials): boolean =>
+  Date.now() >= entry.expires_at - EXPIRY_MARGIN;
+
+/**
+ * Whether an OAuth error says the grant is gone: revoked, expired, killed
+ * by a replayed refresh token, or its client was deleted (a review app
+ * redeploy).
+ */
+const grantGone = (error: unknown): boolean =>
+  error instanceof OAuthError &&
+  (error.code === 'invalid_grant' || error.code === 'invalid_client');
+
+/**
+ * Swaps the refresh token for a new pair and stores it, holding the
+ * credentials lock throughout. The server rotates on every refresh and
+ * revokes the grant if a spent refresh token comes back, so if another
+ * process rotated the pair since `stale` was read, this uses its pair
+ * rather than spend the old token again.
+ */
+const refresh = async (
+  endpoint: string,
+  stale: Credentials,
+): Promise<Credentials> => {
+  let gone = false;
+
+  const fresh = await credentials.update(endpoint, async (current) => {
+    if (!current || current.access_token !== stale.access_token) {
+      return current;
+    }
+
+    try {
+      const data = await oauth.refreshToken({
+        endpoint,
+        clientId: current.client_id,
+        refreshToken: current.refresh_token,
+      });
+      return oauth.toCredentials(data, current.client_id);
+    } catch (error) {
+      // The stored pair is useless once its grant is gone.
+      if (grantGone(error)) {
+        gone = true;
+        return null;
+      }
+      throw error;
+    }
+  });
+
+  if (gone) {
+    throw new api.LoginRequired('Your login has expired or was revoked');
+  }
+  if (!fresh) throw new api.LoginRequired();
+  return fresh;
+};
+
+/**
+ * Sends a request with the stored login, and so answers whether there is
+ * a usable one. The access token is refreshed first when it is about to
+ * expire, and once more when the API answers 401, since it may have been
+ * rotated or revoked since it was stored. Rejects with LoginRequired when
+ * there is no login, when its grant is gone, or when the API refuses the
+ * fresh token too.
+ */
+export const authorized = async <T>(
+  endpoint: string,
+  send: (token: string) => Promise<ApiResponse<T>>,
+): Promise<ApiResponse<T>> => {
+  let entry = credentials.read(endpoint);
+  if (!entry) throw new api.LoginRequired();
+  if (expired(entry)) entry = await refresh(endpoint, entry);
+
+  let response = await send(entry.access_token);
+  if (response.status !== 401) return response;
+
+  // A second 401 means the grant no longer works. If the refresh shows
+  // the login is gone, the 401 is still the API's answer.
+  try {
+    entry = await refresh(endpoint, entry);
+  } catch (error) {
+    if (error instanceof api.LoginRequired) error.response = response;
+    throw error;
+  }
+
+  response = await send(entry.access_token);
+  if (response.status === 401) {
+    throw new api.LoginRequired('Your login was not accepted', response);
+  }
+  return response;
+};
 
 /**
  * Logs in with the OAuth device flow: shows the link, opens it in the
