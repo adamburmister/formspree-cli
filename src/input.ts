@@ -50,14 +50,21 @@ const readJson = (file?: string): Record<string, unknown> => {
   return parsed;
 };
 
+/** What --from and --stdin parse to. */
+export interface Source {
+  from?: string | undefined;
+  stdin?: boolean | undefined;
+}
+
+/** Whether --from or --stdin was passed. */
+export const given = (args: Source): boolean =>
+  args.from !== undefined || args.stdin !== undefined;
+
 /**
  * The JSON object a command was given with --from or --stdin, else an
  * empty one.
  */
-export const read = (args: {
-  from?: string | undefined;
-  stdin?: boolean | undefined;
-}): Record<string, unknown> => {
+export const read = (args: Source): Record<string, unknown> => {
   if (args.stdin) return readJson();
   return args.from ? readJson(args.from) : {};
 };

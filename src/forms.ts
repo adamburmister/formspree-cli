@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import type { Option } from '@clack/prompts';
 import * as accounts from './accounts.ts';
 import * as contents from './forms/contents.ts';
-import type { Contents } from './forms/contents.ts';
+import type { Answers } from './forms/contents.ts';
 import * as layout from './layout.ts';
 import * as log from './log.ts';
 import * as projects from './projects.ts';
@@ -313,7 +313,7 @@ export interface KnownForm {
 }
 
 /** What the questions add, under the options' names. */
-export type FormAnswers = Omit<Contents, 'formKey'> & {
+export type FormAnswers = Answers & {
   name?: string;
   project?: string;
   projectName?: string | undefined;

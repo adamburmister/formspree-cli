@@ -71,7 +71,7 @@ const handler = runner.run(async (args: CreateArgs, formspree) => {
   // With none of the form's contents given, in a terminal, the command
   // asks instead. --project, --project-name and --account only say where
   // it goes: each answers its own question, and the rest are still asked.
-  if (!creation.asks(args, contents.given(args))) {
+  if (contents.given(args) || !creation.asks(args)) {
     return show(args, await send(args, formspree));
   }
 

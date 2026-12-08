@@ -52,10 +52,10 @@ export type Contents = {
 };
 
 /** What a command that takes the content options is given. */
-export type ContentArgs = Contents & {
-  from?: string | undefined;
-  stdin?: boolean | undefined;
-};
+type ContentArgs = Contents & input.Source;
+
+/** What the questions set: every content but the form key. */
+export type Answers = Omit<Contents, 'formKey'>;
 
 /** The content options, and --from and --stdin for a whole form as JSON. */
 export const options = <T>(yargs: Argv<T>) =>
@@ -67,34 +67,37 @@ export const options = <T>(yargs: Argv<T>) =>
 /** Each content option's value, when it was given. */
 type Values = { [K in keyof Contents]-?: NonNullable<Contents[K]> };
 
+/** What a content option sets: the form's fields, and its actions. */
+interface Target {
+  data: FormBody;
+  actions: ActionInput[];
+}
+
 /**
  * How each content option sets the request body: a field of the form, or
  * an action. Typed by the options, so an option with no entry here does
- * not compile.
+ * not compile. The entries run in this order, so it is the order of the
+ * body's fields and of its actions.
  */
 const SET: {
-  [K in keyof Values]: (
-    value: Values[K],
-    data: FormBody,
-    actions: ActionInput[],
-  ) => void;
+  [K in keyof Values]: (value: Values[K], target: Target) => void;
 } = {
-  formKey: (key, data) => {
+  formKey: (key, { data }) => {
     data.key = key;
   },
-  email: (to, _data, actions) => {
+  email: (to, { actions }) => {
     if (to.length) actions.push({ type: 'email', to });
   },
-  webhook: (url, _data, actions) => {
+  webhook: (url, { actions }) => {
     actions.push({ type: 'webhook', url });
   },
-  app: (apps, _data, actions) => {
+  app: (apps, { actions }) => {
     for (const app of apps) actions.push({ app });
   },
-  redirect: (url, data) => {
+  redirect: (url, { data }) => {
     data.redirect = url;
   },
-  recaptcha: (on, data) => {
+  recaptcha: (on, { data }) => {
     data.captcha = on ? { type: 'recaptcha' } : null;
   },
 };
@@ -106,9 +109,7 @@ const NAMES = Object.keys(SET) as (keyof Values)[];
  * was given some asks no questions.
  */
 export const given = (args: ContentArgs): boolean =>
-  args.from !== undefined ||
-  args.stdin !== undefined ||
-  NAMES.some((name) => args[name] !== undefined);
+  input.given(args) || NAMES.some((name) => args[name] !== undefined);
 
 /**
  * What makes two actions the same kind: the API takes one of each. It's
@@ -134,10 +135,11 @@ export const body = (
   // Whatever the file holds is sent as it is: the API says what's wrong.
   const data = input.read(args) as FormBody;
   const actions: ActionInput[] = [];
+  const target: Target = { data, actions };
 
   const set = <K extends keyof Values>(name: K): void => {
     const value = args[name];
-    if (value !== undefined) SET[name](value as Values[K], data, actions);
+    if (value !== undefined) SET[name](value as Values[K], target);
   };
 
   if (args.name !== undefined) data.name = args.name;
@@ -208,8 +210,8 @@ const urlOrNothing = (value: string | undefined): string | undefined => {
  * Asks for a new form's contents, apart from the form key: few forms need
  * one, and --form-key is there for those. Each can be left as it is.
  */
-export const ask = async (p: Prompts): Promise<Omit<Contents, 'formKey'>> => {
-  const answers: Omit<Contents, 'formKey'> = {};
+export const ask = async (p: Prompts): Promise<Answers> => {
+  const answers: Answers = {};
 
   const emails = prompt.entered(
     await p.text({
