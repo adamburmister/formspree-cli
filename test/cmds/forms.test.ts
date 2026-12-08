@@ -1341,6 +1341,19 @@ describe('forms create, asking', () => {
     expect(operations()).toEqual(['createForm']);
   });
 
+  it.each([
+    ['--no-stdin', { stdin: false }],
+    ['an empty --from', { from: '' }],
+  ])('still asks when %s gives nothing to read', async (_case, args) => {
+    seed({});
+    const { asked } = answerPrompts([]);
+
+    await run(create, args);
+
+    expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
+    expect(createdBody()).toEqual({ name: 'New Form', captcha: null });
+  });
+
   it('asks nothing when nobody is at a terminal', async () => {
     seed({});
     setTTY(false);
