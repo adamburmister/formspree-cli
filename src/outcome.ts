@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import yargs from 'yargs';
 import * as agent from './agent.ts';
 import * as api from './api.ts';
-import { body, EXIT, exitFor, exitForStatus } from './failure.ts';
+import { body, EXIT, exit, exitFor, exitForStatus } from './failure.ts';
 import type { Failure } from './failure.ts';
 import { Refused, RequestFailed } from './formspree.ts';
 import * as log from './log.ts';
@@ -62,11 +62,6 @@ export class Unfinished extends Error {
     this.note = note;
   }
 }
-
-/** Sets the code the process exits with. Nothing else sets it. */
-export const exit = (code: number): void => {
-  process.exitCode = code;
-};
 
 /**
  * Whether to print JSON: as --json or --no-json says, else when an AI

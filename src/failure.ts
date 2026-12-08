@@ -90,6 +90,11 @@ export interface Failure {
   details?: readonly string[];
 }
 
+/** Sets the code the process exits with. Nothing else sets it. */
+export const exit = (code: number): void => {
+  process.exitCode = code;
+};
+
 /** The exit code for a failure the CLI reports itself. */
 export const exitFor = (code: Reason): number => {
   if (USAGE.has(code)) return EXIT.usage;
