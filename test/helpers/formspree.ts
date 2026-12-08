@@ -162,8 +162,8 @@ export class FakeFormspree implements Formspree {
 
   /**
    * Stops checking what the fake sends against the production API, for
-   * the rest of the test. For a test of a body that production does not
-   * send, such as the one an older server sent.
+   * the rest of the test. For a test of a body that the API document does
+   * not describe, such as an HTML page from a proxy.
    */
   offSpec(): void {
     this.#offSpec = true;

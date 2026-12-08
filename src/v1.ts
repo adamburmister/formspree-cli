@@ -87,11 +87,6 @@ const detail = (line: string): void => {
  * without a link are left out, unless `rewrite` has a line for them: those
  * are the agent's steps, which name routes and tools. With `stderr` the box
  * goes there, for the steps that come with an error.
- *
- * `linkedOnly` reads `url` and not `actor`. The server gives every user's
- * step a `url` and no agent's step one, so the two tests agree wherever
- * there is an `actor`, and `url` is the only one of them a body from before
- * formspree-server#2338 has.
  */
 export const nextSteps = (
   steps: readonly NextStep[] | undefined,

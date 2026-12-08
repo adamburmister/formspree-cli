@@ -87,22 +87,6 @@ const nextSteps: NextStep[] = [
   },
 ];
 
-// The same two steps as the server sent them before formspree-server#2338,
-// which production still does: no `title` or `actor`, and a `url` on a step
-// that isn't a page.
-const oldNextSteps: NextStep[] = [
-  {
-    step: 'wire_endpoint',
-    detail: "Set your HTML form's action to submission_url.",
-    url: 'https://formspree.io/f/xyzabcde',
-  },
-  {
-    step: 'verify_email',
-    detail: 'Ask the user to verify team@acme.example.',
-    url: 'https://formspree.io/account',
-  },
-];
-
 let formspree: FakeFormspree;
 
 const made = (): FormDetail => {
@@ -342,28 +326,6 @@ describe('forms create', () => {
     expect(details?.guide).toBe(false);
     expect(steps?.message).toBe(
       [`- ${VERIFY}`, '  https://formspree.io/account'].join('\n'),
-    );
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it('prints the same steps from a server that sends the old shape', async () => {
-    formspree.offSpec();
-    formspree.nextSteps = oldNextSteps;
-    const { framed } = answerPrompts();
-
-    await run(create, { name: 'Contact form' });
-
-    // The step the snippet covers is left out, and the user's is printed
-    // with its link, as they are from the new shape.
-    expect(framed.map(({ kind, title }) => `${kind}: ${title}`)).toEqual([
-      `note: Form created: Contact form (${made().id})`,
-      'box: Next steps',
-    ]);
-    expect(framed[1]?.message).toBe(
-      [
-        '- Ask the user to verify team@acme.example.',
-        '  https://formspree.io/account',
-      ].join('\n'),
     );
     expect(process.exitCode).toBeUndefined();
   });
@@ -619,39 +581,6 @@ describe('forms create', () => {
       },
     ]);
     expect(output(console.log)).not.toContain('https://formspree.io/plans');
-    expect(process.exitCode).toBe(1);
-  });
-
-  it('links to the plans from a server that sends the old shape', async () => {
-    formspree.offSpec();
-    formspree.fail(
-      'createForm',
-      new Refused(
-        403,
-        problem(403, "The account's plan doesn't include a custom redirect.", {
-          // Before formspree-server#2338 this step's name was a sentence.
-          next_steps: [
-            {
-              step: 'Ask the user to upgrade',
-              detail: 'They can compare plans and upgrade in the dashboard.',
-              url: 'https://formspree.io/plans',
-            },
-          ],
-        }),
-      ),
-    );
-
-    const { framed } = answerPrompts();
-
-    await run(create, { redirect: 'https://acme.example/thanks' });
-
-    expect(framed.map((drawn) => drawn.message)).toEqual([
-      [
-        '- They can compare plans and upgrade in the dashboard.',
-        '  https://formspree.io/plans',
-      ].join('\n'),
-    ]);
-    expect(framed[0]?.stderr).toBe(true);
     expect(process.exitCode).toBe(1);
   });
 

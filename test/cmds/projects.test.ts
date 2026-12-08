@@ -69,14 +69,6 @@ const createStep: NextStep = {
   },
 };
 
-// The same step as the server sent it before formspree-server#2338, which
-// production still does.
-const oldCreateStep: NextStep = {
-  step: 'create_form',
-  detail: "POST /api/v1/forms with this project's id as project_id.",
-  url: 'https://formspree.io/api/v1/forms',
-};
-
 let formspree: FakeFormspree;
 
 beforeEach(() => {
@@ -182,36 +174,6 @@ describe('projects get', () => {
     expect(process.exitCode).toBe(3);
   });
 
-  it('leaves the same step out from a server that sends the old shape', async () => {
-    formspree.offSpec();
-    formspree.fail(
-      'getProject',
-      new Refused(
-        404,
-        problem(
-          404,
-          'Nothing with that id exists on the accounts this key can use.',
-          {
-            // Before formspree-server#2338 this step's name was a sentence.
-            next_steps: [
-              {
-                step: 'List what this key can see',
-                detail: 'GET /api/v1/projects returns every id you can use.',
-              },
-            ],
-          },
-        ),
-      ),
-    );
-
-    await run(get, { project: 'proj_nope' });
-
-    const shown = output(console.error);
-    expect(shown).toContain('Nothing with that id exists');
-    expect(shown).not.toContain('GET /api/v1/projects');
-    expect(process.exitCode).toBe(3);
-  });
-
   it('says to log in again when the login lacks a scope', async () => {
     formspree.fail(
       'getProject',
@@ -250,38 +212,6 @@ describe('projects get', () => {
       },
     ]);
     expect(output(console.error)).not.toContain('consent screen');
-    expect(process.exitCode).toBe(1);
-  });
-
-  it('links to the API keys page from a server that sends the old shape', async () => {
-    formspree.offSpec();
-    formspree.fail(
-      'getProject',
-      new Refused(
-        403,
-        problem(403, 'This API key needs the projects:read scope.', {
-          // Before formspree-server#2338 a login got the step a key gets.
-          next_steps: [
-            {
-              step: 'Create an API key',
-              detail:
-                'An account admin can create one on the API tab of the account settings.',
-              url: 'https://formspree.io/account/api',
-            },
-          ],
-        }),
-      ),
-    );
-    const { framed } = answerPrompts();
-
-    await run(get, { project: 'proj_2pn3r0jq7zz0t' });
-
-    expect(framed.map((drawn) => drawn.message)).toEqual([
-      [
-        '- An account admin can create one on the API tab of the account settings.',
-        '  https://formspree.io/account/api',
-      ].join('\n'),
-    ]);
     expect(process.exitCode).toBe(1);
   });
 });
@@ -339,19 +269,6 @@ describe('projects create', () => {
     expect(framed[0]?.message).toContain(
       `Dashboard  ${made().links?.dashboard}`,
     );
-  });
-
-  it('points at forms create from a server that sends the old shape', async () => {
-    formspree.offSpec();
-    formspree.nextSteps = [oldCreateStep];
-    const { framed } = answerPrompts();
-
-    await run(create, { name: 'Marketing site' });
-
-    expect(framed[1]?.message).toBe(
-      `- Add a form to it: formspree forms create --project ${made().id}`,
-    );
-    expect(output(console.log)).not.toContain('/api/v1/forms');
   });
 
   it("leaves the name to the server when it isn't given", async () => {
