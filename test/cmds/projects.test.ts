@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { output, plain } from '../helpers/oauth.ts';
 import { problem, run } from '../helpers/v1.ts';
-import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
+import {
+  fakeFormspree,
+  notFound,
+  type FakeFormspree,
+} from '../helpers/formspree.ts';
 import { Refused } from '../../src/formspree.ts';
 import chalk from 'chalk';
 import type {
@@ -179,6 +183,7 @@ describe('projects get', () => {
   });
 
   it('leaves the same step out from a server that sends the old shape', async () => {
+    formspree.offSpec();
     formspree.fail(
       'getProject',
       new Refused(
@@ -249,6 +254,7 @@ describe('projects get', () => {
   });
 
   it('links to the API keys page from a server that sends the old shape', async () => {
+    formspree.offSpec();
     formspree.fail(
       'getProject',
       new Refused(
@@ -336,6 +342,7 @@ describe('projects create', () => {
   });
 
   it('points at forms create from a server that sends the old shape', async () => {
+    formspree.offSpec();
     formspree.nextSteps = [oldCreateStep];
     const { framed } = answerPrompts();
 
@@ -389,17 +396,27 @@ describe('projects create', () => {
   });
 
   it('lists the accounts to choose from when the login covers several', async () => {
+    const accountLinks = (id: string) => ({
+      self: `https://formspree.io/api/v1/accounts/${id}`,
+      projects: `https://formspree.io/api/v1/projects?account_id=${id}`,
+    });
     formspree.fail(
       'createProject',
       new Refused(
         422,
         problem(422, 'This API key covers several accounts.', {
           accounts: [
-            { id: 'acct_aaaaaaaaaaaaaaaaaaaa', name: null, kind: 'personal' },
+            {
+              id: 'acct_aaaaaaaaaaaaaaaaaaaa',
+              name: null,
+              kind: 'personal',
+              links: accountLinks('acct_aaaaaaaaaaaaaaaaaaaa'),
+            },
             {
               id: 'acct_bbbbbbbbbbbbbbbbbbbb',
               name: 'Acme Agency',
               kind: 'team',
+              links: accountLinks('acct_bbbbbbbbbbbbbbbbbbbb'),
             },
           ],
         }),
@@ -417,6 +434,7 @@ describe('projects create', () => {
   });
 
   it('shows the reason from an error that is not a problem yet', async () => {
+    formspree.offSpec();
     formspree.fail(
       'createProject',
       new Refused(403, {
@@ -432,6 +450,7 @@ describe('projects create', () => {
   });
 
   it('falls back to the status when the body says nothing', async () => {
+    formspree.offSpec();
     formspree.fail(
       'createProject',
       new Refused(405, '<html>Method Not Allowed</html>'),
@@ -681,7 +700,7 @@ describe('projects delete', () => {
     409,
     'Only a project with no forms can be deleted. Delete its forms first.',
     {
-      type: 'https://help.formspree.io/problems/project-not-empty',
+      type: 'https://help.formspree.io/articles/api-errors/project-not-empty',
       next_steps: [
         {
           step: 'delete_forms',
@@ -697,7 +716,7 @@ describe('projects delete', () => {
     409,
     "The project's deleted forms are still being removed. Retry in a moment.",
     {
-      type: 'https://help.formspree.io/problems/project-not-empty',
+      type: 'https://help.formspree.io/articles/api-errors/project-not-empty',
       retryable: true,
     },
   );
@@ -803,7 +822,7 @@ describe('projects delete', () => {
       ['getProject', 'nope'],
       ['listForms', { project: 'nope' }],
     ]);
-    expect(output(console.error)).toContain('Nothing with that id exists.');
+    expect(output(console.error)).toContain(notFound.detail);
     expect(output(console.log)).not.toContain('Project deleted');
     expect(process.exitCode).toBe(3);
   });

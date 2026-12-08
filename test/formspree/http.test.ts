@@ -326,7 +326,7 @@ describe('each operation', () => {
   it('rejects with Refused, naming the problem, when the API says no', async () => {
     login(credentialsFile);
     const body = problem(409, 'The project has forms.', {
-      type: 'https://help.formspree.io/problems/project-not-empty',
+      type: 'https://help.formspree.io/articles/api-errors/project-not-empty',
       retryable: true,
     });
     answer(409, body);

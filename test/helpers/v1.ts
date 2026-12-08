@@ -86,7 +86,7 @@ export const problem = (
   detail: string,
   extra: Record<string, unknown> = {},
 ) => ({
-  type: 'https://help.formspree.io/problems/x',
+  type: 'https://help.formspree.io/articles/api-errors/x',
   title: 'A problem',
   status,
   detail,

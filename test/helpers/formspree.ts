@@ -24,45 +24,77 @@ import type {
   ValidationResult,
 } from '../../src/types.ts';
 import * as http from '../../src/formspree/http.ts';
+import * as openapi from './openapi.ts';
 
 const API = 'https://formspree.io/api/v1';
 
 export type Operation = keyof Formspree;
 type Answer<O extends Operation> = Awaited<ReturnType<Formspree[O]>>;
 
-export const notFound = {
-  type: 'https://help.formspree.io/problems/not-found',
-  title: 'Not found',
-  status: 404,
-  detail: 'Nothing with that id exists.',
-  retryable: false,
-};
+/** The operations that answer with a Created, which holds the body. */
+const CREATES = new Set<Operation>([
+  'createProject',
+  'createForm',
+  'exportSubmissions',
+]);
 
-export const projectNotEmpty = {
-  type: 'https://help.formspree.io/problems/project-not-empty',
-  title: 'Project not empty',
-  status: 409,
-  detail: 'The project has forms. Delete them first.',
-  retryable: false,
-};
+// What the server fills in that a test has no reason to choose.
+const CREATED_AT = '2026-01-05T09:30:00Z';
+const NO_ACCOUNT = 'acct_00000000000000000000';
 
-export const invalidCursor = {
-  type: 'https://help.formspree.io/problems/invalid-cursor',
-  title: 'Invalid cursor',
-  status: 400,
-  detail: 'The cursor is not one this list gave out.',
+/** A refusal's body, as the server builds one for a problem type. */
+const problemBody = (
+  slug: string,
+  status: number,
+  title: string,
+  category: string,
+  detail: string,
+  extra: object = {},
+) => ({
+  type: `https://help.formspree.io/articles/api-errors/${slug}`,
+  title,
+  status,
+  detail,
+  category,
   retryable: false,
-};
-
-/**
- * A field the real API sends and the CLI does not declare. Every answer
- * carries one, so a command that rebuilds a body for `--json` drops it,
- * and the test that compares the output with `answered()` fails.
- */
-const sent = <T extends object>(body: T): T => ({
-  request_id: 'req_0000000000',
-  ...body,
+  owner_action_required: false,
+  ...extra,
+  ok: false,
+  error: { message: detail, code: slug.toUpperCase().replaceAll('-', '_') },
 });
+
+export const notFound = problemBody(
+  'not-found',
+  404,
+  'Not found',
+  'not_found',
+  'Nothing with that id exists in the accounts that this API key can use.',
+);
+
+const projectNotEmpty = problemBody(
+  'project-not-empty',
+  409,
+  'Project still has forms',
+  'conflict',
+  'You can delete a project only when it has no forms. Delete its forms first.',
+);
+
+/** The server's answer to a cursor that it did not give out. */
+const invalidCursor = problemBody(
+  'invalid-request',
+  422,
+  'The request is not valid',
+  'validation',
+  'Fix each field in errors, then send the request again.',
+  {
+    errors: [
+      {
+        path: 'cursor',
+        message: 'Send the next_cursor of the page before, unchanged.',
+      },
+    ],
+  },
+);
 
 // The server's cursors are opaque. These hold a position, but in a shape
 // that a CLI doing sums with it gets refused, as the server would.
@@ -73,7 +105,7 @@ export const cursorAt = (position: number): string => `3HQgJcTp1RX.${position}`;
 const positionOf = (cursor: string | undefined): number => {
   if (cursor === undefined) return 0;
   const match = CURSOR.exec(cursor);
-  if (!match) throw new Refused(400, invalidCursor);
+  if (!match) throw new Refused(422, invalidCursor);
   return Number(match[1]);
 };
 
@@ -84,6 +116,15 @@ const summary = ({
   submission_url: _url,
   ...rest
 }: FormDetail): FormSummary => rest;
+
+/** The account as the server sends it, with its links. */
+const sentAccount = (account: Account) => ({
+  ...account,
+  links: {
+    self: `${API}/accounts/${account.id}`,
+    projects: `${API}/projects?account_id=${account.id}`,
+  },
+});
 
 const saved = (action: ActionInput): FormAction => {
   if ('app' in action) return { app: action.app, status: 'needs_connection' };
@@ -117,6 +158,16 @@ export class FakeFormspree implements Formspree {
   #failures: { operation: Operation; error: Failed; id?: string }[] = [];
   #replays = new Map<string, unknown>();
   #made = 0;
+  #offSpec = false;
+
+  /**
+   * Stops checking what the fake sends against the production API, for
+   * the rest of the test. For a test of a body that production does not
+   * send, such as the one an older server sent.
+   */
+  offSpec(): void {
+    this.#offSpec = true;
+  }
 
   fail(
     operation: Operation,
@@ -142,35 +193,36 @@ export class FakeFormspree implements Formspree {
   }
 
   listAccounts() {
-    return this.#serve('listAccounts', [], () =>
-      sent({ accounts: this.accounts }),
-    );
+    return this.#serve('listAccounts', [], () => ({
+      accounts: this.accounts.map(sentAccount),
+      links: { self: `${API}/accounts` },
+    }));
   }
 
   listProjects(query?: { account?: string | undefined }) {
-    return this.#serve('listProjects', [query], () =>
-      sent({
-        projects: this.projects.filter(
+    return this.#serve('listProjects', [query], () => ({
+      projects: this.projects
+        .filter(
           (project) => !query?.account || project.account_id === query.account,
-        ),
-      }),
-    );
+        )
+        .map((project) => this.#sentProject(project)),
+    }));
   }
 
   getProject(id: string) {
-    return this.#serve('getProject', [id], () =>
-      sent({ project: this.#project(id) }),
-    );
+    return this.#serve('getProject', [id], () => ({
+      project: this.#sentProject(this.#project(id)),
+    }));
   }
 
   createProject(body: CreateProjectBody, options?: Idempotent) {
     return this.#serve('createProject', [body, options], () =>
-      this.#idempotent('createProject', options, () =>
-        sent({
-          project: this.#newProject(body.name ?? null, body.account_id),
-          ...this.#steps(),
-        }),
-      ),
+      this.#idempotent('createProject', options, () => ({
+        project: this.#sentProject(
+          this.#newProject(body.name ?? null, body.account_id),
+        ),
+        ...this.#steps(),
+      })),
     );
   }
 
@@ -178,7 +230,7 @@ export class FakeFormspree implements Formspree {
     return this.#serve('updateProject', [id, body], () => {
       const project = { ...this.#project(id), name: body.name };
       this.projects = this.projects.map((p) => (p.id === id ? project : p));
-      return sent({ project });
+      return { project: this.#sentProject(project) };
     });
   }
 
@@ -198,12 +250,14 @@ export class FakeFormspree implements Formspree {
       const forms = this.forms.filter(
         (form) => !query?.project || form.project_id === query.project,
       );
-      return sent({ forms: forms.map(summary) });
+      return { forms: forms.map((form) => summary(this.#sentForm(form))) };
     });
   }
 
   getForm(id: string) {
-    return this.#serve('getForm', [id], () => sent({ form: this.#form(id) }));
+    return this.#serve('getForm', [id], () => ({
+      form: this.#sentForm(this.#form(id)),
+    }));
   }
 
   createForm(body: CreateFormBody, options?: Idempotent) {
@@ -217,7 +271,7 @@ export class FakeFormspree implements Formspree {
         const hashid = `f${String(++this.#made).padStart(7, '0')}`;
         const form = this.#changed(
           {
-            id: `form_${this.#made}`,
+            id: `form_${String(this.#made).padStart(13, '0')}`,
             name: null,
             project_id: project?.id ?? null,
             hashid,
@@ -228,7 +282,7 @@ export class FakeFormspree implements Formspree {
           body,
         );
         this.forms.push(form);
-        return sent({ form, ...this.#steps() });
+        return { form: this.#sentForm(form), ...this.#steps() };
       }),
     );
   }
@@ -238,7 +292,7 @@ export class FakeFormspree implements Formspree {
       const old = this.#form(id);
       const form = this.#changed(old, body);
       this.forms = this.forms.map((f) => (f === old ? form : f));
-      return sent({ form });
+      return { form: this.#sentForm(form) };
     });
   }
 
@@ -253,7 +307,7 @@ export class FakeFormspree implements Formspree {
   validateSubmission(form: string, submission: Record<string, unknown>) {
     return this.#serve('validateSubmission', [form, submission], () => {
       this.#form(form);
-      return sent(this.validation);
+      return this.validation;
     });
   }
 
@@ -273,7 +327,7 @@ export class FakeFormspree implements Formspree {
       const start = positionOf(query.cursor);
       const end = start + query.limit;
       const hasMore = end < matching.length;
-      return sent({
+      return {
         submissions: matching
           .slice(start, end)
           .map(({ fields, ...rest }) =>
@@ -286,14 +340,14 @@ export class FakeFormspree implements Formspree {
           self: `${API}/submissions?form_id=${form.id}`,
           form: `${API}/forms/${form.id}`,
         },
-      });
+      };
     });
   }
 
   getSubmission(id: string) {
-    return this.#serve('getSubmission', [id], () =>
-      sent({ submission: this.#submission(id) }),
-    );
+    return this.#serve('getSubmission', [id], () => ({
+      submission: this.#submission(id),
+    }));
   }
 
   deleteSubmission(id: string) {
@@ -322,7 +376,7 @@ export class FakeFormspree implements Formspree {
           },
         };
         this.exports.push(started);
-        return sent({ export: started });
+        return { export: started };
       }),
     );
   }
@@ -333,31 +387,95 @@ export class FakeFormspree implements Formspree {
       if (!found) throw new Refused(404, notFound);
       const checked = { ...found, ...this.progress.shift() };
       this.exports = this.exports.map((e) => (e === found ? checked : e));
-      return sent({ export: checked });
+      return { export: checked };
     });
   }
 
   /**
    * Answers one operation as the server would: logs the call, fails it if
    * a test said to, then makes the change and keeps a copy of the answer.
+   * It throws when what it sends is not a body that production can send.
    */
-  async #serve<O extends Operation>(
+  async #serve<O extends Operation, T extends Answer<O>>(
     operation: O,
     args: unknown[],
-    answer: () => Answer<O>,
-  ): Promise<Answer<O>> {
+    answer: () => T,
+  ): Promise<T> {
     while (args.length && args.at(-1) === undefined) args.pop();
     this.calls.push({ operation, args: structuredClone(args) });
     const failure = this.#failures.find(
       (f) => f.operation === operation && (!f.id || f.id === args[0]),
     );
-    if (failure) {
-      this.#failures = this.#failures.filter((f) => f !== failure);
-      throw failure.error;
+    try {
+      if (failure) {
+        this.#failures = this.#failures.filter((f) => f !== failure);
+        throw failure.error;
+      }
+      const given = structuredClone(answer());
+      const body = CREATES.has(operation)
+        ? (given as Created<unknown>).body
+        : given;
+      this.#check(operation, openapi.answerMismatch(operation, body));
+      this.#answers.push({ operation, answer: given });
+      return structuredClone(given);
+    } catch (error) {
+      if (error instanceof Refused) {
+        this.#check(operation, openapi.problemMismatch(error.body));
+      }
+      throw error;
     }
-    const given = structuredClone(answer());
-    this.#answers.push({ operation, answer: given });
-    return structuredClone(given);
+  }
+
+  #check(operation: Operation, mismatch: string | null): void {
+    if (mismatch && !this.#offSpec) {
+      throw new Error(`Production can't send this ${operation}: ${mismatch}`);
+    }
+  }
+
+  /**
+   * The project as the server sends it, with the fields that it fills in.
+   * The CLI's Project type leaves out `connections` and most of `links`,
+   * so a command that rebuilds a body for `--json` loses them. A project
+   * with no links in the test goes out with none: the server can do that.
+   */
+  #sentProject(project: Project) {
+    const accountId = project.account_id ?? this.#account();
+    const links = project.links && {
+      self: `${API}/projects/${project.id}`,
+      account: `${API}/accounts/${accountId}`,
+      forms: `${API}/forms?project_id=${project.id}`,
+      ...project.links,
+    };
+    return {
+      connections: null,
+      ...project,
+      account_id: accountId,
+      ...(links ? { links } : {}),
+    };
+  }
+
+  /**
+   * The form as the server sends it, with the fields that it fills in. As
+   * with a project, a form with no links in the test goes out with none.
+   */
+  #sentForm(form: FormDetail) {
+    const project = this.projects.find((p) => p.id === form.project_id);
+    const links = form.links && {
+      self: `${API}/forms/${form.id}`,
+      project: form.project_id ? `${API}/projects/${form.project_id}` : null,
+      submissions: `${API}/submissions?form_id=${form.id}`,
+      ...form.links,
+    };
+    return {
+      account_id: project?.account_id ?? this.#account(),
+      created_at: CREATED_AT,
+      ...form,
+      ...(links ? { links } : {}),
+    };
+  }
+
+  #account(): string {
+    return this.accounts[0]?.id ?? NO_ACCOUNT;
   }
 
   #steps(): { next_steps?: NextStep[] } {
@@ -383,7 +501,7 @@ export class FakeFormspree implements Formspree {
     const id = `proj_${++this.#made}`;
     const project: Project = {
       id,
-      account_id: account ?? this.accounts[0]?.id ?? 'acct_none',
+      account_id: account ?? this.#account(),
       kind: 'cli',
       name,
       timezone: null,

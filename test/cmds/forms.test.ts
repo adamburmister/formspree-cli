@@ -8,7 +8,11 @@ import type {
 } from '../../src/types.ts';
 import { Refused } from '../../src/formspree.ts';
 import { problem, run } from '../helpers/v1.ts';
-import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
+import {
+  fakeFormspree,
+  notFound,
+  type FakeFormspree,
+} from '../helpers/formspree.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { bannerAt } from '../helpers/banner.ts';
 import chalk from 'chalk';
@@ -197,6 +201,16 @@ describe('forms list', () => {
     expect(output(console.log)).toContain('No forms yet');
     expect(output(console.log)).not.toContain('Contact form');
   });
+
+  it('prints the forms as the API sent them with --json', async () => {
+    formspree.forms = [form];
+
+    await run(list, { json: true });
+
+    expect(JSON.parse(output(console.log))).toEqual(
+      formspree.answered('listForms'),
+    );
+  });
 });
 
 describe('forms get', () => {
@@ -333,6 +347,7 @@ describe('forms create', () => {
   });
 
   it('prints the same steps from a server that sends the old shape', async () => {
+    formspree.offSpec();
     formspree.nextSteps = oldNextSteps;
     const { framed } = answerPrompts();
 
@@ -483,6 +498,21 @@ describe('forms create', () => {
 
   it("leaves a file's action with no usable type where it is", async () => {
     const from = jsonFile({ actions: [{ type: 7 }, { to: 'x@acme.example' }] });
+    // The server is the one to refuse it.
+    formspree.fail(
+      'createForm',
+      new Refused(
+        422,
+        problem(422, 'Fix each field in errors, then send the request again.', {
+          errors: [
+            {
+              path: 'actions.0.type',
+              message: 'Input should be a valid string',
+            },
+          ],
+        }),
+      ),
+    );
 
     await run(create, { from, webhook: 'https://hooks.example/formspree' });
 
@@ -593,6 +623,7 @@ describe('forms create', () => {
   });
 
   it('links to the plans from a server that sends the old shape', async () => {
+    formspree.offSpec();
     formspree.fail(
       'createForm',
       new Refused(
@@ -1579,7 +1610,7 @@ describe('forms delete', () => {
   it('reports a form that is not there', async () => {
     await run(del, { form: 'nope', yes: true });
 
-    expect(output(console.error)).toContain('Nothing with that id exists.');
+    expect(output(console.error)).toContain(notFound.detail);
     expect(output(console.log)).not.toContain('Form deleted');
     expect(formspree.forms).toEqual([form]);
     expect(process.exitCode).toBe(3);
@@ -1698,7 +1729,7 @@ describe('forms validate', () => {
   it('reports a form that is not there', async () => {
     await run(validate, { form: 'nope', fields: [] });
 
-    expect(output(console.error)).toContain('Nothing with that id exists.');
+    expect(output(console.error)).toContain(notFound.detail);
     expect(process.exitCode).toBe(3);
   });
 });

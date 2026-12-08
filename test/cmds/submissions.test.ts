@@ -63,7 +63,9 @@ const form: FormDetail = {
 };
 
 const many = (n: number): Submission[] =>
-  Array.from({ length: n }, (_, i) => submission(`sub_many${i}`));
+  Array.from({ length: n }, (_, i) =>
+    submission(`sub_${String(i).padStart(13, '0')}`),
+  );
 
 let formspree: FakeFormspree;
 

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { output } from '../helpers/oauth.ts';
 import { run } from '../helpers/v1.ts';
-import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
+import {
+  fakeFormspree,
+  notFound,
+  type FakeFormspree,
+} from '../helpers/formspree.ts';
 import * as browser from '../../src/browser.ts';
 import { command as open } from '../../src/cmds/open.ts';
 import type { FormDetail, Project } from '../../src/types.ts';
@@ -126,7 +130,7 @@ describe('open', () => {
     await run(open, { target: 'nope' });
 
     expect(browser.open).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain('Nothing with that id exists.');
+    expect(output(console.error)).toContain(notFound.detail);
     expect(process.exitCode).toBe(3);
   });
 
