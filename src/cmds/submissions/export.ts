@@ -3,7 +3,7 @@ import type { Argv } from 'yargs';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as creation from '../../creation.ts';
-import type { Formspree } from '../../formspree.ts';
+import type { Created, Formspree } from '../../formspree.ts';
 import * as log from '../../log.ts';
 import { EXIT } from '../../failure.ts';
 import { Failed } from '../../outcome.ts';
@@ -68,10 +68,14 @@ const poll = async (
   return current;
 };
 
-/** The export as it stands: done, failed, or still being made. */
-const result = (latest: SubmissionExport): Result => ({
+/**
+ * The export as it stands: done, failed, or still being made. A person
+ * is also told when starting it was a replay.
+ */
+const result = (latest: SubmissionExport, replayed: boolean): Result => ({
   json: () => ({ export: latest }),
   text: () => {
+    if (replayed) creation.noteReplay();
     const again = checkCommand(latest.id);
     if (latest.status === 'completed' && latest.url) {
       log.success('Export ready');
@@ -86,12 +90,18 @@ const result = (latest: SubmissionExport): Result => ({
   exit: latest.status === 'error' ? EXIT.failure : undefined,
 });
 
-/** Starts an export of the form's submissions, or checks on one. */
+/**
+ * Starts an export of the form's submissions, or checks on one. Checking
+ * starts nothing, so it is never a replay.
+ */
 const begin = async (
   args: ExportArgs,
   formspree: Formspree,
-): Promise<SubmissionExport> => {
-  if (args.id) return (await formspree.getExport(args.id)).export;
+): Promise<Created<SubmissionExport>> => {
+  if (args.id) {
+    const { export: checked } = await formspree.getExport(args.id);
+    return { body: checked, replayed: false };
+  }
   if (!args.form) {
     throw new Failed({
       code: 'MISSING_ARGUMENT',
@@ -109,17 +119,17 @@ const begin = async (
     { form: args.form, format: args.format },
     { idempotencyKey: args.idempotencyKey },
   );
-  return started.body.export;
+  return { body: started.body.export, replayed: started.replayed };
 };
 
 const handler = runner.run(async (args: ExportArgs, formspree) => {
-  const started = await begin(args, formspree);
+  const { body: started, replayed } = await begin(args, formspree);
   const latest =
     args.wait && started.status === 'pending'
       ? await poll(formspree, started)
       : started;
 
-  return result(latest);
+  return result(latest, replayed);
 });
 
 export const command: Command<typeof builder> = {
