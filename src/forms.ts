@@ -8,7 +8,6 @@ import * as log from './log.ts';
 import * as projects from './projects.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
-import * as terminal from './terminal.ts';
 import type {
   Account,
   FieldRules,
@@ -58,7 +57,11 @@ const captcha = (form: FormDetail): string | null => {
   return form.captcha ? 'on' : 'off';
 };
 
-const details = (form: FormDetail): layout.Pairs => {
+/**
+ * A form's details: the rows that `get` and `update` print, and the note
+ * that `create` prints.
+ */
+export const details = (form: FormDetail): layout.Pairs => {
   const dashboard = form.links?.dashboard;
 
   return [
@@ -202,29 +205,6 @@ export const dashboardUrl = (form: FormDetail): string =>
  */
 const examplesUrl = (form: FormDetail): string =>
   `${dashboardUrl(form)}/integration`;
-
-/**
- * Prints a new form as a note: that it was created, as the title, over
- * its details. With `guide` the note is drawn as part of the questions
- * that led to the form.
- */
-export const note = (
-  form: FormDetail,
-  options: { guide?: boolean } = {},
-): void => {
-  const title = `Form created: ${created(form)}`;
-  const rows = layout.table(details(form));
-
-  // Piped somewhere, it's said as every other result is, with no frame.
-  if (!terminal.styled(process.stdout)) {
-    log.success(title);
-    console.log('');
-    for (const row of rows) console.log(`  ${row}`);
-    return;
-  }
-
-  prompt.note(rows.join('\n'), title, options);
-};
 
 /**
  * Prints how to put a new form on a site: the snippet, and the link to

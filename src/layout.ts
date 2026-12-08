@@ -1,12 +1,12 @@
 import { stripVTControlCharacters } from 'node:util';
 import * as clack from '@clack/prompts';
 import chalk from 'chalk';
-import type { Print } from './log.ts';
+import * as log from './log.ts';
 import * as terminal from './terminal.ts';
 
 type Cell = string | readonly string[] | null | undefined | false;
 
-/** Labels with their values, for `table` and `rows`. */
+/** Labels with their values, for `table`, `rows` and `note`. */
 export type Pairs = ReadonlyArray<readonly [label: string, value: Cell]>;
 
 /**
@@ -53,7 +53,7 @@ export const columns = (
 /** Prints lines indented under a blank line, with a blank line after. */
 export const block = (
   lines: readonly string[],
-  print: Print = console.log,
+  print: log.Print = console.log,
 ): void => {
   print('');
   for (const line of lines) print(`  ${line}`);
@@ -91,6 +91,37 @@ export const box = (
     width: 'auto',
     rounded: true,
     formatBorder: (border) => chalk.gray(border),
+  });
+};
+
+/**
+ * Prints label and value pairs as a `table` in a titled note, on stdout:
+ * how a person sees what a command just made. With `guide` it's drawn as
+ * part of the questions above it, joined to their line down the left; a
+ * session's `outro` then closes it.
+ *
+ * Piped somewhere, it's said as every other result is: the title as a
+ * success line, then the table, with no frame.
+ */
+export const note = (
+  title: string,
+  pairs: Pairs,
+  { guide = false }: { guide?: boolean } = {},
+): void => {
+  const lines = table(pairs);
+
+  if (!terminal.styled(process.stdout)) {
+    log.success(title);
+    console.log('');
+    for (const line of lines) console.log(`  ${line}`);
+    return;
+  }
+
+  clack.note(lines.join('\n'), title, {
+    output: process.stdout,
+    withGuide: guide,
+    // The lines keep their own colors: clack would dim them all.
+    format: (line) => line,
   });
 };
 

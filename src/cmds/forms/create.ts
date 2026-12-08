@@ -6,6 +6,7 @@ import * as forms from '../../forms.ts';
 import * as contents from '../../forms/contents.ts';
 import { optional } from '../../formspree.ts';
 import type { Created, Formspree } from '../../formspree.ts';
+import * as layout from '../../layout.ts';
 import * as prompt from '../../prompt.ts';
 import * as runner from '../../runner.ts';
 import * as steps from '../../steps.ts';
@@ -60,7 +61,9 @@ const show = (
   close?: () => void,
 ): Result =>
   creation.created(created, ({ form, next_steps }) => {
-    forms.note(form, { guide: Boolean(close) });
+    layout.note(`Form created: ${forms.created(form)}`, forms.details(form), {
+      guide: Boolean(close),
+    });
     if (close) close();
     else console.log('');
     forms.embed(form);

@@ -6,7 +6,6 @@ import type {
   TextOptions,
 } from '@clack/prompts';
 import { guarded, type Spinner } from './spinner.ts';
-import * as terminal from './terminal.ts';
 
 /**
  * Thrown when a question is abandoned with Ctrl+C. By then the prompt has
@@ -109,29 +108,3 @@ export const spinning = async <T>(
 /** Runs `run` with the prompts to ask its questions. */
 export const session = <T>(run: (p: Prompts) => Promise<T>): Promise<T> =>
   run(prompts);
-
-/**
- * Sets a block of a command's output apart as a titled note, on stdout.
- * With `guide` it's drawn as part of the questions above it, joined to
- * their line down the left; a session's `outro` then closes it.
- */
-export const note = (
-  message: string,
-  title: string,
-  { guide = false }: { guide?: boolean } = {},
-): void => {
-  // Piped somewhere, it's the title and the text, with nothing drawn.
-  if (!terminal.styled(process.stdout)) {
-    console.log(title);
-    console.log('');
-    for (const line of message.split('\n')) console.log(`  ${line}`);
-    return;
-  }
-
-  clack.note(message, title, {
-    output: process.stdout,
-    withGuide: guide,
-    // The lines keep their own colors: clack would dim them all.
-    format: (line) => line,
-  });
-};

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { plain } from './helpers/oauth.ts';
-import { block, box } from '../src/layout.ts';
+import { block, box, note, type Pairs } from '../src/layout.ts';
 import { assumeWidth } from '../src/terminal.ts';
 
 // The real @clack/prompts: these check what it draws for the CLI.
@@ -57,6 +57,49 @@ describe('box', () => {
   });
 });
 
+describe('note', () => {
+  // A value that is empty has no line.
+  const DETAILS: Pairs = [
+    ['Submit to', 'https://formspree.io/f/xyzabcde'],
+    ['Key', null],
+    ['reCAPTCHA', 'off'],
+  ];
+
+  it('lays the pairs out as a table under its title, closed on its own', () => {
+    note('Form details', DETAILS);
+
+    expect(lines(stdout)).toEqual([
+      '◇  Form details ───────────────────────────────╮',
+      '│                                              │',
+      '│  Submit to  https://formspree.io/f/xyzabcde  │',
+      '│  reCAPTCHA  off                              │',
+      '│                                              │',
+      '╰──────────────────────────────────────────────╯',
+    ]);
+    expect(stderr).toBe('');
+  });
+
+  it('joins the line of the questions above it with `guide`', () => {
+    note('Form details', DETAILS, { guide: true });
+
+    const drawn = lines(stdout);
+    expect(drawn[0]).toBe('│');
+    expect(drawn[1]).toMatch(/^◇ {2}Form details ─+╮$/);
+    // Left open at the bottom, for the session's outro to close.
+    expect(drawn.at(-1)).toMatch(/^├─+╯$/);
+  });
+
+  it("leaves the values' colors as they are, not dimmed", () => {
+    const colored = '\u001b[36mhttps://formspree.io\u001b[39m';
+
+    note('Form details', [['Dashboard', colored]]);
+
+    expect(stdout).toContain(colored);
+    // Nothing in the note is dim: the label's gray starts its line.
+    expect(stdout).not.toContain('\u001b[2m');
+  });
+});
+
 describe('block', () => {
   let logged: string[];
 
@@ -106,6 +149,18 @@ describe('in a terminal that reports 0 columns', () => {
       '╭─ Next steps ───────────╮',
       '│  - Upgrade the plan.   │',
       '╰────────────────────────╯',
+    ]);
+  });
+
+  it('draws a note, a line to each line of the table', () => {
+    note('Form details', [['reCAPTCHA', 'off']]);
+
+    expect(lines(stdout)).toEqual([
+      '◇  Form details ───╮',
+      '│                  │',
+      '│  reCAPTCHA  off  │',
+      '│                  │',
+      '╰──────────────────╯',
     ]);
   });
 });
@@ -159,5 +214,19 @@ describe('piped somewhere', () => {
 
     expect(errors).toEqual(['  Next steps:', '  - Upgrade the plan.']);
     expect(logged).toEqual([]);
+  });
+  it('prints a note as a success line over its table, with nothing drawn', () => {
+    note('Form created: Contact form', [
+      ['Submit to', 'https://formspree.io/f/x'],
+      ['reCAPTCHA', 'off'],
+    ]);
+
+    expect(logged.map((line) => plain(line))).toEqual([
+      '✔ Form created: Contact form',
+      '',
+      '  Submit to  https://formspree.io/f/x',
+      '  reCAPTCHA  off',
+    ]);
+    expect(stdout).toBe('');
   });
 });
