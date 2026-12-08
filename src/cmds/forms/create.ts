@@ -5,6 +5,7 @@ import * as creation from '../../creation.ts';
 import * as forms from '../../forms.ts';
 import * as contents from '../../forms/contents.ts';
 import * as placement from '../../forms/placement.ts';
+import * as snippet from '../../forms/snippet.ts';
 import * as runner from '../../runner.ts';
 import * as steps from '../../steps.ts';
 
@@ -45,7 +46,7 @@ const handler = runner.run((args: CreateArgs, formspree) =>
     }),
     // The HTML has nothing drawn around it, so that it copies clean.
     after: ({ form, next_steps }) => {
-      forms.embed(form);
+      snippet.embed(form);
       steps.print(next_steps, { withKey: Boolean(args.key) });
     },
     outro: 'Add it to your site with the HTML below.',
