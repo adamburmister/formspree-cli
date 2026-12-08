@@ -208,8 +208,8 @@ const urlOrNothing = (value: string | undefined): string | undefined => {
  * Asks for a new form's contents, apart from the form key: few forms need
  * one, and --form-key is there for those. Each can be left as it is.
  */
-export const ask = async (p: Prompts): Promise<Contents> => {
-  const answers: Contents = {};
+export const ask = async (p: Prompts): Promise<Omit<Contents, 'formKey'>> => {
+  const answers: Omit<Contents, 'formKey'> = {};
 
   const emails = prompt.entered(
     await p.text({

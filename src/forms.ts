@@ -313,7 +313,7 @@ export interface KnownForm {
 }
 
 /** What the questions add, under the options' names. */
-export type FormAnswers = Contents & {
+export type FormAnswers = Omit<Contents, 'formKey'> & {
   name?: string;
   project?: string;
   projectName?: string | undefined;
