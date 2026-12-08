@@ -32,8 +32,8 @@
     "dev": "node src/cli.ts",
     "format": "vp fmt",
     "openapi": "node scripts/openapi.ts",
-    "prepack": "npm run build",
-    "prepare": "vp config || true",
+    "prepack": "npm run build 1>&2",
+    "prepare": "vp config 1>&2 || true",
     "release": "np",
     "test": "vp test"
   },
