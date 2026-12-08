@@ -5,7 +5,7 @@ import { Failed } from './outcome.ts';
 import type { Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
-import type { Submission } from './types.ts';
+import type { Submission, SubmissionsResponse } from './types.ts';
 import * as v1 from './v1.ts';
 
 /**
@@ -162,6 +162,23 @@ const nextCommand = (
   ].join(' ');
 
 /**
+ * The pages of a form's submissions, from the query's cursor to the last.
+ * Each page's cursor comes from the one before it.
+ */
+async function* pages(
+  formspree: Formspree,
+  query: SubmissionsQuery,
+): AsyncGenerator<SubmissionsResponse> {
+  let { cursor } = query;
+  for (;;) {
+    const page = await formspree.listSubmissions({ ...query, cursor });
+    yield page;
+    if (!page.has_more || !page.next_cursor) return;
+    cursor = page.next_cursor;
+  }
+}
+
+/**
  * Prints a form's submissions a page at a time. In a terminal it asks
  * before the next one; elsewhere it ends with the command that prints the
  * next one. With `all` it prints every page without asking.
@@ -171,23 +188,22 @@ const browse = async (
   query: SubmissionsQuery,
   all: boolean,
 ): Promise<void> => {
-  let { cursor } = query;
+  let first = true;
 
-  for (let first = true; ; first = false) {
-    const data = await formspree.listSubmissions({ ...query, cursor });
-
-    if (first && !data.submissions.length) {
-      const window = windowText(query);
-      log.meta(
-        cursor
-          ? 'No more submissions'
-          : window
-            ? `No submissions ${window}`
-            : 'No submissions yet',
-      );
-      return;
-    }
+  for await (const data of pages(formspree, query)) {
     if (first) {
+      first = false;
+      if (!data.submissions.length) {
+        const window = windowText(query);
+        log.meta(
+          query.cursor
+            ? 'No more submissions'
+            : window
+              ? `No submissions ${window}`
+              : 'No submissions yet',
+        );
+        return;
+      }
       const count = data.total_count;
       log.meta(
         [
@@ -200,12 +216,10 @@ const browse = async (
     }
     showPage(data.submissions);
 
-    if (!data.has_more || !data.next_cursor) return;
-    cursor = data.next_cursor;
-    if (all) continue;
+    if (all || !data.has_more || !data.next_cursor) continue;
 
     if (!prompt.attended()) {
-      log.meta(`More submissions: ${nextCommand(cursor, query)}`);
+      log.meta(`More submissions: ${nextCommand(data.next_cursor, query)}`);
       return;
     }
     const more = await prompt.session((p) =>
@@ -229,15 +243,10 @@ export const list = (
   { all = false }: { all?: boolean | undefined } = {},
 ): Result => ({
   json: async () => {
-    let page = await formspree.listSubmissions(query);
-    if (!all) return page;
+    if (!all) return formspree.listSubmissions(query);
 
-    const gathered = [...page.submissions];
-    while (page.has_more && page.next_cursor) {
-      page = await formspree.listSubmissions({
-        ...query,
-        cursor: page.next_cursor,
-      });
+    const gathered: Submission[] = [];
+    for await (const page of pages(formspree, query)) {
       gathered.push(...page.submissions);
     }
     return { submissions: gathered };

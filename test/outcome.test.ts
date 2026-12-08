@@ -5,14 +5,13 @@ import { Failed, Unfinished } from '../src/outcome.ts';
 import { Cancelled } from '../src/prompt.ts';
 import { AGENT_VARIABLES } from '../src/agent.ts';
 import { notFound } from './helpers/formspree.ts';
-import { output } from './helpers/oauth.ts';
+import { muteConsole, output } from './helpers/oauth.ts';
 import { problem } from './helpers/v1.ts';
 
 beforeEach(() => {
   // Piped: the steps of a failure are plain lines on console.error.
   vi.stubEnv('FORCE_COLOR', '0');
-  vi.spyOn(console, 'log').mockImplementation(() => {});
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  muteConsole();
   process.exitCode = undefined;
 });
 
@@ -206,16 +205,13 @@ describe('a command that fails part way', () => {
 });
 
 describe('json', () => {
-  const agent = process.env.CLAUDECODE;
   const tty = process.stdout.isTTY;
 
   beforeEach(() => {
-    for (const name of AGENT_VARIABLES) delete process.env[name];
+    for (const name of AGENT_VARIABLES) vi.stubEnv(name, '');
   });
 
   afterEach(() => {
-    if (agent === undefined) delete process.env.CLAUDECODE;
-    else process.env.CLAUDECODE = agent;
     process.stdout.isTTY = tty;
   });
 
@@ -229,7 +225,7 @@ describe('json', () => {
   });
 
   it('is on for an agent that reads the output', () => {
-    process.env.CLAUDECODE = '1';
+    vi.stubEnv('CLAUDECODE', '1');
     process.stdout.isTTY = false;
 
     expect(outcome.json(['forms', 'list'])).toBe(true);
@@ -237,7 +233,7 @@ describe('json', () => {
   });
 
   it('is off for a person at a terminal, even in an agent', () => {
-    process.env.CLAUDECODE = '1';
+    vi.stubEnv('CLAUDECODE', '1');
     process.stdout.isTTY = true;
 
     expect(outcome.json(['forms', 'list'])).toBe(false);

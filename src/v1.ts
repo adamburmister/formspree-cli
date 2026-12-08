@@ -14,12 +14,6 @@ import type { Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import { isObject } from './util.ts';
 
-/** What every command that calls /api/v1 is given. */
-export interface CommonArgs {
-  key?: string | undefined;
-  json?: boolean | undefined;
-}
-
 /** The options every command that calls /api/v1 takes. */
 export const options = <T>(yargs: Argv<T>) =>
   yargs
@@ -109,7 +103,7 @@ export const offerLogin: http.LoginOffer = async (error, endpoint) => {
  * Runs a command that calls /api/v1, with the Formspree port to call it
  * through, and prints how it ended.
  */
-export const run = <A extends CommonArgs>(
+export const run = <A extends outcome.Mode>(
   handler: (args: A, formspree: Formspree) => Promise<Result | void>,
   { offerLogin: offers = true }: { offerLogin?: boolean } = {},
 ) =>

@@ -1,10 +1,9 @@
 import type { Step } from './failure.ts';
 import * as log from './log.ts';
 import { Failed } from './outcome.ts';
-import type { Result } from './outcome.ts';
+import type { Mode, Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
-import * as v1 from './v1.ts';
 
 /** The thing to delete, and what to call it when asking and reporting. */
 export interface Target {
@@ -90,7 +89,7 @@ const agreed = async <C extends { id: string }, T extends Target>(
  * nothing when it has said why nothing was.
  */
 export const run = async <C extends { id: string }, T extends Target>(
-  args: v1.CommonArgs & { yes?: boolean | undefined },
+  args: Mode & { yes?: boolean | undefined },
   id: string | undefined,
   resource: Deletable<C, T>,
 ): Promise<Result | void> => {

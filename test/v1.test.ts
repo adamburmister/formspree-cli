@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mode } from '../src/outcome.ts';
 import * as v1 from '../src/v1.ts';
 import {
   oauthError,
@@ -10,7 +11,7 @@ import { answer, login, post, problem, request } from './helpers/v1.ts';
 
 vi.mock('axios');
 
-const listProjects = v1.run<v1.CommonArgs>(async (_args, formspree) => {
+const listProjects = v1.run<Mode>(async (_args, formspree) => {
   await formspree.listProjects();
 });
 

@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import yargs from 'yargs';
+import { Parser } from 'yargs/helpers';
 import * as agent from './agent.ts';
 import * as api from './api.ts';
 import { body, EXIT, exit, exitFor, exitForStatus } from './failure.ts';
@@ -70,13 +70,17 @@ export class Unfinished extends Error {
  * way as a command's own failure.
  */
 export const json = (argv: readonly string[]): boolean => {
-  const asked = yargs([...argv])
-    .help(false)
-    .version(false)
-    .exitProcess(false)
-    .option('json', { type: 'boolean' })
-    .parseSync().json;
+  // yargs' own tokenizer, without a second yargs to set up.
+  const asked: boolean | undefined = Parser([...argv], {
+    boolean: ['json'],
+    configuration: { 'populate--': true },
+  }).json;
   return asked ?? agent.prefersJson();
+};
+
+/** Prints a value as --json does, on stdout. */
+const print = (value: unknown): void => {
+  console.log(JSON.stringify(value, null, 2));
 };
 
 /** Writes an indented line to stderr. */
@@ -85,11 +89,11 @@ const detail = (line: string): void => {
 };
 
 /** Prints a failure that the CLI words itself, and sets its exit code. */
-const failed = (mode: Mode, failure: Failure): void => {
+export const failed = (mode: Mode, failure: Failure): void => {
   exit(exitFor(failure.code));
 
   if (mode.json) {
-    console.log(JSON.stringify(body(failure), null, 2));
+    print(body(failure));
     return;
   }
 
@@ -147,7 +151,7 @@ const refused = (mode: Mode, { status, body }: Refused): void => {
   if (!mode.json) {
     problem(status, body, Boolean(mode.key));
   } else if (isObject(body)) {
-    console.log(JSON.stringify(body, null, 2));
+    print(body);
   } else {
     failed(mode, {
       code: 'REQUEST_FAILED',
@@ -186,7 +190,7 @@ const credentialRefused = (
 ): void => {
   const answer = error.response?.data;
   if (mode.json && isObject(answer)) {
-    console.log(JSON.stringify(answer, null, 2));
+    print(answer);
     exit(EXIT.auth);
   } else if (error instanceof api.LoginRequired) {
     failed(mode, notLoggedIn(error.message));
@@ -219,7 +223,7 @@ const requestFailed = ({ cause, endpoint }: RequestFailed): Failure => {
  * Prints how a command failed, and sets its exit code. False for an error
  * it does not know: a bug, which is for the caller to throw.
  */
-export const report = (mode: Mode, error: unknown): boolean => {
+const report = (mode: Mode, error: unknown): boolean => {
   if (error instanceof Cancelled) {
     // The prompt has already said so.
     exit(EXIT.interrupted);
@@ -257,7 +261,7 @@ export const run =
       const result = await handler(args);
       if (!result) return;
       if (args.json) {
-        console.log(JSON.stringify(await result.json(), null, 2));
+        print(await result.json());
       } else {
         await result.text();
       }

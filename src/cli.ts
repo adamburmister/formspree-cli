@@ -13,7 +13,6 @@ import { command as submissions } from './cmds/submissions.ts';
 import { command as whoami } from './cmds/whoami.ts';
 import * as log from './log.ts';
 import * as outcome from './outcome.ts';
-import { Failed } from './outcome.ts';
 import * as terminal from './terminal.ts';
 import { commandOf, explain } from './usage.ts';
 import { version } from './version.ts';
@@ -143,10 +142,7 @@ cli.fail((message, error) => {
   // Something a command threw, not something about the command line.
   if (!message && error) {
     if (!json) throw error;
-    outcome.report(
-      { json },
-      new Failed({ code: 'UNEXPECTED', message: error.message }),
-    );
+    outcome.failed({ json }, { code: 'UNEXPECTED', message: error.message });
     throw new Reported();
   }
 
@@ -157,9 +153,9 @@ cli.fail((message, error) => {
     cli.showHelp('error');
     console.error('');
   }
-  outcome.report(
+  outcome.failed(
     { json },
-    new Failed({
+    {
       code: 'INVALID_USAGE',
       message: explain(message, options, usage),
       next: [
@@ -169,7 +165,7 @@ cli.fail((message, error) => {
           command: `${command} --help`,
         },
       ],
-    }),
+    },
   );
   throw new Reported();
 });
