@@ -1,7 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
+### Upgrading from 0.9
+
+`formspree init`, `formspree forms add`, and `formspree deploy` still take every argument and option that they took in 0.9. `deploy` reads the same `formspree.json` and the same deploy key. These things are different:
+
+- The CLI needs Node 22.18 or later in the Node 22 line, or Node 24.2 or later. Version 0.9 allowed Node 8 and later. When Node is older, npm prints a warning and installs the CLI anyway. An older Node is not supported.
+- A build that runs `npx @formspree/cli deploy` gets 1.0.0. To stay on 0.9, give the version: `npx @formspree/cli@0.9.6 deploy`.
+- The CLI refuses an option or a command that it does not know, and exits with 2. Version 0.9 ignored it.
+- `deploy` exits with 4, not 1, when the deploy key is missing or rejected.
+- `forms add` exits with 1, not 0, when the key already exists.
+- `deploy` puts each `$NAME` value into the configuration as plain text. If a value relied on a quote or on a JSON escape, change the value.
+- Piped output is plain text, with no banner and no version line. If a script reads the output, use `--json`.
+
+### Changes
+
+- `deploy --force` also sends `force` to the deployment API.
 - Add the `login` (OAuth device flow), `logout`, and `whoami` commands.
 - Require Node 22.18 or later in the Node 22 line, or Node 24.2 or later.
 - Rewrite the CLI in TypeScript and publish it as ES modules, with every dependency on its current version.

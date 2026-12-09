@@ -1,6 +1,6 @@
 {
   "name": "@formspree/cli",
-  "version": "0.9.6",
+  "version": "1.0.0",
   "description": "The Formspree command line interface",
   "keywords": [
     "dotenv",
@@ -11,7 +11,10 @@
     "url": "https://github.com/formspree/formspree-cli/issues"
   },
   "license": "MIT",
-  "author": "Derrick Reimer",
+  "author": "Formspree, Inc. (https://formspree.io)",
+  "contributors": [
+    "Derrick Reimer"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/formspree/formspree-cli.git"
