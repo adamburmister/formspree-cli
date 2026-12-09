@@ -7,6 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import type { MockInstance } from 'vite-plus/test';
+import * as credentials from '../src/credentials.ts';
 import { InvalidKey, LoginRequired, optional } from '../src/formspree.ts';
 import * as login from '../src/login.ts';
 import type { Mode } from '../src/outcome.ts';
@@ -16,6 +17,7 @@ import { setTTY, unsetTTY } from './helpers/clack.ts';
 import {
   oauthError,
   output,
+  response,
   tokenResponse,
   useTempConfigDir,
   post,
@@ -331,6 +333,39 @@ describe('a login offer on the HTTP adapter', () => {
       { method: 'get', url: `${ENDPOINT}/api/v1/projects` },
     ]);
     expect(headers().Authorization).toBe('Bearer fso_access_0');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('sends the request again with a new login when the stored one has expired', async () => {
+    setTTY(true);
+    storeLogin(credentialsFile);
+    request.mockImplementation((config) =>
+      config.headers.Authorization === 'Bearer fso_access_0'
+        ? response(401, problem(401, 'Token expired.'))
+        : response(200, { projects: [] }),
+    );
+    post.mockImplementation(() => oauthError('invalid_grant'));
+    const reasons: string[] = [];
+    // Stores the new login as a real login does: under the lock that the
+    // failed refresh took.
+    vi.spyOn(login, 'offer').mockImplementation(async (error) => {
+      reasons.push(error.message);
+      await credentials.update(ENDPOINT, () => ({
+        client_id: 'cli-client',
+        access_token: 'fso_access_1',
+        refresh_token: 'fso_refresh_1',
+        expires_at: Date.now() + 60 * 60 * 1000,
+        scope: 'projects:write',
+      }));
+      return true;
+    });
+
+    await listProjects({});
+
+    expect(reasons).toEqual(['Your login has expired or was revoked']);
+    expect(headers(requests().length - 1).Authorization).toBe(
+      'Bearer fso_access_1',
+    );
     expect(process.exitCode).toBeUndefined();
   });
 });
