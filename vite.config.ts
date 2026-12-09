@@ -18,10 +18,12 @@ export default defineConfig({
       '.github',
       // Written by `npm run openapi`, as the server sends it.
       'test/helpers/openapi.json',
+      // Generated from it. test/spec.test.ts compares them byte for byte.
+      'src/formspree/spec',
     ],
   },
   lint: {
-    ignorePatterns: ['dist/**'],
+    ignorePatterns: ['dist/**', 'src/formspree/spec/**'],
     // `vp check` also type-checks the project that tsconfig.json describes.
     options: { typeAware: true, typeCheck: true },
   },
