@@ -117,7 +117,7 @@ it('prints the server, the credential and the accounts as JSON with --json', asy
 
   expect(JSON.parse(output(console.log))).toEqual({
     endpoint: 'https://formspree.io',
-    credential: 'login',
+    credential: { kind: 'login' },
     accounts: [{ id: 'acct_1', name: 'Acme', kind: 'team' }],
   });
   expect(process.exitCode).toBeUndefined();
@@ -128,7 +128,84 @@ it('says an API key is in use with --json', async () => {
 
   await runLine(cmd, '--key fsk_test --json');
 
-  expect(JSON.parse(output(console.log)).credential).toBe('api_key');
+  expect(JSON.parse(output(console.log)).credential).toEqual({
+    kind: 'api_key',
+  });
+});
+
+// The list of accounts says what the credential can do: its scopes, and
+// the one project or form that an API key is limited to.
+describe('what the credential can do', () => {
+  const limited = {
+    scopes: ['projects:read', 'project.forms:write'],
+    project_id: 'proj_2pn3r0jq7zz0t',
+    form_id: null,
+  };
+  const answer = (credential: object) => () =>
+    response(200, {
+      accounts: [{ id: 'acct_1', name: 'Acme', kind: 'team' }],
+      credential,
+    });
+
+  it('is printed with --json, beside the kind of credential', async () => {
+    request.mockImplementation(answer(limited));
+
+    await runLine(cmd, '--key fsk_test --json');
+
+    expect(JSON.parse(output(console.log))).toEqual({
+      endpoint: 'https://formspree.io',
+      credential: { kind: 'api_key', ...limited },
+      accounts: [{ id: 'acct_1', name: 'Acme', kind: 'team' }],
+    });
+  });
+
+  it('is shown under the accounts: the scopes, and the one project of a limited key', async () => {
+    request.mockImplementation(answer(limited));
+
+    await runLine(cmd, '--key fsk_test');
+
+    const lines = output(console.log).split('\n');
+    expect(lines.indexOf('  Acme (team, acct_1)')).toBeGreaterThan(-1);
+    expect(lines).toContain(
+      '  Scopes              projects:read, project.forms:write',
+    );
+    expect(lines).toContain('  Limited to project  proj_2pn3r0jq7zz0t');
+    expect(output(console.log)).not.toContain('Limited to form');
+  });
+
+  it('names the one form of a key that is limited to a form', async () => {
+    request.mockImplementation(
+      answer({ ...limited, project_id: null, form_id: 'form_2pn3z4prqzza1' }),
+    );
+
+    await runLine(cmd, '--key fsk_test');
+
+    expect(output(console.log)).toContain(
+      'Limited to form  form_2pn3z4prqzza1',
+    );
+    expect(output(console.log)).not.toContain('Limited to project');
+  });
+
+  it('shows only the scopes of a credential with no limit', async () => {
+    store({});
+    request.mockImplementation(
+      answer({ scopes: ['projects:write'], project_id: null, form_id: null }),
+    );
+
+    await runLine(cmd);
+
+    expect(output(console.log)).toContain('Scopes  projects:write');
+    expect(output(console.log)).not.toContain('Limited to');
+  });
+
+  it('shows nothing of it when the server does not say', async () => {
+    store({});
+    serveApi(['fso_access_0']);
+
+    await runLine(cmd);
+
+    expect(output(console.log)).not.toContain('Scopes');
+  });
 });
 
 it('says there is no login as JSON with --json, and exits with 4', async () => {
