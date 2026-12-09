@@ -6,18 +6,13 @@ import * as forms from '../../forms.ts';
 import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  runner
-    .options(yargs)
-    .positional('form', {
+  deletion.yesOption(
+    runner.options(yargs).positional('form', {
       type: 'string',
       describe:
         "The form's id, form_…, or its hashid. Leave it out in a terminal to pick from a list",
-    })
-    .option('yes', {
-      alias: 'y',
-      type: 'boolean',
-      describe: 'Delete without asking first',
-    });
+    }),
+  );
 
 type DeleteArgs = Args<typeof builder>;
 

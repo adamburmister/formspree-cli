@@ -1,3 +1,4 @@
+import type { Argv } from 'yargs';
 import type { Step } from './failure.ts';
 import * as layout from './layout.ts';
 import * as log from './log.ts';
@@ -6,6 +7,14 @@ import type { Mode, Result } from './outcome.ts';
 import * as prompt from './prompt.ts';
 import type { Prompts } from './prompt.ts';
 import { capitalized } from './util.ts';
+
+/** The option that skips the question, and that a script must pass. */
+export const yesOption = <T>(yargs: Argv<T>) =>
+  yargs.option('yes', {
+    alias: 'y',
+    type: 'boolean',
+    describe: 'Delete without asking first',
+  });
 
 /** The thing to delete, and what to call it when asking and reporting. */
 export interface Target {

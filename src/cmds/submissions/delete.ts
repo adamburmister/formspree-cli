@@ -9,23 +9,20 @@ import * as runner from '../../runner.ts';
 import * as submissions from '../../submissions.ts';
 
 const builder = (yargs: Argv) =>
-  runner
-    .options(yargs)
-    .positional('submission', {
-      type: 'string',
-      describe:
-        "The submission's id, sub_…. Leave it out in a terminal to pick from a form's newest",
-    })
-    .option('form', {
-      type: 'string',
-      describe:
-        "Pick from this form's submissions, by its id or hashid, without asking which form",
-    })
-    .option('yes', {
-      alias: 'y',
-      type: 'boolean',
-      describe: 'Delete without asking first',
-    });
+  deletion.yesOption(
+    runner
+      .options(yargs)
+      .positional('submission', {
+        type: 'string',
+        describe:
+          "The submission's id, sub_…. Leave it out in a terminal to pick from a form's newest",
+      })
+      .option('form', {
+        type: 'string',
+        describe:
+          "Pick from this form's submissions, by its id or hashid, without asking which form",
+      }),
+  );
 
 type DeleteArgs = Args<typeof builder>;
 

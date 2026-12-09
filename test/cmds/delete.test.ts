@@ -1,3 +1,5 @@
+import yargs from 'yargs';
+import type { CommandModule } from 'yargs';
 import {
   afterEach,
   beforeEach,
@@ -118,6 +120,34 @@ beforeEach(() => {
   muteConsole();
   process.exitCode = undefined;
 });
+
+/**
+ * Reads a command line as the CLI does, through the command's own builder
+ * and with unknown options refused. Resolves with what its handler would
+ * be given.
+ */
+const parse = async (
+  command: object,
+  line: string[],
+): Promise<Record<string, unknown>> => {
+  let parsed: Record<string, unknown> | undefined;
+  await yargs(line)
+    .command({
+      // Each command's args are its own: yargs takes any.
+      ...(command as CommandModule),
+      handler: (args) => {
+        parsed = args;
+      },
+    })
+    .strict()
+    .exitProcess(false)
+    .fail((message, error) => {
+      throw error ?? new Error(message);
+    })
+    .parse();
+  if (!parsed) throw new Error(`No command ran for ${line.join(' ')}`);
+  return parsed;
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -302,4 +332,18 @@ describe.each(kinds)('$noun delete', (kind) => {
     expect(console.error).not.toHaveBeenCalled();
     expect(left()).toBe(0);
   });
+
+  // Through the builder, so the option must be declared there, alias too.
+  it.each([['--yes'], ['-y']])(
+    'deletes with %s from the command line when nobody can confirm',
+    async (flag) => {
+      setTTY(false);
+      const args = await parse(kind.command, ['delete', kind.id, flag]);
+
+      await run(kind.command, args as never);
+
+      expect(left()).toBe(0);
+      expect(process.exitCode).toBeUndefined();
+    },
+  );
 });
