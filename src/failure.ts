@@ -38,6 +38,7 @@ export type Reason =
   | 'ALREADY_EXISTS'
   | 'CONFIG_MISSING'
   | 'CONFIG_INVALID'
+  | 'ENV_NOT_ALLOWED'
   | 'DEPLOY_FAILED'
   | 'LOGOUT_FAILED'
   | 'REVOKE_FAILED'
