@@ -24,7 +24,7 @@ import * as browser from '../../src/browser.ts';
 import * as spin from '../../src/spinner.ts';
 import { sleep } from '../../src/util.ts';
 import { command as cmd } from '../../src/cmds/login.ts';
-import { run } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
@@ -41,7 +41,6 @@ vi.mock('../../src/util.ts', async (importOriginal) => ({
 }));
 
 const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
-const args = {};
 
 let credentialsFile: string;
 let sleeps: number[];
@@ -100,7 +99,7 @@ it('polls at the interval until approved and stores the tokens', async () => {
     ],
   });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   const [device] = post.mock.calls.map(parseCall);
   expect(device?.url).toBe('https://formspree.io/oauth/device');
@@ -147,7 +146,7 @@ it('adds 5 seconds to the interval for every slow_down', async () => {
     ],
   });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(sleeps).toEqual([5000, 5000, 10000, 10000, 15000]);
   expect(output(console.log)).toContain('Logged in');
@@ -163,7 +162,7 @@ it('stops with an error when the server says the code expired', async () => {
     ],
   });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(output(console.error)).toContain('The login code expired');
   expect(output(console.error)).toContain('formspree login');
@@ -181,7 +180,7 @@ it('stops polling once expires_in has passed', async () => {
     ],
   });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(tokenPolls()).toHaveLength(2);
   expect(sleeps).toEqual([5000, 5000]);
@@ -193,7 +192,7 @@ it('stops polling once expires_in has passed', async () => {
 it('stops with an error when the login is denied', async () => {
   serve({ polls: [() => oauthError('access_denied')] });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(output(console.error)).toContain('Login was denied');
   expect(process.exitCode).toBe(1);
@@ -203,7 +202,7 @@ it('stops with an error when the login is denied', async () => {
 it('asks to wait when starting logins too often', async () => {
   serve({ device: response(429, 'Too Many Requests'), polls: [] });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(tokenPolls()).toHaveLength(0);
   expect(output(console.error)).toContain('Too many login attempts');
@@ -224,7 +223,7 @@ it('asks for an update when the server does not know the CLI', async () => {
   plainLayout();
   serve({ device: oauthError('invalid_client', 401), polls: [] });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(output(console.error)).toContain(
     "Formspree didn't recognize this version of the CLI",
@@ -245,7 +244,7 @@ describe('unexpected failures', () => {
       polls: [],
     });
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(output(console.error)).toContain(
       'Login failed unexpectedly (HTTP 405 from https://formspree.io)',
@@ -256,7 +255,7 @@ describe('unexpected failures', () => {
   it('names an unexpected OAuth error code', async () => {
     serve({ polls: [() => oauthError('invalid_request')] });
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(output(console.error)).toContain(
       'Login failed unexpectedly (HTTP 400, invalid_request from https://formspree.io)',
@@ -270,7 +269,7 @@ describe('unexpected failures', () => {
     });
     serve({ device: Promise.reject(refused), polls: [] });
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(output(console.error)).toContain(
       'Login failed unexpectedly (ECONNREFUSED from https://formspree.io)',
@@ -293,7 +292,7 @@ describe('choosing the client id', () => {
     delete process.env.FORMSPREE_CLIENT_ID;
     serve({ polls: [() => tokenResponse()] });
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     const sent = post.mock.calls.map(parseCall);
     expect(sent.map((call) => call?.params.client_id)).toEqual([
@@ -309,7 +308,7 @@ describe('choosing the client id', () => {
     onEndpointWithoutClientId();
     serve({ polls: [] });
 
-    await run(cmd, {});
+    await runLine(cmd);
 
     expect(post).not.toHaveBeenCalled();
     expect(output(console.error)).toContain(
@@ -319,15 +318,15 @@ describe('choosing the client id', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('ignores a --client-id flag', async () => {
+  it('takes no --client-id flag', async () => {
     onEndpointWithoutClientId();
     serve({ polls: [] });
 
-    await run(cmd, { clientId: 'flag-client' });
+    await expect(runLine(cmd, '--client-id flag-client')).rejects.toThrow(
+      'Unknown arguments: client-id, clientId',
+    );
 
     expect(post).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain('Client ID is not set');
-    expect(process.exitCode).toBe(1);
   });
 });
 
@@ -337,7 +336,7 @@ it('polls every 5 seconds when the server sends no interval', async () => {
     polls: [() => oauthError('authorization_pending'), () => tokenResponse()],
   });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(sleeps).toEqual([5000, 5000]);
   expect(output(console.log)).toContain('Logged in');
@@ -352,7 +351,7 @@ it('keeps polling through a network error', async () => {
     ],
   });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   expect(tokenPolls()).toHaveLength(3);
   expect(output(console.log)).toContain('Logged in');
@@ -378,7 +377,7 @@ it('revokes the previous login when logging in again', async () => {
     url.endsWith('/oauth/revoke') ? response(200, '') : served!(url, ...rest),
   );
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   const revokes = post.mock.calls
     .map(parseCall)
@@ -399,7 +398,7 @@ describe('choosing the endpoint', () => {
     process.env.FORMSPREE_API_URL = 'https://review.formspree.io/';
     serve({ polls: [() => tokenResponse()] });
 
-    await run(cmd, {});
+    await runLine(cmd);
 
     const [device] = post.mock.calls.map(parseCall);
     expect(device?.url).toBe('https://review.formspree.io/oauth/device');
@@ -417,18 +416,19 @@ describe('choosing the endpoint', () => {
   it('says nothing about the endpoint on formspree.io', async () => {
     serve({ polls: [() => tokenResponse()] });
 
-    await run(cmd, {});
+    await runLine(cmd);
 
     expect(output(console.log)).not.toContain('FORMSPREE_API_URL');
   });
 
-  it('ignores an --endpoint flag', async () => {
+  it('takes no --endpoint flag', async () => {
     serve({ polls: [() => tokenResponse()] });
 
-    await run(cmd, { endpoint: 'https://other.formspree.io' });
+    await expect(
+      runLine(cmd, '--endpoint https://other.formspree.io'),
+    ).rejects.toThrow('Unknown argument: endpoint');
 
-    const [device] = post.mock.calls.map(parseCall);
-    expect(device?.url).toBe('https://formspree.io/oauth/device');
+    expect(post).not.toHaveBeenCalled();
   });
 });
 
@@ -442,7 +442,7 @@ describe('API keys', () => {
     plainLayout();
     serve({ polls: [] });
 
-    await run(cmd, { ...args, key: 'fsk_example' });
+    await runLine(cmd, '--key fsk_example');
 
     expect(post).not.toHaveBeenCalled();
     expect(output(console.error)).toContain("API keys don't need a login");
@@ -455,7 +455,7 @@ describe('API keys', () => {
     process.env.FORMSPREE_API_KEY = 'fsk_example';
     serve({ polls: [() => tokenResponse()] });
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(output(console.log)).toContain('Logged in');
     expect(output(console.log)).toContain(
@@ -467,7 +467,7 @@ describe('API keys', () => {
   it('does not warn when FORMSPREE_API_KEY is not set', async () => {
     serve({ polls: [() => tokenResponse()] });
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(output(console.log)).toContain('Logged in');
     expect(output(console.log)).not.toContain('FORMSPREE_API_KEY');
@@ -480,7 +480,7 @@ it('creates missing config directories, private to the user', async () => {
   process.env.FORMSPREE_CONFIG_DIR = dir;
   serve({ polls: [() => tokenResponse()] });
 
-  await run(cmd, args);
+  await runLine(cmd);
 
   const stored = JSON.parse(
     fs.readFileSync(path.join(dir, 'credentials.json'), 'utf8'),
@@ -500,7 +500,7 @@ describe('opening the login link', () => {
   it('opens it in the browser, and still prints it with the code', async () => {
     vi.mocked(browser.available).mockReturnValue(true);
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(browser.open).toHaveBeenCalledWith(LINK);
     // `login` talks on stdout, so that's the terminal that's checked.
@@ -514,7 +514,7 @@ describe('opening the login link', () => {
   });
 
   it('only prints it where there is no browser to open', async () => {
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(output(console.log)).toContain(
@@ -526,7 +526,7 @@ describe('opening the login link', () => {
   it('only prints it with --no-browser', async () => {
     vi.mocked(browser.available).mockReturnValue(true);
 
-    await run(cmd, { browser: false });
+    await runLine(cmd, '--no-browser');
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(output(console.log)).toContain(
@@ -539,7 +539,7 @@ describe('opening the login link', () => {
     vi.mocked(browser.available).mockReturnValue(true);
     vi.mocked(browser.open).mockResolvedValue(false);
 
-    await run(cmd, args);
+    await runLine(cmd);
 
     expect(output(console.log)).toContain(
       "The browser didn't open. Open the link yourself.",
@@ -559,7 +559,7 @@ describe('a login handed over to someone else to approve', () => {
   it('starts with --json: prints the link and the code, and returns without waiting', async () => {
     serve({ polls: [] });
 
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
 
     expect(printed()).toEqual({
       status: 'pending',
@@ -594,7 +594,7 @@ describe('a login handed over to someone else to approve', () => {
   it('keeps the device code on disk, private, and out of what it prints', async () => {
     serve({ polls: [] });
 
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
 
     expect(output(console.log)).not.toContain('the-device-code');
     const kept = JSON.parse(fs.readFileSync(pendingFile(), 'utf8'));
@@ -609,10 +609,10 @@ describe('a login handed over to someone else to approve', () => {
 
   it('finishes with --complete: checks at once, stores the login and forgets the code', async () => {
     serve({ polls: [() => tokenResponse()] });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(console.log).mockClear();
 
-    await run(cmd, { complete: true, json: true, wait: 60 });
+    await runLine(cmd, '--complete --json');
 
     expect(printed()).toEqual({
       logged_in: true,
@@ -633,10 +633,10 @@ describe('a login handed over to someone else to approve', () => {
 
   it('shows the wait on stderr with --json too', async () => {
     serve({ polls: [() => tokenResponse()] });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(spin.start).mockClear();
 
-    await run(cmd, { complete: true, json: true, wait: 60 });
+    await runLine(cmd, '--complete --json');
 
     expect(spin.start).toHaveBeenCalledWith(
       'Waiting for you to approve in the browser',
@@ -652,11 +652,11 @@ describe('a login handed over to someone else to approve', () => {
         () => tokenResponse(),
       ],
     });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(console.log).mockClear();
 
     // 12 seconds: a poll at once, then two more, 5 seconds apart.
-    await run(cmd, { complete: true, json: true, wait: 12 });
+    await runLine(cmd, '--complete --json --wait 12');
 
     expect(printed()).toMatchObject({
       ok: false,
@@ -677,7 +677,7 @@ describe('a login handed over to someone else to approve', () => {
 
     process.exitCode = undefined;
     vi.mocked(console.log).mockClear();
-    await run(cmd, { complete: true, json: true, wait: 12 });
+    await runLine(cmd, '--complete --json --wait 12');
 
     expect(printed().logged_in).toBe(true);
     expect(process.exitCode).toBeUndefined();
@@ -685,10 +685,10 @@ describe('a login handed over to someone else to approve', () => {
 
   it('checks once and no more with --wait 0', async () => {
     serve({ polls: [() => oauthError('authorization_pending')] });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(console.log).mockClear();
 
-    await run(cmd, { complete: true, json: true, wait: 0 });
+    await runLine(cmd, '--complete --json --wait 0');
 
     expect(printed().error.code).toBe('LOGIN_PENDING');
     expect(tokenPolls()).toHaveLength(1);
@@ -699,7 +699,7 @@ describe('a login handed over to someone else to approve', () => {
     serve({ polls: [] });
     vi.mocked(spin.start).mockClear();
 
-    await run(cmd, { complete: true, json: true, wait: 60 });
+    await runLine(cmd, '--complete --json');
 
     expect(spin.start).not.toHaveBeenCalled();
 
@@ -713,10 +713,10 @@ describe('a login handed over to someone else to approve', () => {
 
   it('forgets a login that was denied', async () => {
     serve({ polls: [() => oauthError('access_denied')] });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(console.log).mockClear();
 
-    await run(cmd, { complete: true, json: true, wait: 60 });
+    await runLine(cmd, '--complete --json');
 
     expect(printed().error).toEqual({
       code: 'LOGIN_DENIED',
@@ -729,11 +729,11 @@ describe('a login handed over to someone else to approve', () => {
 
   it('forgets a login whose code has expired, without asking the server', async () => {
     serve({ device: deviceResponse({ expires_in: -1 }), polls: [] });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(console.log).mockClear();
     vi.mocked(spin.start).mockClear();
 
-    await run(cmd, { complete: true, json: true, wait: 60 });
+    await runLine(cmd, '--complete --json');
 
     expect(spin.start).not.toHaveBeenCalled();
 
@@ -747,10 +747,10 @@ describe('a login handed over to someone else to approve', () => {
 
   it('keeps a login to try again when the server could not be reached', async () => {
     serve({ polls: [() => response(500, 'oops')] });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(console.log).mockClear();
 
-    await run(cmd, { complete: true, json: true, wait: 60 });
+    await runLine(cmd, '--complete --json');
 
     expect(printed().error.code).toBe('LOGIN_FAILED');
     expect(fs.existsSync(pendingFile())).toBe(true);
@@ -758,10 +758,10 @@ describe('a login handed over to someone else to approve', () => {
 
   it('says "Logged in" for a person finishing it without --json', async () => {
     serve({ polls: [() => tokenResponse()] });
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
     vi.mocked(console.log).mockClear();
 
-    await run(cmd, { complete: true, wait: 60 });
+    await runLine(cmd, '--complete');
 
     expect(output(console.log)).toContain('Logged in');
     expect(stored()['https://formspree.io'].refresh_token).toBe(
@@ -772,7 +772,7 @@ describe('a login handed over to someone else to approve', () => {
   it('reports a login that could not be started as JSON', async () => {
     serve({ device: response(429, ''), polls: [] });
 
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
 
     expect(printed()).toMatchObject({
       error: { code: 'LOGIN_FAILED', message: 'Too many login attempts' },
@@ -786,7 +786,7 @@ describe('a login handed over to someone else to approve', () => {
     onEndpointWithoutClientId();
     serve({ polls: [] });
 
-    await run(cmd, { json: true });
+    await runLine(cmd, '--json');
 
     expect(printed()).toMatchObject({
       error: { code: 'LOGIN_UNAVAILABLE' },
