@@ -23,31 +23,6 @@ export const options = <T>(yargs: Argv<T>) =>
       describe: `Print the API response as JSON. ${agent.JSON_BY_DEFAULT}`,
     });
 
-/**
- * Every operation of the Formspree port, so that the first request is
- * caught whichever operation sends it. A missing or extra name does not
- * compile.
- */
-const OPERATIONS: { [K in keyof Formspree]-?: true } = {
-  listAccounts: true,
-  listProjects: true,
-  getProject: true,
-  createProject: true,
-  updateProject: true,
-  deleteProject: true,
-  listForms: true,
-  getForm: true,
-  createForm: true,
-  updateForm: true,
-  deleteForm: true,
-  validateSubmission: true,
-  listSubmissions: true,
-  getSubmission: true,
-  deleteSubmission: true,
-  exportSubmissions: true,
-  getExport: true,
-};
-
 type Operation = (...args: unknown[]) => Promise<unknown>;
 
 /**
@@ -84,13 +59,17 @@ const firstRequest = (
       }
     };
 
-  const names = Object.keys(OPERATIONS) as (keyof Formspree)[];
-  return Object.fromEntries(
-    names.map((name) => [
-      name,
-      wrap((formspree[name] as Operation).bind(formspree)),
-    ]),
-  ) as unknown as Formspree;
+  // Every function on the port is an operation. A Proxy finds them on any
+  // adapter: the interface has no names at run time, and a class adapter
+  // keeps its methods on its prototype, out of Object.keys.
+  return new Proxy(formspree, {
+    get: (target, name, receiver) => {
+      const value: unknown = Reflect.get(target, name, receiver);
+      return typeof value === 'function'
+        ? wrap((value as Operation).bind(target))
+        : value;
+    },
+  });
 };
 
 /**
