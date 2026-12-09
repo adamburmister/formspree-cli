@@ -9,7 +9,7 @@ const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 
 // Keep well under the credentials lock's stale timeout, so a hung refresh
 // fails before another process decides the lock is abandoned.
-export const REQUEST_TIMEOUT = 15 * 1000;
+const REQUEST_TIMEOUT = 15 * 1000;
 // Consecutive network errors to ride out while polling.
 const MAX_NETWORK_FAILURES = 3;
 

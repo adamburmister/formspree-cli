@@ -3,7 +3,7 @@ import * as browser from './browser.ts';
 import * as credentials from './credentials.ts';
 import type { Credentials } from './credentials.ts';
 import type { Failure } from './failure.ts';
-import { LoginRequired } from './formspree.ts';
+import { InvalidKey, LoginRequired } from './formspree.ts';
 import type { Answer } from './formspree.ts';
 import * as log from './log.ts';
 import type { Print } from './log.ts';
@@ -15,6 +15,7 @@ import * as pending from './pending.ts';
 import type { PendingLogin } from './pending.ts';
 import * as prompt from './prompt.ts';
 import * as spin from './spinner.ts';
+import type { Problem } from './types.ts';
 import { errorCode } from './util.ts';
 
 /**
@@ -196,6 +197,39 @@ const refresh = async (
 };
 
 /**
+ * The credential a run sends: an API key, from the --key flag and then
+ * $FORMSPREE_API_KEY, which beats any login. Without a key, the stored
+ * login for the endpoint.
+ */
+export type Credential = { kind: 'api_key'; key: string } | { kind: 'login' };
+
+export const credential = (flag?: string): Credential => {
+  const key = flag || process.env.FORMSPREE_API_KEY;
+  return key ? { kind: 'api_key', key } : { kind: 'login' };
+};
+
+/**
+ * Sends a request with the run's credential, as a bearer token. An API key
+ * is sent as it is: no refresh and no lock. Rejects with InvalidKey when
+ * the API refuses the key, and as authorized does for the stored login.
+ */
+export const withCredential = async <R extends Answer>(
+  endpoint: string,
+  flag: string | undefined,
+  send: (bearer: string) => Promise<R>,
+): Promise<R> => {
+  const using = credential(flag);
+  if (using.kind === 'login') return authorized(endpoint, send);
+
+  const response = await send(using.key);
+  if (response.status === 401) {
+    const problem = response.data as Problem | null | undefined;
+    throw new InvalidKey(problem?.detail, response);
+  }
+  return response;
+};
+
+/**
  * Sends a request with the stored login, and so answers whether there is
  * a usable one. The access token is refreshed first when it is about to
  * expire, and once more when the API answers 401, since it may have been
@@ -297,7 +331,7 @@ export const logIn = async ({
     log.success('Logged in', print);
 
     // A key in the environment beats any login, so this one goes unused.
-    if (credentials.apiKey()) {
+    if (credential().kind === 'api_key') {
       log.meta(
         `${log.variable(
           'FORMSPREE_API_KEY',

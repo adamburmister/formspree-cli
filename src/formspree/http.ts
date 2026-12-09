@@ -1,5 +1,4 @@
 import axios, { type AxiosResponse, type Method } from 'axios';
-import * as credentials from '../credentials.ts';
 import * as endpoints from '../endpoints.ts';
 import type { Formspree, Idempotent } from '../formspree.ts';
 import {
@@ -9,9 +8,10 @@ import {
   RequestFailed,
 } from '../formspree.ts';
 import * as login from '../login.ts';
-import * as oauth from '../oauth.ts';
-import type { Problem } from '../types.ts';
 import { userAgent } from '../version.ts';
+
+// How long to wait for an answer before the request counts as failed.
+const REQUEST_TIMEOUT = 15 * 1000;
 
 /** An API request. `params` is the query string, `data` a JSON body. */
 interface ApiRequest {
@@ -28,18 +28,8 @@ type ApiResponse<T = unknown> = Pick<
   'status' | 'data' | 'headers'
 >;
 
-/**
- * Offers a login to a request that found none. Resolves with true once
- * there is a login to send the request again with.
- */
-export type LoginOffer = (
-  error: LoginRequired,
-  endpoint: string,
-) => Promise<boolean>;
-
 export interface ConnectOptions {
   key?: string | undefined;
-  offerLogin?: LoginOffer | undefined;
 }
 
 const segment = (id: string): string => encodeURIComponent(id);
@@ -72,74 +62,39 @@ const transport = <T>(
       ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       'User-Agent': userAgent,
     },
-    timeout: oauth.REQUEST_TIMEOUT,
+    timeout: REQUEST_TIMEOUT,
     validateStatus: () => true,
   });
 
 /**
- * Sends an API request with an API key. Keys are sent as they are: no
- * refresh, no lock.
+ * Sends an API request with the run's credential, which the login module
+ * picks, or with none for an anonymous request. Rejects with RequestFailed
+ * when no answer comes back.
  */
-const withKey = async <T>(
-  endpoint: string,
+const sendWithCredential = async <T>(
   request: ApiRequest,
-  key: string,
+  { key, anonymous }: { key: string | undefined; anonymous: boolean },
 ): Promise<ApiResponse<T>> => {
-  const response = await transport<T>(endpoint, key, request);
-  if (response.status === 401) {
-    const problem = response.data as Problem | null | undefined;
-    throw new InvalidKey(problem?.detail, response);
+  const endpoint = endpoints.current();
+  try {
+    if (anonymous) return await transport<T>(endpoint, null, request);
+    return await login.withCredential(endpoint, key, (bearer) =>
+      transport<T>(endpoint, bearer, request),
+    );
+  } catch (error) {
+    if (error instanceof LoginRequired || error instanceof InvalidKey) {
+      throw error;
+    }
+    throw new RequestFailed(endpoint, error);
   }
-  return response;
 };
 
-export const connect = ({
-  key,
-  offerLogin,
-}: ConnectOptions = {}): Formspree => {
-  let first = true;
-
+export const connect = ({ key }: ConnectOptions = {}): Formspree => {
   const send = async <T>(
     request: ApiRequest,
     { anonymous = false }: { anonymous?: boolean } = {},
   ): Promise<ApiResponse<T>> => {
-    const endpoint = endpoints.current();
-    // Only a command's first request offers a login. It is the one that
-    // finds there is none, and nothing is on the screen yet for the
-    // question to break into, such as a spinner.
-    const offer = first ? offerLogin : undefined;
-    // On stderr: a data command's stdout is its output.
-    if (first) endpoints.notice(endpoint, console.error);
-    first = false;
-
-    const attempt = async (): Promise<ApiResponse<T>> => {
-      const bearer = credentials.apiKey(key);
-      try {
-        if (anonymous) return await transport<T>(endpoint, null, request);
-        if (bearer) return await withKey<T>(endpoint, request, bearer);
-        return await login.authorized(endpoint, (token) =>
-          transport<T>(endpoint, token, request),
-        );
-      } catch (error) {
-        if (error instanceof LoginRequired || error instanceof InvalidKey) {
-          throw error;
-        }
-        throw new RequestFailed(endpoint, error);
-      }
-    };
-
-    let response: ApiResponse<T>;
-    try {
-      response = await attempt();
-    } catch (error) {
-      const loggedIn =
-        offer &&
-        error instanceof LoginRequired &&
-        (await offer(error, endpoint));
-      if (!loggedIn) throw error;
-      response = await attempt();
-    }
-
+    const response = await sendWithCredential<T>(request, { key, anonymous });
     if (response.status >= 200 && response.status < 300) return response;
     throw new Refused(response.status, response.data);
   };

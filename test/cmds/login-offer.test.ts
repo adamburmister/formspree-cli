@@ -2,14 +2,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { command as createForm } from '../../src/cmds/forms/create.ts';
 import { command as listForms } from '../../src/cmds/forms/list.ts';
 import { command as whoami } from '../../src/cmds/whoami.ts';
+import { LoginRequired } from '../../src/formspree.ts';
 import { answerPrompts, setTTY, unsetTTY } from '../helpers/clack.ts';
-import { output, useTempConfigDir, post } from '../helpers/oauth.ts';
-import { request } from '../helpers/http.ts';
+import { fakeFormspree } from '../helpers/formspree.ts';
+import type { FakeFormspree } from '../helpers/formspree.ts';
+import { output, useTempConfigDir } from '../helpers/oauth.ts';
 import { run } from '../helpers/runner.ts';
 
-// Commands on the real HTTP adapter, with no login stored. The adapter
-// offers the login and the runner decides whether it may: each test needs
-// both, which the in-memory Formspree leaves out.
+// Commands whose first request finds no login. The runner makes the login
+// offer, where someone can answer it. Axios and the browser stay mocked, so
+// an offer made by mistake can't start a real login.
 
 vi.mock('axios');
 vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
@@ -20,8 +22,11 @@ vi.mock('../../src/browser.ts', () => ({
 
 const QUESTION = { kind: 'confirm', message: 'Not logged in. Log in now?' };
 
+let fake: FakeFormspree;
+
 beforeEach(() => {
   useTempConfigDir();
+  fake = fakeFormspree();
   vi.stubEnv('FORMSPREE_CLIENT_ID', 'cli-client');
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -33,23 +38,23 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  request.mockReset();
-  post.mockReset();
   unsetTTY();
   process.exitCode = undefined;
 });
 
 it('offers a login before any question about the form, and stops when it is turned down', async () => {
+  fake.fail('listAccounts', new LoginRequired());
   const { asked } = answerPrompts([false]);
 
   await run(createForm, {});
 
   expect(asked).toEqual([QUESTION]);
-  expect(request).not.toHaveBeenCalled();
+  expect(fake.sent('createForm')).toEqual([]);
   expect(process.exitCode).toBe(4);
 });
 
 it('offers no login with --json, and prints the problem as JSON', async () => {
+  fake.fail('listForms', new LoginRequired());
   const { asked } = answerPrompts([true]);
 
   await run(listForms, { json: true });
@@ -61,22 +66,24 @@ it('offers no login with --json, and prints the problem as JSON', async () => {
 
 it('offers no login off a terminal, and says how to log in', async () => {
   setTTY(false);
+  fake.fail('listForms', new LoginRequired());
   const { asked } = answerPrompts([true]);
 
   await run(listForms, {});
 
   expect(asked).toEqual([]);
-  expect(post).not.toHaveBeenCalled();
+  expect(fake.sent('listForms')).toHaveLength(1);
   expect(output(console.error)).toContain('formspree login');
   expect(process.exitCode).toBe(4);
 });
 
 it('offers no login for whoami, since whether there is one is its answer', async () => {
+  fake.fail('listAccounts', new LoginRequired());
   const { asked } = answerPrompts([true]);
 
   await run(whoami, {});
 
   expect(asked).toEqual([]);
-  expect(post).not.toHaveBeenCalled();
+  expect(fake.sent('listAccounts')).toHaveLength(1);
   expect(process.exitCode).toBe(4);
 });

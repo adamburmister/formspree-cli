@@ -48,8 +48,9 @@ export interface Created<T> {
  *
  * An operation that fails rejects with a Failed: Refused when Formspree
  * says no, RequestFailed when no answer came back, and LoginRequired or
- * InvalidKey when the credential is missing or refused. A login
- * offer that the runner passes in can also end it in its own way.
+ * InvalidKey when the credential is missing or refused. The runner puts
+ * the login offer around a command's first request, and the offer can
+ * also end it in its own way.
  */
 export interface Formspree {
   listAccounts(): Promise<AccountsResponse>;
