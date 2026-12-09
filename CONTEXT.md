@@ -12,6 +12,10 @@ _Avoid_: API client, client, v1 call
 The Formspree server a run talks to: formspree.io, or the server that `FORMSPREE_API_URL` names, such as a review app. Each endpoint has its own login.
 _Avoid_: server, base URL, API URL
 
+**Login offer**:
+The question a command asks when its first request finds no usable login: log in now, then send the request again. Asked only where someone can answer.
+_Avoid_: login prompt, auth prompt
+
 **Refusal**:
 Formspree's answer when it refuses a request. The problem type in the answer names the reason, for example `project-not-empty`.
 _Avoid_: error response, rejection
