@@ -1,5 +1,4 @@
 import axios, { type AxiosResponse, type Method } from 'axios';
-import * as credentials from '../credentials.ts';
 import * as endpoints from '../endpoints.ts';
 import type { Formspree, Idempotent } from '../formspree.ts';
 import {
@@ -9,9 +8,10 @@ import {
   RequestFailed,
 } from '../formspree.ts';
 import * as login from '../login.ts';
-import * as oauth from '../oauth.ts';
-import type { Problem } from '../types.ts';
 import { userAgent } from '../version.ts';
+
+// How long to wait for an answer before the request counts as failed.
+const REQUEST_TIMEOUT = 15 * 1000;
 
 /** An API request. `params` is the query string, `data` a JSON body. */
 interface ApiRequest {
@@ -62,43 +62,24 @@ const transport = <T>(
       ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       'User-Agent': userAgent,
     },
-    timeout: oauth.REQUEST_TIMEOUT,
+    timeout: REQUEST_TIMEOUT,
     validateStatus: () => true,
   });
 
 /**
- * Sends an API request with an API key. Keys are sent as they are: no
- * refresh, no lock.
- */
-const withKey = async <T>(
-  endpoint: string,
-  request: ApiRequest,
-  key: string,
-): Promise<ApiResponse<T>> => {
-  const response = await transport<T>(endpoint, key, request);
-  if (response.status === 401) {
-    const problem = response.data as Problem | null | undefined;
-    throw new InvalidKey(problem?.detail, response);
-  }
-  return response;
-};
-
-/**
- * Sends an API request with the run's credential: none for an anonymous
- * request, else the API key, else the stored login. Rejects with
- * RequestFailed when no answer comes back.
+ * Sends an API request with the run's credential, which the login module
+ * picks, or with none for an anonymous request. Rejects with RequestFailed
+ * when no answer comes back.
  */
 const sendWithCredential = async <T>(
   request: ApiRequest,
   { key, anonymous }: { key: string | undefined; anonymous: boolean },
 ): Promise<ApiResponse<T>> => {
   const endpoint = endpoints.current();
-  const bearer = credentials.apiKey(key);
   try {
     if (anonymous) return await transport<T>(endpoint, null, request);
-    if (bearer) return await withKey<T>(endpoint, request, bearer);
-    return await login.authorized(endpoint, (token) =>
-      transport<T>(endpoint, token, request),
+    return await login.withCredential(endpoint, key, (bearer) =>
+      transport<T>(endpoint, bearer, request),
     );
   } catch (error) {
     if (error instanceof LoginRequired || error instanceof InvalidKey) {

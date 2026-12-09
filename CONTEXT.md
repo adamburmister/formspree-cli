@@ -12,6 +12,10 @@ _Avoid_: API client, client, v1 call
 The Formspree server a run talks to: formspree.io, or the server that `FORMSPREE_API_URL` names, such as a review app. Each endpoint has its own login.
 _Avoid_: server, base URL, API URL
 
+**Credential**:
+What a run's requests carry to show who sends them: an API key when `--key` or `FORMSPREE_API_KEY` gives one, else the endpoint's login. A key beats any login.
+_Avoid_: auth, token
+
 **Login offer**:
 The question a command asks when its first request finds no usable login: log in now, then send the request again. Asked only where someone can answer.
 _Avoid_: login prompt, auth prompt
