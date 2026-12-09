@@ -1352,6 +1352,133 @@ describe('forms create, asking', () => {
     expect(operations()).toEqual(['createForm']);
   });
 
+  // The list of accounts says what the credential can do: its scopes, and
+  // the one project or form that an API key is limited to.
+  describe('when the credential is limited', () => {
+    const ONLY_PROJECT =
+      'This API key can use only one project. Send the id of that project as project_id.';
+    const limited = {
+      scopes: ['projects:read', 'project.forms:write'],
+      project_id: marketing.id,
+      form_id: null,
+    };
+
+    it('offers only the project that an API key is limited to', async () => {
+      // The server lists only that project to such a key.
+      seed({ projects: [marketing] });
+      formspree.credential = limited;
+      const { asked } = answerPrompts([]);
+
+      await runLine(create);
+
+      expect(asked).toEqual([
+        NAME,
+        { ...PROJECT, options: ['Marketing site'] },
+        ...CONTENTS,
+      ]);
+      expect(createdBody()).toEqual({
+        captcha: null,
+        name: 'New Form',
+        project_id: 'proj_2pn3r0jq7zz0t',
+      });
+    });
+
+    it.each([
+      [
+        'an API key with full access',
+        ['projects:write', 'project.forms:write'],
+      ],
+      [
+        'a login',
+        ['projects:write', 'project.forms:write', 'submissions:write'],
+      ],
+    ])('keeps every choice for %s to one project', async (_case, scopes) => {
+      seed({ projects: [marketing] });
+      formspree.credential = { scopes, project_id: null, form_id: null };
+      const { asked } = answerPrompts([]);
+
+      await runLine(create);
+
+      expect(asked[1]?.options).toEqual([
+        'Marketing site',
+        'Default Project',
+        'New project…',
+      ]);
+      // The cursor still starts on the default project.
+      expect(createdBody()).toEqual({ captcha: null, name: 'New Form' });
+    });
+
+    it('offers no new project without projects:write', async () => {
+      seed({});
+      formspree.credential = { ...limited, project_id: null };
+      const { asked } = answerPrompts([]);
+
+      await runLine(create);
+
+      // The API makes a missing default project without that scope.
+      expect(asked[1]?.options).toEqual([
+        'Marketing site',
+        'Docs',
+        'Default Project',
+      ]);
+    });
+
+    it("uses the key's one project when it cannot list projects", async () => {
+      seed({});
+      formspree.credential = { ...limited, scopes: ['project.forms:write'] };
+      formspree.fail(
+        'listProjects',
+        new Refused(403, problem(403, 'This key lacks projects:read.')),
+      );
+      const { asked } = answerPrompts([]);
+
+      await runLine(create);
+
+      expect(asked).toEqual([NAME, ...CONTENTS]);
+      expect(createdBody()).toEqual({
+        captcha: null,
+        name: 'New Form',
+        project_id: 'proj_2pn3r0jq7zz0t',
+      });
+    });
+
+    // The server refuses these whatever the answers are, so the request
+    // goes out as it does where nobody can answer, and the refusal says why.
+    it.each([
+      [
+        'the key is limited to one form',
+        { ...limited, project_id: null, form_id: 'form_2pn3z4prqzza1' },
+        [],
+        'This API key can use only one form. It cannot create anything.',
+      ],
+      [
+        'the credential lacks project.forms:write',
+        { scopes: ['project.forms:read'], project_id: null, form_id: null },
+        [],
+        'This request needs the project.forms:write scope, and this API key does not have it.',
+      ],
+      [
+        "--project-name names the one project of the key, which needs the project's id",
+        limited,
+        ['--project-name', 'Marketing site'],
+        ONLY_PROJECT,
+      ],
+    ])('asks nothing when %s', async (_case, credential, line, detail) => {
+      seed({ projects: [marketing] });
+      formspree.credential = credential;
+      formspree.fail('createForm', new Refused(403, problem(403, detail)));
+      const { asked, intro } = answerPrompts([]);
+
+      await runLine(create, line);
+
+      expect(asked).toEqual([]);
+      expect(intro).not.toHaveBeenCalled();
+      expect(operations()).toEqual(['listAccounts', 'createForm']);
+      expect(output(console.error)).toContain(`${detail} (403)`);
+      expect(formspree.forms).toEqual([]);
+    });
+  });
+
   it.each([
     ['--no-stdin', ['--no-stdin']],
     ['an empty --from', ['--from', '']],

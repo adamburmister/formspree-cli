@@ -12,6 +12,7 @@ import type {
   ActionInput,
   CreateFormBody,
   CreateProjectBody,
+  Credential,
   ExportFormat,
   FormAction,
   FormBody,
@@ -391,6 +392,12 @@ export class FakeFormspree implements Formspree {
   ];
   projects: ProjectSeed[] = [];
   forms: FormSeed[] = [];
+  /**
+   * What the list of accounts says of the credential that asked. The
+   * server leaves it out for a partner or legacy OAuth token, as the fake
+   * does until a test sets it. The fake enforces none of it.
+   */
+  credential: Credential | undefined;
   submissions: Submission[] = [];
   exports: SubmissionExport[] = [];
 
@@ -444,6 +451,7 @@ export class FakeFormspree implements Formspree {
   listAccounts() {
     return this.#serve('listAccounts', [], () => ({
       accounts: this.accounts.map(sentAccount),
+      ...(this.credential ? { credential: this.credential } : {}),
       links: { self: `${API}/accounts` },
     }));
   }
