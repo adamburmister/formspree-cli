@@ -15,7 +15,7 @@ import {
   problem,
   type FormSeed,
 } from '../helpers/formspree.ts';
-import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
+import { setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { Refused } from '../../src/formspree.ts';
 import type { SubmissionsQuery } from '../../src/formspree.ts';
 import type { Submission, SubmissionExport } from '../../src/types.ts';
@@ -554,33 +554,6 @@ describe('submissions delete', () => {
     );
   });
 
-  it('refuses without --yes when nobody can confirm', async () => {
-    setTTY(false);
-
-    await runLine(del, ada.id);
-
-    expect(formspree.calls).toEqual([]);
-    expect(output(console.error)).toContain('--yes');
-    expect(process.exitCode).toBe(2);
-  });
-
-  it.each([
-    ['answered no', [false]],
-    ['left at its default', []],
-  ])('deletes nothing when the prompt is %s', async (_case, answers) => {
-    setTTY(true);
-    const { asked } = answerPrompts(answers);
-
-    await runLine(del, ada.id);
-
-    expect(asked).toEqual([
-      { kind: 'confirm', message: 'Delete submission sub_2pbfeqrs7zzbx?' },
-    ]);
-    expect(formspree.sent('deleteSubmission')).toEqual([]);
-    expect(formspree.submissions).toEqual([ada, bob]);
-    expect(output(console.log)).toContain('Nothing deleted');
-  });
-
   describe('with no submission named', () => {
     const other: FormSeed = {
       ...form,
@@ -650,33 +623,6 @@ describe('submissions delete', () => {
       expect(output(console.log)).toContain(
         'No forms, so no submissions to delete',
       );
-    });
-
-    it('deletes nothing when the picker is abandoned', async () => {
-      answerPrompts([CTRL_C]);
-
-      await runLine(del, `--form ${FORM}`);
-
-      expect(formspree.calls.map((call) => call.operation)).toEqual([
-        'listSubmissions',
-      ]);
-      expect(formspree.submissions).toEqual([ada, bob]);
-      expect(process.exitCode).toBe(130);
-    });
-
-    it('asks for the id with --json', async () => {
-      await runLine(del, `--form ${FORM} --json`);
-
-      expect(formspree.calls).toEqual([]);
-      const failure = JSON.parse(output(console.log));
-      expect(failure.error.code).toBe('MISSING_ARGUMENT');
-      expect(failure.error.message).toBe(
-        'Say which submission to delete: formspree submissions delete <submission>',
-      );
-      expect(failure.next_steps[0].command).toBe(
-        'formspree submissions list <form> --json',
-      );
-      expect(process.exitCode).toBe(2);
     });
   });
 });

@@ -1470,16 +1470,6 @@ describe('forms delete', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it('refuses without --yes when nobody can confirm', async () => {
-    setTTY(false);
-
-    await runLine(del, 'xyzabcde');
-
-    expect(formspree.calls).toEqual([]);
-    expect(output(console.error)).toContain('--yes');
-    expect(process.exitCode).toBe(2);
-  });
-
   it('deletes once the prompt is answered yes', async () => {
     setTTY(true);
     const { asked } = answerPrompts([true]);
@@ -1495,36 +1485,6 @@ describe('forms delete', () => {
     expect(operations()).toEqual(['deleteForm']);
     expect(formspree.forms).toEqual([]);
     expect(output(console.log)).toContain('Form deleted: xyzabcde');
-  });
-
-  it.each([
-    ['answered no', [false]],
-    ['left at its default', []],
-  ])('deletes nothing when the prompt is %s', async (_case, answers) => {
-    setTTY(true);
-    answerPrompts(answers);
-
-    await runLine(del, 'xyzabcde');
-
-    expect(formspree.calls).toEqual([]);
-    expect(formspree.forms).toEqual([form]);
-    expect(output(console.log)).toContain('Nothing deleted');
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it('deletes nothing when the prompt is abandoned with Ctrl+C', async () => {
-    setTTY(true);
-    const { cancel } = answerPrompts([CTRL_C]);
-
-    await runLine(del, 'xyzabcde');
-
-    expect(formspree.calls).toEqual([]);
-    expect(formspree.forms).toEqual([form]);
-    expect(cancel).toHaveBeenCalledWith(
-      'Cancelled. Nothing was changed.',
-      expect.anything(),
-    );
-    expect(process.exitCode).toBe(130);
   });
 
   describe('with no form named', () => {
@@ -1570,51 +1530,6 @@ describe('forms delete', () => {
       expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
     });
 
-    it('deletes nothing when the confirmation is declined', async () => {
-      answerPrompts(['Newsletter', false]);
-
-      await runLine(del);
-
-      expect(operations()).toEqual(['listForms']);
-      expect(formspree.forms).toEqual([form, other]);
-      expect(output(console.log)).toContain('Nothing deleted');
-    });
-
-    it('deletes the picked form without asking again, with --yes', async () => {
-      const { asked } = answerPrompts(['Contact form']);
-
-      await runLine(del, '--yes');
-
-      expect(asked).toEqual([PICKER]);
-      expect(formspree.calls[1]).toEqual({
-        operation: 'deleteForm',
-        args: ['form_2pn3z4prqzza1'],
-      });
-      expect(formspree.forms).toEqual([other]);
-    });
-
-    it('deletes nothing when the picker is abandoned', async () => {
-      const { cancel } = answerPrompts([CTRL_C]);
-
-      await runLine(del);
-
-      expect(operations()).toEqual(['listForms']);
-      expect(cancel).toHaveBeenCalled();
-      expect(process.exitCode).toBe(130);
-    });
-
-    it('says so when there are no forms to pick from', async () => {
-      formspree.forms = [];
-      const { asked } = answerPrompts([]);
-
-      await runLine(del);
-
-      expect(asked).toEqual([]);
-      expect(operations()).toEqual(['listForms']);
-      expect(output(console.log)).toContain('No forms to delete');
-      expect(process.exitCode).toBeUndefined();
-    });
-
     it('reports why the forms could not be listed, and deletes nothing', async () => {
       formspree.fail(
         'listForms',
@@ -1632,46 +1547,16 @@ describe('forms delete', () => {
       expect(process.exitCode).toBe(1);
     });
 
-    it.each([
-      ['nobody is at a terminal', '', false],
-      ['--yes is given off a terminal', '--yes', false],
-    ])('asks for the id instead when %s', async (_case, args, tty) => {
-      setTTY(tty);
-      const { asked } = answerPrompts([]);
-
-      await runLine(del, args);
-
-      expect(asked).toEqual([]);
-      expect(formspree.calls).toEqual([]);
-      expect(output(console.error)).toContain('formspree forms delete <form>');
-      expect(process.exitCode).toBe(2);
-    });
-
-    it('says so as JSON with --json, with how to find the id', async () => {
-      const { asked } = answerPrompts([]);
-
+    it('says how to find the id when --json gets none', async () => {
       await runLine(del, '--json');
 
-      expect(asked).toEqual([]);
-      expect(formspree.calls).toEqual([]);
-      expect(JSON.parse(output(console.log))).toEqual({
-        ok: false,
-        error: {
-          code: 'MISSING_ARGUMENT',
-          message: 'Say which form to delete: formspree forms delete <form>',
+      expect(JSON.parse(output(console.log)).next_steps).toEqual([
+        {
+          step: 'list_forms',
+          detail: 'List the forms to find the one to delete, by its id.',
+          command: 'formspree forms list --json',
         },
-        detail: 'Say which form to delete: formspree forms delete <form>',
-        retryable: false,
-        next_steps: [
-          {
-            step: 'list_forms',
-            detail: 'List the forms to find the one to delete, by its id.',
-            command: 'formspree forms list --json',
-          },
-        ],
-      });
-      expect(console.error).not.toHaveBeenCalled();
-      expect(process.exitCode).toBe(2);
+      ]);
     });
   });
 

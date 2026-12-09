@@ -662,15 +662,6 @@ describe('projects delete', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it('refuses without --yes when nobody can confirm', async () => {
-    await runLine(del, ID);
-
-    expect(formspree.calls).toEqual([]);
-    expect(formspree.projects).toEqual([project]);
-    expect(output(console.error)).toContain('--yes');
-    expect(process.exitCode).toBe(2);
-  });
-
   it('asks before deleting an empty project', async () => {
     setTTY(true);
     const { asked } = answerPrompts([true]);
@@ -684,34 +675,16 @@ describe('projects delete', () => {
     expect(output(console.log)).toContain(`Project deleted: ${TITLE}`);
   });
 
-  it.each([
-    ['answered no', [false]],
-    ['left at its default', []],
-  ])('deletes nothing when the prompt is %s', async (_case, answers) => {
+  it('deletes none of its forms when the question is answered no', async () => {
     formspree.forms = [contact, newsletter];
     setTTY(true);
-    answerPrompts(answers);
+    answerPrompts([false]);
 
     await runLine(del, ID);
 
     expect(deletes()).toEqual([]);
     expect(formspree.projects).toEqual([project]);
     expect(formspree.forms).toEqual([contact, newsletter]);
-    expect(output(console.log)).toContain('Nothing deleted');
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it('deletes nothing when the prompt is abandoned with Ctrl+C', async () => {
-    formspree.forms = [contact, newsletter];
-    setTTY(true);
-    const { cancel } = answerPrompts([CTRL_C]);
-
-    await runLine(del, ID);
-
-    expect(deletes()).toEqual([]);
-    expect(formspree.forms).toEqual([contact, newsletter]);
-    expect(cancel).toHaveBeenCalled();
-    expect(process.exitCode).toBe(130);
   });
 
   it("calls the project by its id when its name can't be read", async () => {
@@ -1018,29 +991,6 @@ describe('projects delete', () => {
       );
     });
 
-    it('deletes nothing when the picker is abandoned', async () => {
-      const { cancel } = answerPrompts([CTRL_C]);
-
-      await runLine(del);
-
-      expect(called()).toEqual([['listProjects']]);
-      expect(formspree.projects).toEqual([project, other]);
-      expect(cancel).toHaveBeenCalled();
-      expect(process.exitCode).toBe(130);
-    });
-
-    it('says so when there are no projects to pick from', async () => {
-      formspree.projects = [];
-      const { asked } = answerPrompts([]);
-
-      await runLine(del);
-
-      expect(asked).toEqual([]);
-      expect(called()).toEqual([['listProjects']]);
-      expect(output(console.log)).toContain('No projects to delete');
-      expect(process.exitCode).toBeUndefined();
-    });
-
     it('reports why the projects could not be listed, and deletes nothing', async () => {
       formspree.fail(
         'listProjects',
@@ -1054,36 +1004,6 @@ describe('projects delete', () => {
         'This key lacks projects:read. (403)',
       );
       expect(process.exitCode).toBe(1);
-    });
-
-    it('says so as JSON with --json, with how to find the id', async () => {
-      await runLine(del, '--json');
-
-      expect(formspree.calls).toEqual([]);
-      const printed = JSON.parse(output(console.log));
-      expect(printed.error.code).toBe('MISSING_ARGUMENT');
-      expect(printed.next_steps[0].command).toBe(
-        'formspree projects list --json',
-      );
-      expect(console.error).not.toHaveBeenCalled();
-      expect(process.exitCode).toBe(2);
-    });
-
-    it.each([
-      ['nobody is at a terminal', '', false],
-      ['--yes is given off a terminal', '--yes', false],
-    ])('asks for the id instead when %s', async (_case, args, tty) => {
-      setTTY(tty);
-      const { asked } = answerPrompts([]);
-
-      await runLine(del, args);
-
-      expect(asked).toEqual([]);
-      expect(formspree.calls).toEqual([]);
-      expect(output(console.error)).toContain(
-        'formspree projects delete <project>',
-      );
-      expect(process.exitCode).toBe(2);
     });
   });
 });

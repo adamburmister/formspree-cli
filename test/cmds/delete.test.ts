@@ -139,6 +139,8 @@ describe.each(kinds)('$noun delete', (kind) => {
     runLine(kind.command, [kind.id, ...flags]);
   const picking = (...flags: string[]) =>
     runLine(kind.command, [...(kind.picking ?? []), ...flags]);
+  const deletes = () =>
+    formspree.calls.filter((call) => call.operation.startsWith('delete'));
 
   // Without --yes as well, so the id is asked for before --yes is.
   it.each([
@@ -168,12 +170,15 @@ describe.each(kinds)('$noun delete', (kind) => {
     expect(asked).toEqual([]);
     expect(formspree.calls).toEqual([]);
     const printed = JSON.parse(output(console.log));
-    expect(printed.error).toEqual({
-      code: 'MISSING_ARGUMENT',
-      message: missing,
+    expect(printed).toMatchObject({
+      ok: false,
+      error: { code: 'MISSING_ARGUMENT', message: missing },
+      detail: missing,
+      retryable: false,
     });
     expect(printed.next_steps).toHaveLength(1);
     expect(printed.next_steps[0].command).toBe(kind.find);
+    expect(console.error).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(2);
   });
 
@@ -196,6 +201,19 @@ describe.each(kinds)('$noun delete', (kind) => {
         },
       ],
     });
+    expect(left()).toBe(1);
+    expect(process.exitCode).toBe(2);
+  });
+
+  it('asks for --yes on stderr without --json', async () => {
+    setTTY(false);
+
+    await named();
+
+    expect(formspree.calls).toEqual([]);
+    expect(output(console.error)).toContain(
+      `Pass --yes to delete a ${kind.noun} when nobody can confirm it`,
+    );
     expect(left()).toBe(1);
     expect(process.exitCode).toBe(2);
   });
@@ -260,6 +278,16 @@ describe.each(kinds)('$noun delete', (kind) => {
     expect(output(console.log)).toContain(`${kind.capital} deleted: `);
   });
 
+  it('deletes the picked one without asking again, with --yes', async () => {
+    setTTY(true);
+    const { asked } = answerPrompts(['']);
+
+    await picking('--yes');
+
+    expect(asked.map((question) => question.kind)).toEqual(['select']);
+    expect(left()).toBe(0);
+  });
+
   it('says so when there is nothing to pick from', async () => {
     formspree[kind.plural] = [];
     setTTY(true);
@@ -268,9 +296,7 @@ describe.each(kinds)('$noun delete', (kind) => {
     await picking();
 
     expect(asked).toEqual([]);
-    expect(formspree.calls.map((call) => call.operation)).not.toContainEqual(
-      expect.stringMatching(/^delete/),
-    );
+    expect(deletes()).toEqual([]);
     expect(output(console.log)).toContain(`No ${kind.plural} to delete`);
     expect(process.exitCode).toBeUndefined();
   });
@@ -284,6 +310,7 @@ describe.each(kinds)('$noun delete', (kind) => {
 
     await named();
 
+    expect(deletes()).toEqual([]);
     expect(left()).toBe(1);
     expect(output(console.log)).toContain('Nothing deleted');
     expect(process.exitCode).toBeUndefined();
@@ -294,11 +321,16 @@ describe.each(kinds)('$noun delete', (kind) => {
     ['the question', ['', CTRL_C]],
   ])('deletes nothing when %s is abandoned', async (_case, answers) => {
     setTTY(true);
-    answerPrompts(answers);
+    const { cancel } = answerPrompts(answers);
 
     await picking();
 
+    expect(deletes()).toEqual([]);
     expect(left()).toBe(1);
+    expect(cancel).toHaveBeenCalledWith(
+      'Cancelled. Nothing was changed.',
+      expect.anything(),
+    );
     expect(process.exitCode).toBe(130);
   });
 
