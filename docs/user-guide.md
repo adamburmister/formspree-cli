@@ -144,7 +144,9 @@ Run this command:
 formspree whoami
 ```
 
-The command lists the accounts that your login can use, with the ID of each account.
+The command lists the accounts that your login or API key can use, with the ID of each account. Below the accounts, it shows the scopes of the login or key. A scope is a permission, for example `projects:write`. If an API key is limited to one project or one form, the command shows the ID of that project or form.
+
+With `--json`, the output has a `credential` object. The object holds `kind` (`login` or `api_key`), `scopes`, `project_id`, and `form_id`.
 
 ### Log out
 

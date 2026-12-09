@@ -28,7 +28,7 @@ The CLI stores the token in `~/.config/formspree/credentials.json`. If `$XDG_CON
 
 You do not have to log in first. In a terminal, a command that needs a login and finds none offers to log in now. If you say yes, the command continues after you log in. If you say no, the command stops. Outside a terminal, the command stops and does not ask.
 
-`formspree whoami` lists the accounts that you are logged in to. `formspree logout` revokes the login and removes the stored token.
+`formspree whoami` lists the accounts that you are logged in to. It also shows the scopes of the login or API key, and the one project or form that an API key is limited to. `formspree logout` revokes the login and removes the stored token.
 
 ### API keys for CI and scripts
 
