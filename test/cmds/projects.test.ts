@@ -503,6 +503,63 @@ describe('projects create, asking', () => {
     expect(asked).toEqual([]);
     expect(operations()).toEqual(['createProject']);
   });
+
+  // The list of accounts says what the credential can do. The server
+  // refuses these whatever the name is, so the request goes out as it does
+  // where nobody can answer, and the refusal says why.
+  it.each([
+    [
+      'the API key is limited to one project',
+      {
+        scopes: ['projects:write', 'project.forms:write'],
+        project_id: 'proj_2pn3r0jq7zz0t',
+        form_id: null,
+      },
+      'This API key can use only one project. It cannot create projects.',
+    ],
+    [
+      'the API key is limited to one form',
+      {
+        scopes: ['projects:write', 'project.forms:write'],
+        project_id: null,
+        form_id: 'form_2pn3z4prqzza1',
+      },
+      'This API key can use only one form. It cannot create anything.',
+    ],
+    [
+      'the credential lacks projects:write',
+      { scopes: ['projects:read'], project_id: null, form_id: null },
+      'This request needs the projects:write scope, and this API key does not have it.',
+    ],
+  ])('asks nothing when %s', async (_case, credential, detail) => {
+    formspree.credential = credential;
+    formspree.fail('createProject', new Refused(403, problem(403, detail)));
+    const { asked, intro } = answerPrompts([]);
+
+    await runLine(create);
+
+    expect(asked).toEqual([]);
+    expect(intro).not.toHaveBeenCalled();
+    expect(operations()).toEqual(['listAccounts', 'createProject']);
+    expect(output(console.error)).toContain(`${detail} (403)`);
+    expect(formspree.projects).toEqual([]);
+  });
+
+  it('still asks when the credential can create a project', async () => {
+    formspree.credential = {
+      scopes: ['projects:write'],
+      project_id: null,
+      form_id: null,
+    };
+    const { asked } = answerPrompts(['Marketing site']);
+
+    await runLine(create);
+
+    expect(asked).toEqual([NAME]);
+    expect(formspree.projects.map((project) => project.name)).toEqual([
+      'Marketing site',
+    ]);
+  });
 });
 
 describe('projects rename', () => {

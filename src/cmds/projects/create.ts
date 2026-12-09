@@ -1,4 +1,5 @@
 import type { Argv } from 'yargs';
+import * as accounts from '../../accounts.ts';
 import type { Args, Command } from '../../command.ts';
 import { withExamples } from '../../command.ts';
 import * as creation from '../../creation.ts';
@@ -29,10 +30,19 @@ const handler = runner.run((args: CreateArgs, formspree) =>
     // asks for whichever wasn't given: --account answers its own question
     // only.
     given: args.name !== undefined && args.account !== undefined,
+    // A credential that can't create a project is asked nothing: the
+    // server refuses whatever the answers are, and the refusal says why.
     known: async () => {
-      const { accounts } = await formspree.listAccounts();
-      const known = { name: args.name, account: args.account, accounts };
-      return projects.hasQuestions(known) ? known : null;
+      const { accounts: listed, credential } = await formspree.listAccounts();
+      const known = {
+        name: args.name,
+        account: args.account,
+        accounts: listed,
+      };
+      return accounts.createsProjects(credential) &&
+        projects.hasQuestions(known)
+        ? known
+        : null;
     },
     ask: projects.ask,
     send: (answered) => {
