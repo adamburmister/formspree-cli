@@ -33,7 +33,7 @@ const detail = (error: unknown): string => {
 
 /** What a login asks for, unless --scope says otherwise. */
 export const DEFAULT_SCOPE =
-  'projects:write project.forms:write submissions:write keys:write';
+  'projects:write project.forms:write submissions:write';
 
 const START_AGAIN = {
   step: 'start_again',

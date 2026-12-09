@@ -105,7 +105,7 @@ it('polls at the interval until approved and stores the tokens', async () => {
   expect(device?.url).toBe('https://formspree.io/oauth/device');
   expect(device?.params).toEqual({
     client_id: 'cli-client',
-    scope: 'projects:write project.forms:write submissions:write keys:write',
+    scope: 'projects:write project.forms:write submissions:write',
   });
 
   expect(tokenPolls()).toHaveLength(3);
@@ -294,7 +294,7 @@ it('asks for the default scopes when --scope is empty', async () => {
 
   const [device] = post.mock.calls.map(parseCall);
   expect(device?.params.scope).toBe(
-    'projects:write project.forms:write submissions:write keys:write',
+    'projects:write project.forms:write submissions:write',
   );
 });
 
