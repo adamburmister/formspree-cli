@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import * as browser from './browser.ts';
 import * as credentials from './credentials.ts';
 import type { Credentials } from './credentials.ts';
-import type { Failure } from './failure.ts';
+import type { Failure, Step } from './failure.ts';
 import { InvalidKey, LoginRequired } from './formspree.ts';
 import type { Answer } from './formspree.ts';
 import * as log from './log.ts';
@@ -41,6 +41,18 @@ const START_AGAIN = {
   command: 'formspree login',
 } as const;
 
+const USE_KEY = {
+  step: 'use_key',
+  detail: 'Set FORMSPREE_API_KEY to an API key instead.',
+} as const;
+
+/**
+ * What to do after a login that can't go on: start another where the CLI
+ * has a client id to start it with, or use a key.
+ */
+const again = (endpoint: string): Step =>
+  oauth.clientIdFor(endpoint) ? START_AGAIN : USE_KEY;
+
 /**
  * The CLI's client id on an endpoint, to log in with. Throws a Failed when
  * there is none: a development endpoint without FORMSPREE_CLIENT_ID.
@@ -51,12 +63,7 @@ const clientFor = (endpoint: string): string => {
   throw new Failed({
     code: 'LOGIN_UNAVAILABLE',
     message: `Client ID is not set. Cannot log in to ${log.variable(endpoint)}`,
-    next: [
-      {
-        step: 'use_key',
-        detail: 'Set FORMSPREE_API_KEY to an API key instead.',
-      },
-    ],
+    next: [USE_KEY],
   });
 };
 
@@ -67,14 +74,14 @@ const describe = (error: unknown, endpoint: string): Failure => {
       return {
         code: 'LOGIN_EXPIRED',
         message: 'The login code expired',
-        next: [START_AGAIN],
+        next: [again(endpoint)],
       };
 
     case 'access_denied':
       return {
         code: 'LOGIN_DENIED',
         message: 'Login was denied in the browser',
-        next: [START_AGAIN],
+        next: [again(endpoint)],
       };
 
     case 'rate_limited':
@@ -442,7 +449,8 @@ export type Completion =
  * it to be approved. The approval is checked for at once, since it has
  * usually been given by the time this is run. A spinner on stderr shows
  * the wait, only when there is a login to wait for. Rejects with a Failed
- * that says why, when the login was denied, expired or failed.
+ * that says why, when the login was denied, expired or failed, and when
+ * nothing is waiting where no login can start.
  */
 export const complete = async ({
   endpoint,
@@ -452,7 +460,11 @@ export const complete = async ({
   wait: number;
 }): Promise<Completion> => {
   const waiting = pending.read(endpoint);
-  if (!waiting) return { status: 'none' };
+  if (!waiting) {
+    // Nothing to finish, and nothing to start where there is no client id.
+    clientFor(endpoint);
+    return { status: 'none' };
+  }
 
   const left = (waiting.expires_at - Date.now()) / 1000;
   if (left <= 0) {

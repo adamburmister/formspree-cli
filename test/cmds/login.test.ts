@@ -814,17 +814,51 @@ describe('a login handed over to someone else to approve', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('says a login is not possible, and to use a key, with no client id', async () => {
-    onEndpointWithoutClientId();
-    serve({ polls: [] });
+  it.each(['--json', '--complete --json'])(
+    'says a login is not possible, and to use a key, with no client id: %s',
+    async (line) => {
+      onEndpointWithoutClientId();
+      serve({ polls: [] });
 
-    await runLine(cmd, '--json');
+      await runLine(cmd, line);
 
-    expect(printed()).toMatchObject({
-      error: { code: 'LOGIN_UNAVAILABLE' },
-      next_steps: [{ step: 'use_key' }],
-    });
-    expect(post).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(1);
-  });
+      expect(printed()).toMatchObject({
+        error: { code: 'LOGIN_UNAVAILABLE' },
+        next_steps: [{ step: 'use_key' }],
+      });
+      expect(post).not.toHaveBeenCalled();
+      expect(process.exitCode).toBe(1);
+    },
+  );
+
+  it.each([
+    {
+      ending: 'denied',
+      code: 'LOGIN_DENIED',
+      server: () => serve({ polls: [() => oauthError('access_denied')] }),
+    },
+    {
+      ending: 'expired',
+      code: 'LOGIN_EXPIRED',
+      server: () =>
+        serve({ device: deviceResponse({ expires_in: -1 }), polls: [] }),
+    },
+  ])(
+    'says to use a key, not to start again, for a login $ending where the CLI has no client id',
+    async ({ code, server }) => {
+      process.env.FORMSPREE_API_URL = 'https://review.formspree.io';
+      server();
+      await runLine(cmd, '--json');
+      delete process.env.FORMSPREE_CLIENT_ID;
+      vi.mocked(console.log).mockClear();
+
+      await runLine(cmd, '--complete --json');
+
+      expect(printed()).toMatchObject({
+        error: { code },
+        next_steps: [{ step: 'use_key' }],
+      });
+      expect(fs.existsSync(pendingFile())).toBe(false);
+    },
+  );
 });
