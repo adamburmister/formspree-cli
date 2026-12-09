@@ -17,7 +17,7 @@ import {
 } from '../helpers/oauth.ts';
 import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/whoami.ts';
-import { run } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import { request, type SentRequest } from '../helpers/http.ts';
 import type { Credentials } from '../../src/credentials.ts';
 import { plainLayout } from '../helpers/terminal.ts';
@@ -92,7 +92,7 @@ it('lists the accounts the stored token covers', async () => {
   store({});
   serveApi(['fso_access_0']);
 
-  await run(cmd, {});
+  await runLine(cmd);
 
   const config = request.mock.calls[0]?.[0];
   expect(config?.method).toBe('get');
@@ -113,7 +113,7 @@ it('prints the server, the credential and the accounts as JSON with --json', asy
     }),
   );
 
-  await run(cmd, { json: true });
+  await runLine(cmd, '--json');
 
   expect(JSON.parse(output(console.log))).toEqual({
     endpoint: 'https://formspree.io',
@@ -126,13 +126,13 @@ it('prints the server, the credential and the accounts as JSON with --json', asy
 it('says an API key is in use with --json', async () => {
   request.mockImplementation(() => response(200, { accounts: [] }));
 
-  await run(cmd, { key: 'fsk_test', json: true });
+  await runLine(cmd, '--key fsk_test --json');
 
   expect(JSON.parse(output(console.log)).credential).toBe('api_key');
 });
 
 it('says there is no login as JSON with --json, and exits with 4', async () => {
-  await run(cmd, { json: true });
+  await runLine(cmd, '--json');
 
   const printed = JSON.parse(output(console.log));
   expect(printed.error.code).toBe('NOT_LOGGED_IN');
@@ -142,7 +142,7 @@ it('says there is no login as JSON with --json, and exits with 4', async () => {
 });
 
 it('asks to log in when there is no stored token', async () => {
-  await run(cmd, {});
+  await runLine(cmd);
 
   expect(request).not.toHaveBeenCalled();
   expect(output(console.error)).toContain('Not logged in');
@@ -155,7 +155,7 @@ it('refreshes an expired token first and saves the rotated pair', async () => {
   serveApi(['fso_access_1']);
   post.mockImplementation(() => tokenResponse('1'));
 
-  await run(cmd, {});
+  await runLine(cmd);
 
   expect(refreshes()).toEqual([
     {
@@ -188,7 +188,7 @@ it('names a personal account that has no name', async () => {
     }),
   );
 
-  await run(cmd, {});
+  await runLine(cmd);
 
   expect(output(console.log)).toContain('Personal account (personal, abc123)');
   expect(output(console.log)).not.toContain('null');
@@ -205,7 +205,7 @@ describe('with an API key', () => {
     process.env.FORMSPREE_API_KEY = 'fsk_from_env';
     serveApi(['fsk_from_env']);
 
-    await run(cmd, {});
+    await runLine(cmd);
 
     expect(bearers()).toEqual(['Bearer fsk_from_env']);
     expect(post).not.toHaveBeenCalled();
@@ -219,7 +219,7 @@ describe('with an API key', () => {
     process.env.FORMSPREE_API_KEY = 'fsk_from_env';
     serveApi(['fsk_from_flag']);
 
-    await run(cmd, { key: 'fsk_from_flag' });
+    await runLine(cmd, '--key fsk_from_flag');
 
     expect(bearers()).toEqual(['Bearer fsk_from_flag']);
     expect(output(console.log)).toContain('Personal');
@@ -229,7 +229,7 @@ describe('with an API key', () => {
   it('works without a stored login', async () => {
     serveApi(['fsk_from_flag']);
 
-    await run(cmd, { key: 'fsk_from_flag' });
+    await runLine(cmd, '--key fsk_from_flag');
 
     expect(bearers()).toEqual(['Bearer fsk_from_flag']);
     expect(fs.existsSync(credentialsFile)).toBe(false);
@@ -243,7 +243,7 @@ describe('with an API key', () => {
       response(401, { status: 401, detail: 'This API key was revoked.' }),
     );
 
-    await run(cmd, { key: 'fsk_revoked' });
+    await runLine(cmd, '--key fsk_revoked');
 
     expect(bearers()).toEqual(['Bearer fsk_revoked']);
     expect(post).not.toHaveBeenCalled();
@@ -272,7 +272,7 @@ it('uses FORMSPREE_API_URL and says so on stderr', async () => {
   serveApi(['fso_access_0']);
 
   try {
-    await run(cmd, {});
+    await runLine(cmd);
   } finally {
     delete process.env.FORMSPREE_API_URL;
   }
@@ -286,15 +286,15 @@ it('uses FORMSPREE_API_URL and says so on stderr', async () => {
   expect(process.exitCode).toBeUndefined();
 });
 
-it('ignores an --endpoint flag', async () => {
+it('takes no --endpoint flag', async () => {
   store({});
   serveApi(['fso_access_0']);
 
-  await run(cmd, { endpoint: 'https://review.formspree.io' });
+  await expect(
+    runLine(cmd, '--endpoint https://review.formspree.io'),
+  ).rejects.toThrow('Unknown argument: endpoint');
 
-  const config = request.mock.calls[0]?.[0];
-  expect(config?.url).toBe('https://formspree.io/api/v1/accounts');
-  expect(output(console.log)).not.toContain('FORMSPREE_API_URL');
+  expect(request).not.toHaveBeenCalled();
 });
 
 describe('the login hint', () => {
@@ -309,7 +309,7 @@ describe('the login hint', () => {
   });
 
   it('is plain formspree login on the default endpoint', async () => {
-    await run(cmd, {});
+    await runLine(cmd);
 
     expect(hint()).toBe('formspree login');
   });
@@ -317,7 +317,7 @@ describe('the login hint', () => {
   it('is plain formspree login when FORMSPREE_API_URL picked the endpoint', async () => {
     process.env.FORMSPREE_API_URL = 'https://review.formspree.io';
 
-    await run(cmd, {});
+    await runLine(cmd);
 
     expect(hint()).toBe('formspree login');
   });
