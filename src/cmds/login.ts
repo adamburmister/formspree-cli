@@ -6,7 +6,6 @@ import * as endpoints from '../endpoints.ts';
 import type { Step } from '../failure.ts';
 import * as log from '../log.ts';
 import * as login from '../login.ts';
-import * as oauth from '../oauth.ts';
 import * as outcome from '../outcome.ts';
 import { Failed } from '../outcome.ts';
 import type { Result } from '../outcome.ts';
@@ -16,7 +15,7 @@ const builder = (yargs: Argv) =>
     .option('scope', {
       type: 'string',
       describe: 'Space-separated scopes to request',
-      default: oauth.DEFAULT_SCOPE,
+      default: login.DEFAULT_SCOPE,
     })
     .option('browser', {
       type: 'boolean',
@@ -68,23 +67,18 @@ const approval = (link: string, code: string): Step[] => [
  */
 const handOver = async (
   endpoint: string,
-  clientId: string,
-  scope: string,
+  scope: string | undefined,
 ): Promise<unknown> => {
-  try {
-    const device = await login.start({ endpoint, clientId, scope });
-    return {
-      status: 'pending',
-      endpoint,
-      verification_uri: device.verification_uri,
-      verification_uri_complete: device.verification_uri_complete,
-      user_code: device.user_code,
-      expires_in: device.expires_in ?? 900,
-      next_steps: approval(device.verification_uri_complete, device.user_code),
-    };
-  } catch (error) {
-    throw new Failed(login.describe(error, endpoint));
-  }
+  const device = await login.start({ endpoint, scope });
+  return {
+    status: 'pending',
+    endpoint,
+    verification_uri: device.verification_uri,
+    verification_uri_complete: device.verification_uri_complete,
+    user_code: device.user_code,
+    expires_in: device.expires_in ?? 900,
+    next_steps: approval(device.verification_uri_complete, device.user_code),
+  };
 };
 
 /** Finishes a login that was handed over, once it has been approved. */
@@ -130,15 +124,11 @@ const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
           },
         ],
       });
-
-    case 'failed':
-      throw new Failed(login.describe(completion.error, endpoint));
   }
 };
 
 const handler = outcome.run(async (args: LoginArgs) => {
   const endpoint = endpoints.current();
-  const clientId = oauth.clientIdFor(endpoint);
 
   if (args.key) {
     throw new Failed({
@@ -154,31 +144,20 @@ const handler = outcome.run(async (args: LoginArgs) => {
     });
   }
 
-  // No client id: a development endpoint without FORMSPREE_CLIENT_ID.
-  if (!clientId) {
-    throw new Failed({
-      code: 'LOGIN_UNAVAILABLE',
-      message: `Client ID is not set. Cannot log in to ${log.variable(endpoint)}`,
-      next: [
-        {
-          step: 'use_key',
-          detail: 'Set FORMSPREE_API_KEY to an API key instead.',
-        },
-      ],
-    });
-  }
-
   endpoints.notice(endpoint, outcome.progress(args));
 
   if (args.complete) return finish(args, endpoint);
 
-  const scope = args.scope || oauth.DEFAULT_SCOPE;
   // An agent has no browser of its own, so with --json the login is
   // handed over. A person approves it here, and the command waits.
   return {
-    json: () => handOver(endpoint, clientId, scope),
+    json: () => handOver(endpoint, args.scope),
     text: () =>
-      login.logIn({ endpoint, clientId, scope, openBrowser: args.browser }),
+      login.logIn({
+        endpoint,
+        scope: args.scope,
+        openBrowser: args.browser,
+      }),
   };
 });
 

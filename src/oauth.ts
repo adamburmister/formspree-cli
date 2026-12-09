@@ -3,8 +3,6 @@ import type { Credentials } from './credentials.ts';
 import { sleep } from './util.ts';
 import { userAgent } from './version.ts';
 
-export const DEFAULT_SCOPE =
-  'projects:write project.forms:write submissions:write keys:write';
 const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 
 // Keep well under the credentials lock's stale timeout, so a hung refresh

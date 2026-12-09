@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import * as browser from './browser.ts';
 import * as credentials from './credentials.ts';
 import type { Credentials } from './credentials.ts';
-import type { Failure } from './failure.ts';
+import type { Failure, Step } from './failure.ts';
 import { InvalidKey, LoginRequired } from './formspree.ts';
 import type { Answer } from './formspree.ts';
 import * as log from './log.ts';
@@ -31,27 +31,57 @@ const detail = (error: unknown): string => {
   return errorCode(error) ?? (error instanceof Error ? error.message : 'error');
 };
 
+/** What a login asks for, unless --scope says otherwise. */
+export const DEFAULT_SCOPE =
+  'projects:write project.forms:write submissions:write keys:write';
+
 const START_AGAIN = {
   step: 'start_again',
   detail: 'Start a new login.',
   command: 'formspree login',
 } as const;
 
+const USE_KEY = {
+  step: 'use_key',
+  detail: 'Set FORMSPREE_API_KEY to an API key instead.',
+} as const;
+
+/**
+ * What to do after a login that can't go on: start another where the CLI
+ * has a client id to start it with, or use a key.
+ */
+const again = (endpoint: string): Step =>
+  oauth.clientIdFor(endpoint) ? START_AGAIN : USE_KEY;
+
+/**
+ * The CLI's client id on an endpoint, to log in with. Throws a Failed when
+ * there is none: a development endpoint without FORMSPREE_CLIENT_ID.
+ */
+const clientFor = (endpoint: string): string => {
+  const clientId = oauth.clientIdFor(endpoint);
+  if (clientId) return clientId;
+  throw new Failed({
+    code: 'LOGIN_UNAVAILABLE',
+    message: `Client ID is not set. Cannot log in to ${log.variable(endpoint)}`,
+    next: [USE_KEY],
+  });
+};
+
 /** Why a login failed, as a failure to report. */
-export const describe = (error: unknown, endpoint: string): Failure => {
+const describe = (error: unknown, endpoint: string): Failure => {
   switch (errorCode(error)) {
     case 'expired_token':
       return {
         code: 'LOGIN_EXPIRED',
         message: 'The login code expired',
-        next: [START_AGAIN],
+        next: [again(endpoint)],
       };
 
     case 'access_denied':
       return {
         code: 'LOGIN_DENIED',
         message: 'Login was denied in the browser',
-        next: [START_AGAIN],
+        next: [again(endpoint)],
       };
 
     case 'rate_limited':
@@ -278,24 +308,27 @@ export const authorized = async <R extends Answer>(
  */
 export const logIn = async ({
   endpoint,
-  clientId,
-  scope = oauth.DEFAULT_SCOPE,
+  scope,
   stderr = false,
   openBrowser = true,
 }: {
   endpoint: string;
-  clientId: string;
-  scope?: string;
+  scope?: string | undefined;
   stderr?: boolean;
   openBrowser?: boolean;
 }): Promise<void> => {
+  const clientId = clientFor(endpoint);
   const print: Print = stderr ? console.error : console.log;
   const opens =
     openBrowser && browser.available(stderr ? process.stderr : process.stdout);
   let spinner: ReturnType<typeof spin.start> | undefined;
 
   try {
-    const device = await oauth.requestDeviceCode({ endpoint, clientId, scope });
+    const device = await oauth.requestDeviceCode({
+      endpoint,
+      clientId,
+      scope: scope || DEFAULT_SCOPE,
+    });
 
     const link = device.verification_uri_complete;
     log.progress(
@@ -356,14 +389,13 @@ export const offer = async (
   error: LoginRequired,
   endpoint: string,
 ): Promise<boolean> => {
-  const clientId = oauth.clientIdFor(endpoint);
-  if (!clientId) return false;
+  if (!oauth.clientIdFor(endpoint)) return false;
 
   const agreed = await prompt.session((p) =>
     p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
   );
   if (!agreed) throw new Failed(notLoggedIn(error.message));
-  await logIn({ endpoint, clientId, stderr: true });
+  await logIn({ endpoint, stderr: true });
   return true;
 };
 
@@ -371,29 +403,37 @@ export const offer = async (
  * Starts a login for someone else to approve, and returns at once: what
  * an agent does, having no browser of its own. What `complete` needs to
  * finish it is kept on disk. Resolves with the link and the code to show
- * the person who'll approve. Rejects when the login can't be started.
+ * the person who'll approve. Rejects with a Failed that says why, when
+ * the login can't be started.
  */
 export const start = async ({
   endpoint,
-  clientId,
-  scope = oauth.DEFAULT_SCOPE,
+  scope,
 }: {
   endpoint: string;
-  clientId: string;
-  scope?: string;
+  scope?: string | undefined;
 }): Promise<DeviceCode> => {
-  const device = await oauth.requestDeviceCode({ endpoint, clientId, scope });
+  const clientId = clientFor(endpoint);
+  try {
+    const device = await oauth.requestDeviceCode({
+      endpoint,
+      clientId,
+      scope: scope || DEFAULT_SCOPE,
+    });
 
-  pending.save(endpoint, {
-    client_id: clientId,
-    device_code: device.device_code,
-    user_code: device.user_code,
-    verification_uri_complete: device.verification_uri_complete,
-    interval: device.interval,
-    // RFC 8628 has no default; the server's codes last 15 minutes.
-    expires_at: Date.now() + (device.expires_in ?? 900) * 1000,
-  });
-  return device;
+    pending.save(endpoint, {
+      client_id: clientId,
+      device_code: device.device_code,
+      user_code: device.user_code,
+      verification_uri_complete: device.verification_uri_complete,
+      interval: device.interval,
+      // RFC 8628 has no default; the server's codes last 15 minutes.
+      expires_at: Date.now() + (device.expires_in ?? 900) * 1000,
+    });
+    return device;
+  } catch (error) {
+    throw new Failed(describe(error, endpoint));
+  }
 };
 
 /** How a login that was started earlier stands. */
@@ -402,14 +442,15 @@ export type Completion =
   /** Not approved yet: `complete` can be run again. */
   | { status: 'pending'; waiting: PendingLogin }
   /** Nothing was started, or it was finished or given up on since. */
-  | { status: 'none' }
-  | { status: 'failed'; error: unknown };
+  | { status: 'none' };
 
 /**
  * Finishes a login that `start` began, waiting up to `wait` seconds for
  * it to be approved. The approval is checked for at once, since it has
  * usually been given by the time this is run. A spinner on stderr shows
- * the wait, only when there is a login to wait for.
+ * the wait, only when there is a login to wait for. Rejects with a Failed
+ * that says why, when the login was denied, expired or failed, and when
+ * nothing is waiting where no login can start.
  */
 export const complete = async ({
   endpoint,
@@ -419,12 +460,16 @@ export const complete = async ({
   wait: number;
 }): Promise<Completion> => {
   const waiting = pending.read(endpoint);
-  if (!waiting) return { status: 'none' };
+  if (!waiting) {
+    // Nothing to finish, and nothing to start where there is no client id.
+    clientFor(endpoint);
+    return { status: 'none' };
+  }
 
   const left = (waiting.expires_at - Date.now()) / 1000;
   if (left <= 0) {
     pending.clear(endpoint);
-    return { status: 'failed', error: new OAuthError('expired_token') };
+    throw new Failed(describe(new OAuthError('expired_token'), endpoint));
   }
 
   try {
@@ -457,6 +502,6 @@ export const complete = async ({
     if (['access_denied', 'expired_token'].includes(errorCode(error) ?? '')) {
       pending.clear(endpoint);
     }
-    return { status: 'failed', error };
+    throw new Failed(describe(error, endpoint));
   }
 };

@@ -287,6 +287,17 @@ const onEndpointWithoutClientId = () => {
   process.env.FORMSPREE_API_URL = 'https://review.formspree.io';
 };
 
+it('asks for the default scopes when --scope is empty', async () => {
+  serve({ polls: [() => tokenResponse()] });
+
+  await runLine(cmd, ['--scope', '']);
+
+  const [device] = post.mock.calls.map(parseCall);
+  expect(device?.params.scope).toBe(
+    'projects:write project.forms:write submissions:write keys:write',
+  );
+});
+
 describe('choosing the client id', () => {
   it("uses formspree.io's built-in client id", async () => {
     delete process.env.FORMSPREE_CLIENT_ID;
@@ -311,8 +322,9 @@ describe('choosing the client id', () => {
     await runLine(cmd);
 
     expect(post).not.toHaveBeenCalled();
+    // Said as it is, not as a login that failed unexpectedly.
     expect(output(console.error)).toContain(
-      'Client ID is not set. Cannot log in to https://review.formspree.io',
+      '✕ Client ID is not set. Cannot log in to https://review.formspree.io',
     );
     expectNoClientIdVariable();
     expect(process.exitCode).toBe(1);
@@ -631,6 +643,26 @@ describe('a login handed over to someone else to approve', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('finishes with --complete where the CLI has no client id, with the one the login started with', async () => {
+    process.env.FORMSPREE_API_URL = 'https://review.formspree.io';
+    serve({ polls: [() => tokenResponse()] });
+    await runLine(cmd, '--json');
+    delete process.env.FORMSPREE_CLIENT_ID;
+    vi.mocked(console.log).mockClear();
+
+    await runLine(cmd, '--complete --json');
+
+    expect(printed()).toMatchObject({
+      logged_in: true,
+      endpoint: 'https://review.formspree.io',
+    });
+    expect(tokenPolls()[0]?.params.client_id).toBe('cli-client');
+    expect(stored()['https://review.formspree.io'].access_token).toBe(
+      'fso_access_1',
+    );
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it('shows the wait on stderr with --json too', async () => {
     serve({ polls: [() => tokenResponse()] });
     await runLine(cmd, '--json');
@@ -782,17 +814,51 @@ describe('a login handed over to someone else to approve', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('says a login is not possible, and to use a key, with no client id', async () => {
-    onEndpointWithoutClientId();
-    serve({ polls: [] });
+  it.each(['--json', '--complete --json'])(
+    'says a login is not possible, and to use a key, with no client id: %s',
+    async (line) => {
+      onEndpointWithoutClientId();
+      serve({ polls: [] });
 
-    await runLine(cmd, '--json');
+      await runLine(cmd, line);
 
-    expect(printed()).toMatchObject({
-      error: { code: 'LOGIN_UNAVAILABLE' },
-      next_steps: [{ step: 'use_key' }],
-    });
-    expect(post).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(1);
-  });
+      expect(printed()).toMatchObject({
+        error: { code: 'LOGIN_UNAVAILABLE' },
+        next_steps: [{ step: 'use_key' }],
+      });
+      expect(post).not.toHaveBeenCalled();
+      expect(process.exitCode).toBe(1);
+    },
+  );
+
+  it.each([
+    {
+      ending: 'denied',
+      code: 'LOGIN_DENIED',
+      server: () => serve({ polls: [() => oauthError('access_denied')] }),
+    },
+    {
+      ending: 'expired',
+      code: 'LOGIN_EXPIRED',
+      server: () =>
+        serve({ device: deviceResponse({ expires_in: -1 }), polls: [] }),
+    },
+  ])(
+    'says to use a key, not to start again, for a login $ending where the CLI has no client id',
+    async ({ code, server }) => {
+      process.env.FORMSPREE_API_URL = 'https://review.formspree.io';
+      server();
+      await runLine(cmd, '--json');
+      delete process.env.FORMSPREE_CLIENT_ID;
+      vi.mocked(console.log).mockClear();
+
+      await runLine(cmd, '--complete --json');
+
+      expect(printed()).toMatchObject({
+        error: { code },
+        next_steps: [{ step: 'use_key' }],
+      });
+      expect(fs.existsSync(pendingFile())).toBe(false);
+    },
+  );
 });
