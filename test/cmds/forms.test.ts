@@ -1423,7 +1423,7 @@ describe('forms create, asking', () => {
       ]);
     });
 
-    it("uses the key's one project when it cannot list projects", async () => {
+    it("offers the key's one project when it cannot list projects", async () => {
       seed({});
       formspree.credential = { ...limited, scopes: ['project.forms:write'] };
       formspree.fail(
@@ -1434,12 +1434,62 @@ describe('forms create, asking', () => {
 
       await runLine(create);
 
-      expect(asked).toEqual([NAME, ...CONTENTS]);
+      // The question still says where the form goes.
+      expect(asked).toEqual([
+        NAME,
+        { ...PROJECT, options: ["This API key's project"] },
+        ...CONTENTS,
+      ]);
       expect(createdBody()).toEqual({
         captcha: null,
         name: 'New Form',
         project_id: 'proj_2pn3r0jq7zz0t',
       });
+    });
+
+    it('offers the default project alone when none is listed and none can be made', async () => {
+      seed({ projects: [] });
+      formspree.credential = { ...limited, project_id: null };
+      const { asked } = answerPrompts([]);
+
+      await runLine(create);
+
+      // A name typed here would need projects:write, unless it exists.
+      expect(asked[1]).toEqual({ ...PROJECT, options: ['Default Project'] });
+      expect(createdBody()).toEqual({ captcha: null, name: 'New Form' });
+    });
+
+    it("takes --account when the key's one project is in that account", async () => {
+      seed({ accounts: [account, personal], projects: [marketing] });
+      formspree.credential = limited;
+      const { asked } = answerPrompts([]);
+
+      await runLine(create, ['--account', account.id]);
+
+      expect(asked[1]).toEqual({ ...PROJECT, options: ['Marketing site'] });
+      expect(createdBody()).toEqual({
+        captcha: null,
+        name: 'New Form',
+        project_id: 'proj_2pn3r0jq7zz0t',
+      });
+    });
+
+    // The form is not put in the key's project against --account.
+    it("asks nothing when --account names an account that the key's one project is not in", async () => {
+      seed({ accounts: [account, personal], projects: [marketing] });
+      formspree.credential = limited;
+      formspree.fail(
+        'createForm',
+        new Refused(403, problem(403, ONLY_PROJECT)),
+      );
+      const { asked } = answerPrompts([]);
+
+      await runLine(create, ['--account', personal.id]);
+
+      expect(asked).toEqual([]);
+      expect(createdBody()).toEqual({ account_id: personal.id });
+      expect(output(console.error)).toContain(`${ONLY_PROJECT} (403)`);
+      expect(formspree.forms).toEqual([]);
     });
 
     // The server refuses these whatever the answers are, so the request
