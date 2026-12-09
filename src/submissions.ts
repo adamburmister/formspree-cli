@@ -58,7 +58,7 @@ const lines = (value: unknown): string[] => {
     return value === '' ? [chalk.gray('(empty)')] : value.split(/\r?\n/);
   }
   if (value === null || value === undefined) return [chalk.gray('(none)')];
-  return [typeof value === 'object' ? JSON.stringify(value) : String(value)];
+  return [JSON.stringify(value)];
 };
 
 /** The first text a submission holds, cut to fit on one line. */

@@ -899,7 +899,7 @@ describe('projects delete', () => {
 
       expect(vi.mocked(sleep).mock.calls).toEqual([[2000], [2000]]);
       // Said once, however long the wait.
-      expect(vi.mocked(process.stderr.write).mock.calls).toEqual([
+      expect(vi.mocked(process.stderr).write.mock.calls).toEqual([
         ['- Waiting for the deleted forms to be removed...\n'],
       ]);
       expect(output(console.error)).toBe('');
