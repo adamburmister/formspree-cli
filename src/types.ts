@@ -6,25 +6,7 @@
  */
 import type * as spec from './formspree/spec/types.gen.ts';
 
-export type {
-  Account,
-  AccountsResponse,
-  Captcha,
-  ExportResponse,
-  FieldError,
-  FieldRules,
-  FormAction,
-  NextStep,
-  Project,
-  ProjectResponse,
-  ProjectsResponse,
-  StepOperation,
-  Submission,
-  SubmissionError,
-  SubmissionResponse,
-  SubmissionsResponse,
-  ValidationResult,
-} from './formspree/spec/types.gen.ts';
+export type * from './formspree/spec/types.gen.ts';
 
 /**
  * A form's `id`, which the document leaves optional: the server doesn't
@@ -57,8 +39,6 @@ export type FormResponse = Omit<spec.FormResponse, 'form'> & {
  * all. So every field is optional.
  */
 export type Problem = Partial<spec.Problem>;
-
-export type ActionStatus = spec.FormAction['status'];
 
 export type FieldType = NonNullable<spec.FieldRules['type']>;
 

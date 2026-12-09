@@ -9,7 +9,7 @@ export const ENDPOINT = 'https://formspree.io';
 export interface SentRequest {
   method: string;
   url: string;
-  params?: Record<string, string>;
+  params?: Record<string, string | number>;
   data?: unknown;
   headers: Record<string, string>;
 }

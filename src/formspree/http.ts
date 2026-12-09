@@ -37,11 +37,7 @@ const transport = (
   axios.request<unknown>({
     method,
     url: `${endpoint}${path}`,
-    params:
-      query &&
-      Object.fromEntries(
-        Object.entries(query).map(([name, value]) => [name, String(value)]),
-      ),
+    params: query,
     data: body,
     headers: {
       ...headers,

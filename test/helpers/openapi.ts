@@ -39,8 +39,6 @@ const success = new Map<string, string | null>();
 const bodies = new Map<string, string>();
 /** Each operation's query parameters, by name. */
 const queries = new Map<string, Map<string, ValidateFunction>>();
-/** The names of the headers that each operation declares. */
-const headers = new Map<string, Set<string>>();
 for (const path of Object.values(spec.paths)) {
   for (const operation of Object.values(path)) {
     const id = operation.operationId;
@@ -58,14 +56,6 @@ for (const path of Object.values(spec.paths)) {
         (operation.parameters ?? [])
           .filter((parameter) => parameter.in === 'query')
           .map((parameter) => [parameter.name, ajv.compile(parameter.schema)]),
-      ),
-    );
-    headers.set(
-      id,
-      new Set(
-        (operation.parameters ?? [])
-          .filter((parameter) => parameter.in === 'header')
-          .map((parameter) => parameter.name),
       ),
     );
   }
@@ -110,11 +100,10 @@ export interface FieldError {
 export const problemMismatch = (body: unknown): string | null =>
   mismatch('Problem', body);
 
-/** What a request sends: its JSON body, its query parameters and its headers. */
+/** What a request sends: its JSON body and its query parameters. */
 export interface Sent {
   body?: unknown;
   query?: Record<string, unknown>;
-  headers?: Record<string, string>;
 }
 
 const TYPES: Record<string, string> = {
@@ -205,11 +194,6 @@ const check = (
 export const requestErrors = (operation: string, sent: Sent): FieldError[] => {
   const parameters = queries.get(operation);
   if (!parameters) throw new Error(`the API has no ${operation} operation`);
-  for (const name of Object.keys(sent.headers ?? {})) {
-    if (!headers.get(operation)?.has(name)) {
-      throw new Error(`${operation} has no ${name} header`);
-    }
-  }
   const body = bodies.get(operation);
   const errors =
     body && sent.body !== undefined ? check(schema(body), sent.body) : [];

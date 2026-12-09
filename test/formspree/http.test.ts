@@ -49,7 +49,7 @@ afterEach(() => {
 describe('each operation', () => {
   // test/formspree/routes.test.ts says what each operation's request is.
   // These say how a request is sent.
-  it('sends a query as text, to the path under the endpoint', async () => {
+  it('sends a query, to the path under the endpoint', async () => {
     login(credentialsFile);
     answer(200, {});
 
@@ -63,7 +63,7 @@ describe('each operation', () => {
       {
         method: 'get',
         url: `${ENDPOINT}/api/v1/submissions`,
-        params: { form_id: 'form_1', limit: '5', exclude: 'content' },
+        params: { form_id: 'form_1', limit: 5, exclude: 'content' },
       },
     ]);
   });
