@@ -18,9 +18,9 @@ export interface SentRequest {
  * axios.request, mocked by the test file with `vi.mock('axios')`, typed
  * as the mock it is and by what the tests answer with.
  */
-export const request = axios.request as unknown as Mock<
-  (config: SentRequest) => Promise<Reply>
->;
+export const { request } = axios as unknown as {
+  request: Mock<(config: SentRequest) => Promise<Reply>>;
+};
 
 /** Stores a login for formspree.io that hasn't expired. */
 export const login = (credentialsFile: string): void => {

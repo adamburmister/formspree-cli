@@ -16,13 +16,15 @@ export interface Reply {
  * requests go through it. Typed as the mock it is and by what the tests
  * answer with.
  */
-export const post = axios.post as unknown as Mock<
-  (
-    url: string,
-    body?: string,
-    config?: { headers?: Record<string, string> },
-  ) => Promise<Reply>
->;
+export const { post } = axios as unknown as {
+  post: Mock<
+    (
+      url: string,
+      body?: string,
+      config?: { headers?: Record<string, string> },
+    ) => Promise<Reply>
+  >;
+};
 
 /**
  * Points the credentials store at a fresh temporary directory.
