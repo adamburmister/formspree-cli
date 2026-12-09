@@ -144,7 +144,9 @@ Run this command:
 formspree whoami
 ```
 
-The command lists the accounts that your login can use, with the ID of each account.
+The command lists the accounts that your login or API key can use, with the ID of each account. Below the accounts, it shows the scopes of the login or key. A scope is a permission, for example `projects:write`. If an API key is limited to one project or one form, the command shows the ID of that project or form.
+
+With `--json`, the output has a `credential` object. The object holds `kind` (`login` or `api_key`), `scopes`, `project_id`, and `form_id`.
 
 ### Log out
 
@@ -283,6 +285,8 @@ These options set where the form goes:
 | `--account <account-id>` | Uses this account. You need this option only if you can use more than one account.                |
 
 If you give none of these options and do not pick a project, the form goes into the project "Default Project".
+
+An API key can be limited to one project. With such a key, the command offers only that project. Where nobody can answer, give the project with `--project <project-id>`. Such a key cannot use `--project-name`, and it cannot create a project.
 
 If you give only a name or an option that sets where the form goes, the command still asks the other questions. To stop all questions, add `--no-interactive`.
 
@@ -662,7 +666,7 @@ The CLI prints JSON when an AI coding agent runs it. Add `--no-json` to get plai
 | -------------------------------------------- | --------------------------------------------------------- |
 | `formspree login`                            | Logs in through your browser.                             |
 | `formspree logout`                           | Logs out and cancels the stored login.                    |
-| `formspree whoami`                           | Lists the accounts that you can use.                      |
+| `formspree whoami`                           | Lists the accounts that you can use, and your scopes.     |
 | `formspree projects list`                    | Lists your projects.                                      |
 | `formspree projects create [name]`           | Creates a project.                                        |
 | `formspree projects get <project>`           | Shows a project.                                          |

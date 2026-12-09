@@ -19,7 +19,7 @@ export type ProjectAnswers = {
 };
 
 /** A project's name, as the lists and questions show it. */
-export const title = (project: Project): string =>
+export const title = (project: Pick<Project, 'name'>): string =>
   project.name || 'Untitled project';
 
 /** A project on one line, as the lists show it. */
