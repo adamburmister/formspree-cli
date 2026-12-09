@@ -31,12 +31,12 @@ Formspree receives the data that people enter in the forms on your website. You 
 | Project    | A group of forms, usually for one website. A project ID starts with `proj_`.                                |
 | Form       | One form on your website, for example a contact form. A form ID starts with `form_`.                        |
 | Endpoint   | The URL that receives the data of a form, for example `https://formspree.io/f/xyzabcde`.                    |
-| Hashid     | The short code at the end of the endpoint, for example `xyzabcde`.                                          |
+| HashID     | The short code at the end of the endpoint, for example `xyzabcde`.                                          |
 | Submission | The data that one person sent through a form. A submission ID starts with `sub_`.                           |
 | Action     | What Formspree does with each submission. It can send an email, call a webhook, or send the data to an app. |
 | Dashboard  | The Formspree website where you manage your account in a browser.                                           |
 
-A form has two IDs, the form ID and the hashid. Every command that takes a form accepts either one. Use the endpoint, which contains the hashid, in the HTML of your website.
+A form has two IDs, the form ID and the HashID. Every command that takes a form accepts either one. Use the endpoint, which contains the HashID, in the HTML of your website.
 
 ## Install the CLI
 
@@ -96,7 +96,7 @@ This procedure creates a contact form and reads its first submission.
 
 6. Open the page in a browser and send a test message through the form.
 
-7. Read the submission. Replace `<form-id>` with the ID or the hashid of your form:
+7. Read the submission. Replace `<form-id>` with the ID or the HashID of your form:
 
    ```bash
    formspree submissions list <form-id>
