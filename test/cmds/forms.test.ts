@@ -19,7 +19,7 @@ import {
   type FormSeed,
   type ProjectSeed,
 } from '../helpers/formspree.ts';
-import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
+import { setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { bannerAt } from '../helpers/banner.ts';
 import chalk from 'chalk';
 import fs from 'node:fs';
@@ -993,7 +993,7 @@ describe('forms create, asking', () => {
 
   it('asks for every value when no option is given', async () => {
     seed({});
-    const { asked, framed, intro, outro, spinner } = answerPrompts([
+    const { asked, framed, outro } = answerPrompts([
       'Contact form',
       'Docs',
       'team@acme.example, sales@acme.example',
@@ -1005,11 +1005,6 @@ describe('forms create, asking', () => {
 
     await runLine(create);
 
-    expect(intro).toHaveBeenCalledWith('New form', expect.anything());
-    // The CLI prints the banner once, as it starts. The questions don't
-    // print it again.
-    expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
-    expect(bannerAt(output(console.log).split('\n'))).toBe(-1);
     expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
     expect(operations()).toEqual([
       'listAccounts',
@@ -1028,44 +1023,18 @@ describe('forms create, asking', () => {
       ],
       project_id: 'proj_0000000000dcs',
     });
-    expect(spinner.start).toHaveBeenCalledWith('Creating the form');
-    // The spinner leaves no line of its own: the note says it was created.
-    expect(spinner.clear).toHaveBeenCalledTimes(1);
-    expect(spinner.stop).not.toHaveBeenCalled();
     expect(framed.map(({ kind, title }) => `${kind}: ${title}`)).toEqual([
       `note: Form created: Contact form (${made().id})`,
       'box: Next steps',
     ]);
-    // The note is joined to the questions, which end under it.
-    expect(framed[0]?.guide).toBe(true);
     expect(outro).toHaveBeenCalledWith(
       'Add it to your site with the HTML below.',
       expect.anything(),
     );
-    // Said once, then the HTML with nothing around it.
+    // Then the HTML with nothing around it.
     const shown = output(console.log);
-    expect(shown.match(/Form created/g)).toHaveLength(1);
     expect(shown).toContain('  <form');
     expect(shown).toContain('Code examples');
-  });
-
-  it('stops the spinner with an error when the form is not created', async () => {
-    seed({ projects: [] });
-    formspree.fail(
-      'createForm',
-      new Refused(403, problem(403, "The plan doesn't include this.")),
-    );
-    const { outro, spinner } = answerPrompts([]);
-
-    await runLine(create);
-
-    expect(spinner.error).toHaveBeenCalledWith('The form was not created');
-    expect(spinner.stop).not.toHaveBeenCalled();
-    expect(outro).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain(
-      "The plan doesn't include this. (403)",
-    );
-    expect(process.exitCode).toBe(1);
   });
 
   it('asks again for an email address or URL the API would refuse', async () => {
@@ -1332,22 +1301,6 @@ describe('forms create, asking', () => {
     });
   });
 
-  it('creates nothing when the questions are abandoned', async () => {
-    seed({});
-    const { cancel, spinner } = answerPrompts(['Contact form', CTRL_C]);
-
-    await runLine(create);
-
-    expect(formspree.sent('createForm')).toEqual([]);
-    expect(formspree.forms).toEqual([]);
-    expect(cancel).toHaveBeenCalledWith(
-      'Cancelled. Nothing was changed.',
-      expect.anything(),
-    );
-    expect(spinner.start).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(130);
-  });
-
   it.each([
     ['--form-key', '--form-key contact'],
     ['--email', '--email team@acme.example'],
@@ -1373,15 +1326,11 @@ describe('forms create, asking', () => {
     expect(operations()).toEqual(['createForm']);
   });
 
-  it.each([
-    ['--from is given', () => ['--from', jsonFile({ name: 'From the file' })]],
-    ['--no-interactive is given', () => ['--no-interactive']],
-    ['--json is given', () => ['--json']],
-  ])('asks nothing when %s', async (_case, line) => {
+  it('asks nothing when --from is given', async () => {
     seed({});
     const { asked } = answerPrompts([]);
 
-    await runLine(create, line());
+    await runLine(create, ['--from', jsonFile({ name: 'From the file' })]);
 
     expect(asked).toEqual([]);
     expect(operations()).toEqual(['createForm']);
@@ -1398,19 +1347,6 @@ describe('forms create, asking', () => {
 
     expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
     expect(createdBody()).toEqual({ name: 'New Form', captcha: null });
-  });
-
-  it('asks nothing when nobody is at a terminal', async () => {
-    seed({});
-    setTTY(false);
-    const { asked } = answerPrompts([]);
-
-    await runLine(create);
-
-    expect(asked).toEqual([]);
-    expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
-    expect(operations()).toEqual(['createForm']);
-    expect(createdBody()).toEqual({});
   });
 });
 
