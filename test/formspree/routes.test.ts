@@ -35,6 +35,15 @@ describe('a route', () => {
     expect(send).toThrow(`The ${noun} id is empty`);
   });
 
+  // A URL reads "." and ".." as "this folder" and "the folder above", so
+  // either one as an id would name the list's route, or the API's root.
+  it.each(['.', '..'])('refuses %j as an id', (id) => {
+    expect(() => request('getProject', id)).toThrow(
+      `"${id}" is not a project id`,
+    );
+    expect(() => request('deleteForm', id)).toThrow(`"${id}" is not a form id`);
+  });
+
   it('sends a body as the command gave it', () => {
     const body = { name: 'Contact', project_id: 'proj_1' };
 
