@@ -7,7 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import { output, plain } from '../helpers/oauth.ts';
-import { run } from '../helpers/runner.ts';
+import { run, runLine } from '../helpers/runner.ts';
 import {
   cursorAt,
   fakeFormspree,
@@ -115,7 +115,6 @@ afterEach(() => {
 });
 
 describe('submissions list', () => {
-  const defaults = { form: FORM, limit: 20, content: true };
   const query = (extra: object = {}) => ({
     form: FORM,
     limit: 20,
@@ -126,7 +125,7 @@ describe('submissions list', () => {
   it('shows each submission in a block of its fields', async () => {
     formspree.submissions = [ada, bob];
 
-    await run(list, defaults);
+    await runLine(list, FORM);
 
     expect(formspree.calls).toEqual([
       { operation: 'listSubmissions', args: [query()] },
@@ -152,7 +151,7 @@ describe('submissions list', () => {
       }),
     ];
 
-    await run(list, defaults);
+    await runLine(list, FORM);
 
     // "project-terminated" is 18 wide: both emails start 20 past the indent.
     const shown = output(console.log);
@@ -164,7 +163,7 @@ describe('submissions list', () => {
   it('lists ids and times in a table with --no-content', async () => {
     formspree.submissions = [submission('sub_2pbfeqrs7zzbx')];
 
-    await run(list, { ...defaults, content: false });
+    await runLine(list, `${FORM} --no-content`);
 
     expect(formspree.sent('listSubmissions')[0]?.[0]).toEqual(
       query({ content: false }),
@@ -175,7 +174,7 @@ describe('submissions list', () => {
   });
 
   it('says so when there are none', async () => {
-    await run(list, defaults);
+    await runLine(list, FORM);
 
     expect(output(console.log)).toContain('No submissions yet');
   });
@@ -184,7 +183,7 @@ describe('submissions list', () => {
     formspree.submissions = [ada, bob];
     const { asked } = answerPrompts([]);
 
-    await run(list, { ...defaults, limit: 1, content: false });
+    await runLine(list, `${FORM} --limit 1 --no-content`);
 
     expect(asked).toEqual([]);
     expect(output(console.log)).toContain(
@@ -197,7 +196,7 @@ describe('submissions list', () => {
     formspree.submissions = [ada, bob, ...many(1)];
     const { asked } = answerPrompts([true, false]);
 
-    await run(list, { ...defaults, limit: 1 });
+    await runLine(list, `${FORM} --limit 1`);
 
     expect(asked).toEqual([
       { kind: 'confirm', message: 'Show the next 1?' },
@@ -216,7 +215,7 @@ describe('submissions list', () => {
     formspree.submissions = [ada, bob];
     const { asked } = answerPrompts([]);
 
-    await run(list, { ...defaults, limit: 1 });
+    await runLine(list, `${FORM} --limit 1`);
 
     expect(asked).toEqual([]);
     expect(output(console.log)).toContain(`--cursor ${cursorAt(1)}`);
@@ -225,7 +224,7 @@ describe('submissions list', () => {
   it('starts after --cursor', async () => {
     formspree.submissions = [ada, bob];
 
-    await run(list, { ...defaults, cursor: cursorAt(2) });
+    await runLine(list, `${FORM} --cursor ${cursorAt(2)}`);
 
     expect(formspree.sent('listSubmissions')[0]?.[0]).toEqual(
       query({ cursor: cursorAt(2) }),
@@ -236,7 +235,7 @@ describe('submissions list', () => {
   it('prints the page as the API sent it with --json', async () => {
     formspree.submissions = [ada, bob];
 
-    await run(list, { ...defaults, limit: 1, json: true });
+    await runLine(list, `${FORM} --limit 1 --json`);
 
     expect(JSON.parse(output(console.log))).toEqual(
       formspree.answered('listSubmissions'),
@@ -248,7 +247,7 @@ describe('submissions list', () => {
     formspree.submissions = [ada, bob];
     const { asked } = answerPrompts([]);
 
-    await run(list, { ...defaults, limit: 1, all: true, json: true });
+    await runLine(list, `${FORM} --limit 1 --all --json`);
 
     expect(asked).toEqual([]);
     expect(formspree.sent('listSubmissions')).toHaveLength(2);
@@ -260,7 +259,7 @@ describe('submissions list', () => {
   it.each([0, 101, 2.5])(
     'refuses --limit %s without asking the API',
     async (limit) => {
-      await run(list, { ...defaults, limit });
+      await runLine(list, `${FORM} --limit ${limit}`);
 
       expect(formspree.calls).toEqual([]);
       expect(output(console.error)).toContain(
@@ -271,13 +270,10 @@ describe('submissions list', () => {
   );
 
   describe('in a date window', () => {
-    const week = {
-      after: '2026-12-01',
-      before: '2026-12-08',
-    };
+    const week = '--after 2026-12-01 --before 2026-12-08';
 
     it('sends --after and --before as ISO times', async () => {
-      await run(list, { ...defaults, ...week });
+      await runLine(list, `${FORM} ${week}`);
 
       expect(formspree.sent('listSubmissions')[0]?.[0]).toEqual(
         query({
@@ -288,7 +284,7 @@ describe('submissions list', () => {
     });
 
     it('sends only the side that was given', async () => {
-      await run(list, { ...defaults, before: '2026-12-08T09:30' });
+      await runLine(list, `${FORM} --before 2026-12-08T09:30`);
 
       expect(formspree.sent('listSubmissions')[0]?.[0]).toEqual(
         query({ before: new Date('2026-12-08T09:30:00.000Z') }),
@@ -299,7 +295,13 @@ describe('submissions list', () => {
       const zone = process.env.TZ;
       process.env.TZ = 'America/New_York';
       try {
-        await run(list, { ...defaults, ...week, before: '2026-12-08 09:00' });
+        await runLine(list, [
+          FORM,
+          '--after',
+          '2026-12-01',
+          '--before',
+          '2026-12-08 09:00',
+        ]);
 
         expect(formspree.sent('listSubmissions')[0]?.[0]).toMatchObject({
           after: new Date('2026-12-01T05:00:00.000Z'),
@@ -314,8 +316,8 @@ describe('submissions list', () => {
     });
 
     it('reads Z and an offset as the same instant', async () => {
-      await run(list, { ...defaults, after: '2026-12-01T09:00:00Z' });
-      await run(list, { ...defaults, after: '2026-12-01T10:00:00+01:00' });
+      await runLine(list, `${FORM} --after 2026-12-01T09:00:00Z`);
+      await runLine(list, `${FORM} --after 2026-12-01T10:00:00+01:00`);
 
       const [z, offset] = formspree
         .sent('listSubmissions')
@@ -325,12 +327,12 @@ describe('submissions list', () => {
     });
 
     it.each([
-      ['--after', { after: 'yesterday' }],
-      ['--before', { before: '2026-13-40' }],
-      ['--after', { after: '12/01/2026' }],
-      ['--before', { before: '2026-02-30' }],
+      ['--after', 'yesterday'],
+      ['--before', '2026-13-40'],
+      ['--after', '12/01/2026'],
+      ['--before', '2026-02-30'],
     ])('refuses a bad %s without asking the API', async (flag, bad) => {
-      await run(list, { ...defaults, ...bad });
+      await runLine(list, [FORM, flag, bad]);
 
       expect(formspree.calls).toEqual([]);
       expect(output(console.error)).toContain(
@@ -339,10 +341,10 @@ describe('submissions list', () => {
       expect(process.exitCode).toBe(2);
     });
 
-    it.each([{ after: '2026-12-01' }, { before: '2026-12-08' }])(
-      'refuses --cursor with %o without asking the API',
+    it.each(['--after 2026-12-01', '--before 2026-12-08'])(
+      'refuses --cursor with %s without asking the API',
       async (window) => {
-        await run(list, { ...defaults, cursor: '2', ...window });
+        await runLine(list, `${FORM} --cursor 2 ${window}`);
 
         expect(formspree.calls).toEqual([]);
         expect(output(console.error)).toContain(
@@ -355,7 +357,7 @@ describe('submissions list', () => {
     it('says how many there are, and the window', async () => {
       formspree.submissions = many(12);
 
-      await run(list, { ...defaults, ...week });
+      await runLine(list, `${FORM} ${week}`);
 
       expect(output(console.log)).toContain(
         '12 submissions since 1 Dec 2026, 00:00 and before 8 Dec 2026, 00:00',
@@ -365,11 +367,10 @@ describe('submissions list', () => {
     it('shows the seconds and the fraction of a time that has them', async () => {
       formspree.submissions = many(12);
 
-      await run(list, {
-        ...defaults,
-        after: '2026-12-01T09:00:59',
-        before: '2026-12-08T09:00:00.5Z',
-      });
+      await runLine(
+        list,
+        `${FORM} --after 2026-12-01T09:00:59 --before 2026-12-08T09:00:00.5Z`,
+      );
 
       expect(output(console.log)).toContain(
         '12 submissions since 1 Dec 2026, 09:00:59 and before 8 Dec 2026, 09:00:00.500',
@@ -379,7 +380,7 @@ describe('submissions list', () => {
     it('says only the part of the window that was given', async () => {
       formspree.submissions = many(3);
 
-      await run(list, { ...defaults, after: '2026-12-01' });
+      await runLine(list, `${FORM} --after 2026-12-01`);
 
       expect(output(console.log)).toContain('3 submissions since 1 Dec 2026');
       expect(output(console.log)).not.toContain('before');
@@ -391,7 +392,7 @@ describe('submissions list', () => {
         { ...bob, created_at: '2026-12-08T00:00:00Z' },
       ];
 
-      await run(list, { ...defaults, ...week });
+      await runLine(list, `${FORM} ${week}`);
 
       expect(output(console.log)).toContain(
         'No submissions since 1 Dec 2026, 00:00 and before 8 Dec 2026, 00:00',
@@ -401,7 +402,7 @@ describe('submissions list', () => {
     it('prints a next-page command with the cursor and no dates', async () => {
       formspree.submissions = many(21);
 
-      await run(list, { ...defaults, ...week });
+      await runLine(list, `${FORM} ${week}`);
 
       // The cursor keeps the window, so the dates aren't needed again.
       const [[{ after, before }]] = formspree.sent('listSubmissions') as [
@@ -425,9 +426,15 @@ describe('submissions list', () => {
         created_at: `2026-12-${String(i + 1).padStart(2, '0')}T12:00:00Z`,
       }));
 
-      await run(list, { ...defaults, limit: 5, before: week.before });
+      await runLine(list, `${FORM} --limit 5 --before 2026-12-08`);
       const { next_cursor } = formspree.answered('listSubmissions');
-      await run(list, { ...defaults, limit: 5, cursor: next_cursor ?? '' });
+      await runLine(list, [
+        FORM,
+        '--limit',
+        '5',
+        '--cursor',
+        next_cursor ?? '',
+      ]);
 
       const rest = formspree.answered('listSubmissions');
       expect(rest.submissions.map((s) => s.created_at.slice(0, 10))).toEqual([
@@ -443,7 +450,7 @@ describe('submissions list', () => {
 
     it('is refused by the API when a cursor comes with another window', async () => {
       formspree.submissions = many(21);
-      await run(list, { ...defaults, ...week });
+      await runLine(list, `${FORM} ${week}`);
       const { next_cursor } = formspree.answered('listSubmissions');
 
       // The CLI refuses this itself, so only another client sends it.
@@ -464,7 +471,7 @@ describe('submissions list', () => {
     it('prints the page as sent, with no count line, for --json', async () => {
       formspree.submissions = many(12);
 
-      await run(list, { ...defaults, ...week, json: true });
+      await runLine(list, `${FORM} ${week} --json`);
 
       expect(output(console.log)).not.toContain('submissions since');
       expect(JSON.parse(output(console.log))).toEqual(
@@ -476,7 +483,7 @@ describe('submissions list', () => {
   it('counts the submissions before the first page', async () => {
     formspree.submissions = many(134);
 
-    await run(list, defaults);
+    await runLine(list, FORM);
 
     expect(output(console.log)).toMatch(/^> 134 submissions$/m);
   });
@@ -484,7 +491,7 @@ describe('submissions list', () => {
   it('counts one submission in the singular', async () => {
     formspree.submissions = [ada];
 
-    await run(list, defaults);
+    await runLine(list, FORM);
 
     expect(output(console.log)).toMatch(/^> 1 submission$/m);
   });
@@ -492,7 +499,7 @@ describe('submissions list', () => {
   it('counts only before the first page', async () => {
     formspree.submissions = [ada, bob];
 
-    await run(list, { ...defaults, limit: 1, all: true });
+    await runLine(list, `${FORM} --limit 1 --all`);
 
     expect(output(console.log).match(/2 submissions/g)).toHaveLength(1);
   });
@@ -503,7 +510,7 @@ describe('submissions list', () => {
       new Refused(404, problem(404, 'Form not found')),
     );
 
-    await run(list, defaults);
+    await runLine(list, FORM);
 
     expect(output(console.error)).toContain('Form not found (404)');
     expect(process.exitCode).toBe(3);
@@ -516,7 +523,7 @@ describe('submissions get', () => {
   });
 
   it('shows the submission', async () => {
-    await run(get, { submission: ada.id });
+    await runLine(get, ada.id);
 
     expect(formspree.calls).toEqual([
       { operation: 'getSubmission', args: [ada.id] },
@@ -525,7 +532,7 @@ describe('submissions get', () => {
   });
 
   it('prints it as JSON with --json', async () => {
-    await run(get, { submission: ada.id, json: true });
+    await runLine(get, `${ada.id} --json`);
 
     expect(JSON.parse(output(console.log))).toEqual(
       formspree.answered('getSubmission'),
@@ -679,7 +686,6 @@ describe('submissions delete', () => {
 
 describe('submissions export', () => {
   const FILE = 'https://files.example/export.csv';
-  const defaults = { form: FORM, format: 'json' as const, wait: true };
 
   const started = (): SubmissionExport => {
     const [made] = formspree.exports;
@@ -688,9 +694,9 @@ describe('submissions export', () => {
   };
 
   /** Runs the command with the waits between checks skipped. */
-  const runWaiting = async (args: Record<string, unknown>): Promise<void> => {
+  const runWaiting = async (line: string): Promise<void> => {
     vi.useFakeTimers();
-    const done = run(exportFile, args);
+    const done = runLine(exportFile, line);
     await vi.runAllTimersAsync();
     await done;
   };
@@ -701,7 +707,7 @@ describe('submissions export', () => {
       { status: 'completed', url: FILE },
     );
 
-    await runWaiting({ ...defaults, format: 'csv', idempotencyKey: 'k1' });
+    await runWaiting(`${FORM} --format csv --idempotency-key k1`);
 
     const { id } = started();
     expect(formspree.calls).toEqual([
@@ -726,7 +732,7 @@ describe('submissions export', () => {
     );
     formspree.progress.push({ status: 'completed', url: FILE });
 
-    await runWaiting({ ...defaults, idempotencyKey: 'k1' });
+    await runWaiting(`${FORM} --idempotency-key k1`);
 
     const shown = output(console.log);
     expect(shown).toContain('Nothing new was created');
@@ -735,7 +741,7 @@ describe('submissions export', () => {
   });
 
   it('prints the export as it starts with --no-wait', async () => {
-    await run(exportFile, { ...defaults, wait: false, json: true });
+    await runLine(exportFile, `${FORM} --no-wait --json`);
 
     expect(formspree.sent('getExport')).toEqual([]);
     expect(JSON.parse(output(console.log))).toEqual({ export: started() });
@@ -755,12 +761,7 @@ describe('submissions export', () => {
     ];
     formspree.progress.push({ status: 'completed', url: FILE });
 
-    await run(exportFile, {
-      format: 'json',
-      wait: true,
-      id: EXPORT_ID,
-      json: true,
-    });
+    await runLine(exportFile, `--id ${EXPORT_ID} --json`);
 
     expect(formspree.calls).toEqual([
       { operation: 'getExport', args: [EXPORT_ID] },
@@ -771,7 +772,7 @@ describe('submissions export', () => {
   });
 
   it('asks for the form when there is neither a form nor --id', async () => {
-    await run(exportFile, { format: 'json', wait: true });
+    await runLine(exportFile);
 
     expect(formspree.calls).toEqual([]);
     expect(output(console.error)).toContain(
@@ -783,7 +784,7 @@ describe('submissions export', () => {
   it('fails when the export does', async () => {
     formspree.progress.push({ status: 'error' });
 
-    await runWaiting(defaults);
+    await runWaiting(FORM);
 
     expect(output(console.error)).toContain('The export failed');
     expect(process.exitCode).toBe(1);
@@ -795,7 +796,7 @@ describe('submissions export', () => {
       new Refused(500, problem(500, 'Something broke')),
     );
 
-    await runWaiting(defaults);
+    await runWaiting(FORM);
 
     expect(formspree.calls.map((call) => call.operation)).toEqual([
       'exportSubmissions',
@@ -816,7 +817,7 @@ describe('forms get, then its submissions', () => {
     attended();
     const { asked } = answerPrompts(['']);
 
-    await run(getForm, { form: 'xyzabcde' });
+    await runLine(getForm, 'xyzabcde');
 
     expect(asked).toEqual([
       { kind: 'confirm', message: "Show this form's submissions?" },
@@ -836,22 +837,22 @@ describe('forms get, then its submissions', () => {
     attended();
     answerPrompts([false]);
 
-    await run(getForm, { form: FORM });
+    await runLine(getForm, FORM);
 
     expect(formspree.calls).toHaveLength(1);
     expect(output(console.log)).toContain('Contact form (form_2pn3z4prqzza1)');
   });
 
   it.each([
-    ['stdout is piped', () => setTTY(true), {}],
-    ['nobody is at a terminal', () => setTTY(false), {}],
-    ['--no-submissions is given', attended, { submissions: false }],
-    ['--json is given', attended, { json: true }],
-  ])('does not ask when %s', async (_case, setUp, args) => {
+    ['stdout is piped', () => setTTY(true), ''],
+    ['nobody is at a terminal', () => setTTY(false), ''],
+    ['--no-submissions is given', attended, '--no-submissions'],
+    ['--json is given', attended, '--json'],
+  ])('does not ask when %s', async (_case, setUp, flags) => {
     setUp();
     const { asked } = answerPrompts([]);
 
-    await run(getForm, { form: FORM, ...args });
+    await runLine(getForm, `${FORM} ${flags}`);
 
     expect(asked).toEqual([]);
     expect(formspree.calls).toHaveLength(1);
@@ -860,14 +861,14 @@ describe('forms get, then its submissions', () => {
   it('lists them without asking with --submissions', async () => {
     const { asked } = answerPrompts([]);
 
-    await run(getForm, { form: FORM, submissions: true });
+    await runLine(getForm, `${FORM} --submissions`);
 
     expect(asked).toEqual([]);
     expect(output(console.log)).toContain('ada@example.com');
   });
 
   it('puts them beside the form in one JSON document', async () => {
-    await run(getForm, { form: FORM, submissions: true, json: true });
+    await runLine(getForm, `${FORM} --submissions --json`);
 
     expect(JSON.parse(output(console.log))).toEqual({
       ...formspree.answered('getForm'),
