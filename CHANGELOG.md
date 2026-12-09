@@ -19,7 +19,7 @@ Version 1.0.0 is a rewrite of the CLI. It adds commands that manage your project
 ### Logins and API keys
 
 - `formspree login` logs you in through your browser, with the OAuth device flow. It opens the link and prints it. `login --no-browser` only prints the link.
-- `formspree whoami` lists your accounts. `formspree logout` revokes the login.
+- `formspree whoami` lists your accounts and the scopes of your login or API key. If an API key is limited to one project or one form, `whoami` shows which one. `formspree logout` revokes the login.
 - If a command needs a login and finds none, it offers to log in, in a terminal. Then the command continues.
 - In CI and in scripts, give an account API key with `--key` or `FORMSPREE_API_KEY` in place of a login.
 - If a login lacks the access that a command needs, the error tells you to log in again.
@@ -37,6 +37,7 @@ Version 1.0.0 is a rewrite of the CLI. It adds commands that manage your project
 ### In a terminal
 
 - `projects create` and `forms create` ask for the values that you did not give.
+- `forms create` offers only the projects that your login or API key can use. If the login or key cannot create the form or the project at all, the two creates ask nothing, and the error of the API says why.
 - A delete command with no ID lists what you can delete, and you pick from the list.
 - `forms create` and `projects create` show the new form or project in a note, with its ID in Formspree red.
 - `submissions list` prints the number of submissions. Then it shows one page at a time, and asks before the next page.

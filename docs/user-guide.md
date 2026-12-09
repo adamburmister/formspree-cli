@@ -561,6 +561,8 @@ formspree deploy --env-allow 'MAILCHIMP_API_KEY,SITE_*'
 
 The value is a list of names with commas between them. A name that ends in `*` allows every variable that starts with that text. If the file names a variable that is not in the list, the deploy stops.
 
+A name that ends in `*` never allows `FORMSPREE_DEPLOY_KEY`, `FORMSPREE_API_KEY`, or `FORMSPREE_DEPLOY_ENV_ALLOW`. To let the file read one of them, give its full name in the list.
+
 You can also set the list in the `FORMSPREE_DEPLOY_ENV_ALLOW` environment variable.
 
 ## Use the CLI in scripts and CI
