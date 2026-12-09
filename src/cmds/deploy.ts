@@ -32,11 +32,15 @@ const SENSITIVE_KEYS = new Set([
   'apiToken',
 ]);
 const ENV_REFERENCE = /^\$([A-Za-z0-9_]+)$/;
+// Each $NAME in the configuration's text. The deploy fills in these, and
+// --env-allow checks these, so both must use this one pattern.
+const ENV_NAMES = /\$([A-Za-z0-9_]+)/g;
 
 // Where --env-allow is read from when the flag is not given.
 const ENV_ALLOW_VARIABLE = 'FORMSPREE_DEPLOY_ENV_ALLOW';
-// A pattern of --env-allow: an exact name, or a prefix and a `*`.
-const ALLOW_PATTERN = /^[A-Za-z0-9_]*\*$|^[A-Za-z0-9_]+$/;
+// A pattern of --env-allow: an exact name, or a prefix and a `*`. A
+// bare `*` would allow every variable, so it is not a pattern.
+const ALLOW_PATTERN = /^[A-Za-z0-9_]+\*?$/;
 // The CLI's own credentials and settings. A prefix such as FORMSPREE_*
 // never allows them: --env-allow must name each one exactly.
 const CLI_VARIABLES: ReadonlySet<string> = new Set([
@@ -72,7 +76,7 @@ const builder = (yargs: Argv) =>
     .option('env-allow', {
       type: 'string',
       array: true,
-      describe: `Only let $NAME in the configuration read these environment variables: exact names, or prefixes that end in *, separated by commas. A prefix never allows FORMSPREE_DEPLOY_KEY, FORMSPREE_API_KEY, or ${ENV_ALLOW_VARIABLE}: name them exactly. Defaults to ${ENV_ALLOW_VARIABLE}. Without either, any variable can be read`,
+      describe: `Only let $NAME in the configuration read these environment variables: exact names, or prefixes that end in *, separated by commas. A bare * is not allowed. A prefix never allows FORMSPREE_DEPLOY_KEY, FORMSPREE_API_KEY, or ${ENV_ALLOW_VARIABLE}: name them exactly. Defaults to ${ENV_ALLOW_VARIABLE}. Without either, any variable can be read`,
     })
     .option('file', {
       type: 'string',
@@ -157,15 +161,12 @@ const checkSecrets = (config: unknown): void => {
  */
 const withSecrets = (raw: string): unknown => {
   const undefinedEnvRefs: string[] = [];
-  const replaced = raw.replace(
-    /\$([A-Za-z0-9_]+)/gi,
-    (_match, variableName: string) => {
-      const value = process.env[variableName];
-      if (value) return JSON.stringify(value).slice(1, -1);
-      undefinedEnvRefs.push(variableName);
-      return 'undefined';
-    },
-  );
+  const replaced = raw.replace(ENV_NAMES, (_match, variableName: string) => {
+    const value = process.env[variableName];
+    if (value) return JSON.stringify(value).slice(1, -1);
+    undefinedEnvRefs.push(variableName);
+    return 'undefined';
+  });
   if (undefinedEnvRefs.length) {
     throw new Failed({
       code: 'CONFIG_INVALID',
@@ -214,9 +215,7 @@ const checkAllowed = (raw: string, { patterns, source }: AllowList): void => {
         ? !CLI_VARIABLES.has(name) && name.startsWith(pattern.slice(0, -1))
         : name === pattern,
     );
-  const names = [...raw.matchAll(/\$([A-Za-z0-9_]+)/g)].map(
-    ([, name]) => name!,
-  );
+  const names = [...raw.matchAll(ENV_NAMES)].map(([, name]) => name!);
   const refused = [...new Set(names)].filter((name) => !allows(name));
   if (!refused.length) return;
 

