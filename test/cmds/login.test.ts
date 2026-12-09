@@ -287,6 +287,17 @@ const onEndpointWithoutClientId = () => {
   process.env.FORMSPREE_API_URL = 'https://review.formspree.io';
 };
 
+it('asks for the default scopes when --scope is empty', async () => {
+  serve({ polls: [() => tokenResponse()] });
+
+  await runLine(cmd, ['--scope', '']);
+
+  const [device] = post.mock.calls.map(parseCall);
+  expect(device?.params.scope).toBe(
+    'projects:write project.forms:write submissions:write keys:write',
+  );
+});
+
 describe('choosing the client id', () => {
   it("uses formspree.io's built-in client id", async () => {
     delete process.env.FORMSPREE_CLIENT_ID;
@@ -311,8 +322,9 @@ describe('choosing the client id', () => {
     await runLine(cmd);
 
     expect(post).not.toHaveBeenCalled();
+    // Said as it is, not as a login that failed unexpectedly.
     expect(output(console.error)).toContain(
-      'Client ID is not set. Cannot log in to https://review.formspree.io',
+      '✕ Client ID is not set. Cannot log in to https://review.formspree.io',
     );
     expectNoClientIdVariable();
     expect(process.exitCode).toBe(1);

@@ -31,11 +31,34 @@ const detail = (error: unknown): string => {
   return errorCode(error) ?? (error instanceof Error ? error.message : 'error');
 };
 
+/** What a login asks for, unless --scope says otherwise. */
+export const DEFAULT_SCOPE =
+  'projects:write project.forms:write submissions:write keys:write';
+
 const START_AGAIN = {
   step: 'start_again',
   detail: 'Start a new login.',
   command: 'formspree login',
 } as const;
+
+/**
+ * The CLI's client id on an endpoint, to log in with. Throws a Failed when
+ * there is none: a development endpoint without FORMSPREE_CLIENT_ID.
+ */
+const clientFor = (endpoint: string): string => {
+  const clientId = oauth.clientIdFor(endpoint);
+  if (clientId) return clientId;
+  throw new Failed({
+    code: 'LOGIN_UNAVAILABLE',
+    message: `Client ID is not set. Cannot log in to ${log.variable(endpoint)}`,
+    next: [
+      {
+        step: 'use_key',
+        detail: 'Set FORMSPREE_API_KEY to an API key instead.',
+      },
+    ],
+  });
+};
 
 /** Why a login failed, as a failure to report. */
 const describe = (error: unknown, endpoint: string): Failure => {
@@ -278,24 +301,27 @@ export const authorized = async <R extends Answer>(
  */
 export const logIn = async ({
   endpoint,
-  clientId,
-  scope = oauth.DEFAULT_SCOPE,
+  scope,
   stderr = false,
   openBrowser = true,
 }: {
   endpoint: string;
-  clientId: string;
-  scope?: string;
+  scope?: string | undefined;
   stderr?: boolean;
   openBrowser?: boolean;
 }): Promise<void> => {
+  const clientId = clientFor(endpoint);
   const print: Print = stderr ? console.error : console.log;
   const opens =
     openBrowser && browser.available(stderr ? process.stderr : process.stdout);
   let spinner: ReturnType<typeof spin.start> | undefined;
 
   try {
-    const device = await oauth.requestDeviceCode({ endpoint, clientId, scope });
+    const device = await oauth.requestDeviceCode({
+      endpoint,
+      clientId,
+      scope: scope || DEFAULT_SCOPE,
+    });
 
     const link = device.verification_uri_complete;
     log.progress(
@@ -356,14 +382,13 @@ export const offer = async (
   error: LoginRequired,
   endpoint: string,
 ): Promise<boolean> => {
-  const clientId = oauth.clientIdFor(endpoint);
-  if (!clientId) return false;
+  if (!oauth.clientIdFor(endpoint)) return false;
 
   const agreed = await prompt.session((p) =>
     p.confirm({ message: `${error.message}. Log in now?`, initialValue: true }),
   );
   if (!agreed) throw new Failed(notLoggedIn(error.message));
-  await logIn({ endpoint, clientId, stderr: true });
+  await logIn({ endpoint, stderr: true });
   return true;
 };
 
@@ -376,18 +401,17 @@ export const offer = async (
  */
 export const start = async ({
   endpoint,
-  clientId,
-  scope = oauth.DEFAULT_SCOPE,
+  scope,
 }: {
   endpoint: string;
-  clientId: string;
-  scope?: string;
+  scope?: string | undefined;
 }): Promise<DeviceCode> => {
+  const clientId = clientFor(endpoint);
   try {
     const device = await oauth.requestDeviceCode({
       endpoint,
       clientId,
-      scope,
+      scope: scope || DEFAULT_SCOPE,
     });
 
     pending.save(endpoint, {

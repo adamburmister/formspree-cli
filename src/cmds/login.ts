@@ -6,7 +6,6 @@ import * as endpoints from '../endpoints.ts';
 import type { Step } from '../failure.ts';
 import * as log from '../log.ts';
 import * as login from '../login.ts';
-import * as oauth from '../oauth.ts';
 import * as outcome from '../outcome.ts';
 import { Failed } from '../outcome.ts';
 import type { Result } from '../outcome.ts';
@@ -16,7 +15,7 @@ const builder = (yargs: Argv) =>
     .option('scope', {
       type: 'string',
       describe: 'Space-separated scopes to request',
-      default: oauth.DEFAULT_SCOPE,
+      default: login.DEFAULT_SCOPE,
     })
     .option('browser', {
       type: 'boolean',
@@ -68,10 +67,9 @@ const approval = (link: string, code: string): Step[] => [
  */
 const handOver = async (
   endpoint: string,
-  clientId: string,
-  scope: string,
+  scope: string | undefined,
 ): Promise<unknown> => {
-  const device = await login.start({ endpoint, clientId, scope });
+  const device = await login.start({ endpoint, scope });
   return {
     status: 'pending',
     endpoint,
@@ -146,36 +144,20 @@ const handler = outcome.run(async (args: LoginArgs) => {
     });
   }
 
-  // --complete needs no client id: it uses the one the login started with.
-  if (args.complete) {
-    endpoints.notice(endpoint, outcome.progress(args));
-    return finish(args, endpoint);
-  }
-
-  // No client id: a development endpoint without FORMSPREE_CLIENT_ID.
-  const clientId = oauth.clientIdFor(endpoint);
-  if (!clientId) {
-    throw new Failed({
-      code: 'LOGIN_UNAVAILABLE',
-      message: `Client ID is not set. Cannot log in to ${log.variable(endpoint)}`,
-      next: [
-        {
-          step: 'use_key',
-          detail: 'Set FORMSPREE_API_KEY to an API key instead.',
-        },
-      ],
-    });
-  }
-
   endpoints.notice(endpoint, outcome.progress(args));
 
-  const scope = args.scope || oauth.DEFAULT_SCOPE;
+  if (args.complete) return finish(args, endpoint);
+
   // An agent has no browser of its own, so with --json the login is
   // handed over. A person approves it here, and the command waits.
   return {
-    json: () => handOver(endpoint, clientId, scope),
+    json: () => handOver(endpoint, args.scope),
     text: () =>
-      login.logIn({ endpoint, clientId, scope, openBrowser: args.browser }),
+      login.logIn({
+        endpoint,
+        scope: args.scope,
+        openBrowser: args.browser,
+      }),
   };
 });
 
