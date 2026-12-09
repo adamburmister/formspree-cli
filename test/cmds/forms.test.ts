@@ -7,12 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import { output, plain } from '../helpers/oauth.ts';
-import type {
-  Account,
-  FormDetail,
-  NextStep,
-  Project,
-} from '../../src/types.ts';
+import type { NextStep } from '../../src/types.ts';
 import { Refused } from '../../src/formspree.ts';
 import { runLine } from '../helpers/runner.ts';
 import {
@@ -20,6 +15,9 @@ import {
   notFound,
   type FakeFormspree,
   problem,
+  type AccountSeed,
+  type FormSeed,
+  type ProjectSeed,
 } from '../helpers/formspree.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { bannerAt } from '../helpers/banner.ts';
@@ -36,7 +34,7 @@ import { command as del } from '../../src/cmds/forms/delete.ts';
 import { command as validate } from '../../src/cmds/forms/validate.ts';
 
 /** A project as the tests list it: only what the questions read. */
-type ListedProject = Pick<Project, 'id' | 'name'> & { account_id?: string };
+type ListedProject = Pick<ProjectSeed, 'id' | 'name'> & { account_id?: string };
 
 vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
 
@@ -58,7 +56,7 @@ const summary = {
   },
 };
 
-const form: FormDetail = {
+const form: FormSeed = {
   ...summary,
   fields: { email: { type: 'email', required: true } },
   captcha: null,
@@ -97,7 +95,7 @@ const nextSteps: NextStep[] = [
 
 let formspree: FakeFormspree;
 
-const made = (): FormDetail => {
+const made = (): FormSeed => {
   const created = formspree.forms.at(-1);
   if (!created) throw new Error('No form was made');
   return created;
@@ -130,7 +128,7 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-const other: FormDetail = {
+const other: FormSeed = {
   ...form,
   id: 'form_7kq4m7wvxh3c9',
   name: 'Newsletter',
@@ -139,7 +137,7 @@ const other: FormDetail = {
   submission_url: 'https://formspree.io/f/mnopqrst',
 };
 
-const marketingProject: Project = {
+const marketingProject: ProjectSeed = {
   id: 'proj_2pn3r0jq7zz0t',
   kind: 'dashboard',
   name: 'Marketing site',
@@ -149,7 +147,7 @@ const marketingProject: Project = {
 
 describe('forms list', () => {
   it('lists forms in a table, under column headers', async () => {
-    const loose: FormDetail = {
+    const loose: FormSeed = {
       ...form,
       id: 'form_7kq4m7wvxh3c9',
       name: null,
@@ -751,7 +749,7 @@ describe('forms create, showing how to use the form', () => {
       .mock.calls.map((args) => args.join(' '))
       .join('\n');
 
-  const createWith = (fields: NonNullable<FormDetail['fields']>) =>
+  const createWith = (fields: NonNullable<FormSeed['fields']>) =>
     runLine(create, ['Contact form', '--from', jsonFile({ fields })]);
 
   beforeEach(() => {
@@ -909,12 +907,12 @@ describe('forms create, showing how to use the form', () => {
 });
 
 describe('forms create, asking', () => {
-  const account: Account = {
+  const account: AccountSeed = {
     id: 'acct_7d3f9a2c8e1b4f6a0c55',
     name: 'Acme Agency',
     kind: 'team',
   };
-  const personal: Account = {
+  const personal: AccountSeed = {
     id: 'acct_aaaaaaaaaaaaaaaaaaaa',
     name: null,
     kind: 'personal',
@@ -976,7 +974,7 @@ describe('forms create, asking', () => {
     accounts = [account],
     projects = [marketing, docs],
   }: {
-    accounts?: Account[];
+    accounts?: AccountSeed[];
     projects?: ListedProject[];
   }) => {
     formspree.accounts = accounts;

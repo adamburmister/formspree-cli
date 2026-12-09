@@ -31,6 +31,7 @@
     "check": "vp check",
     "dev": "node src/cli.ts",
     "format": "vp fmt",
+    "generate": "node scripts/generate.ts",
     "openapi": "node scripts/openapi.ts",
     "prepack": "npm run build 1>&2",
     "prepare": "vp config 1>&2 || true",
@@ -46,10 +47,12 @@
     "yargs": "^18.2.0"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
     "@types/node": "^24.19.2",
     "@types/yargs": "^17.0.35",
     "ajv": "^8.20.0",
     "np": "^12.1.1",
+    "typescript": "6.0.3",
     "vite-plus": "1.9.0"
   },
   "overrides": {

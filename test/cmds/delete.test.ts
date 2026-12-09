@@ -9,7 +9,12 @@ import {
 } from 'vite-plus/test';
 import { muteConsole, output, plain } from '../helpers/oauth.ts';
 import { runLine } from '../helpers/runner.ts';
-import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
+import {
+  fakeFormspree,
+  type FakeFormspree,
+  type FormSeed,
+  type ProjectSeed,
+} from '../helpers/formspree.ts';
 import {
   CTRL_C,
   setTTY,
@@ -17,7 +22,7 @@ import {
   answerPrompts,
   type Answer,
 } from '../helpers/clack.ts';
-import type { FormDetail, Project, Submission } from '../../src/types.ts';
+import type { Submission } from '../../src/types.ts';
 import { command as deleteForm } from '../../src/cmds/forms/delete.ts';
 import { command as deleteProject } from '../../src/cmds/projects/delete.ts';
 import { command as deleteSubmission } from '../../src/cmds/submissions/delete.ts';
@@ -29,7 +34,7 @@ vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
 
 const API = 'https://formspree.io/api/v1';
 
-const project: Project = {
+const project: ProjectSeed = {
   id: 'proj_2pn3r0jq7zz0t',
   kind: 'dashboard',
   name: 'Marketing site',
@@ -38,7 +43,7 @@ const project: Project = {
 };
 
 // In no project, so the project above is empty and can go.
-const form: FormDetail = {
+const form: FormSeed = {
   id: 'form_2pn3z4prqzza1',
   name: 'Contact form',
   project_id: null,

@@ -15,15 +15,13 @@ import {
   projectNotEmpty,
   type FakeFormspree,
   problem,
+  type AccountSeed,
+  type FormSeed,
+  type ProjectSeed,
 } from '../helpers/formspree.ts';
 import { Refused } from '../../src/formspree.ts';
 import chalk from 'chalk';
-import type {
-  Account,
-  FormDetail,
-  NextStep,
-  Project,
-} from '../../src/types.ts';
+import type { NextStep } from '../../src/types.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { bannerAt } from '../helpers/banner.ts';
 import { command as list } from '../../src/cmds/projects/list.ts';
@@ -46,7 +44,7 @@ vi.mock('../../src/util.ts', async (importOriginal) => ({
 
 const DASHBOARD = 'https://formspree.io/projects/3122252403177421850';
 
-const project: Project = {
+const project: ProjectSeed = {
   id: 'proj_2pn3r0jq7zz0t',
   account_id: 'acct_7d3f9a2c8e1b4f6a0c55',
   kind: 'dashboard',
@@ -56,12 +54,12 @@ const project: Project = {
   links: { dashboard: DASHBOARD },
 };
 
-const account: Account = {
+const account: AccountSeed = {
   id: 'acct_7d3f9a2c8e1b4f6a0c55',
   name: 'Acme Agency',
   kind: 'team',
 };
-const personal: Account = {
+const personal: AccountSeed = {
   id: 'acct_aaaaaaaaaaaaaaaaaaaa',
   name: null,
   kind: 'personal',
@@ -226,7 +224,7 @@ describe('projects get', () => {
 });
 
 describe('projects create', () => {
-  const made = (): Project => {
+  const made = (): ProjectSeed => {
     expect(formspree.projects).toHaveLength(1);
     return formspree.projects[0]!;
   };
@@ -622,7 +620,7 @@ describe('projects delete', () => {
   const ID = 'proj_2pn3r0jq7zz0t';
   const TITLE = 'Marketing site (proj_2pn3r0jq7zz0t)';
 
-  const contact: FormDetail = {
+  const contact: FormSeed = {
     id: 'form_2pn3z4prqzza1',
     name: 'Contact form',
     project_id: ID,
@@ -630,7 +628,7 @@ describe('projects delete', () => {
     url: 'https://formspree.io/f/xyzabcde',
     key: null,
   };
-  const newsletter: FormDetail = {
+  const newsletter: FormSeed = {
     ...contact,
     id: 'form_7kq4m7wvxh3c9',
     name: 'Newsletter',
@@ -976,7 +974,7 @@ describe('projects delete', () => {
   });
 
   describe('with no project named', () => {
-    const other: Project = {
+    const other: ProjectSeed = {
       ...project,
       id: 'proj_2pn3r0jq7zz2b',
       name: 'Docs site',
