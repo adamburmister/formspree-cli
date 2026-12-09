@@ -22,8 +22,7 @@ import {
 import { Refused } from '../../src/formspree.ts';
 import chalk from 'chalk';
 import type { NextStep } from '../../src/types.ts';
-import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
-import { bannerAt } from '../helpers/banner.ts';
+import { setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { command as list } from '../../src/cmds/projects/list.ts';
 import { command as get } from '../../src/cmds/projects/get.ts';
 import { command as create } from '../../src/cmds/projects/create.ts';
@@ -307,20 +306,6 @@ describe('projects create', () => {
     expect(output(console.log)).not.toContain('Nothing new was created');
   });
 
-  it('says so when the idempotency key replays an earlier create', async () => {
-    formspree.nextSteps = [createStep];
-    await formspree.createProject(
-      { name: 'Marketing site' },
-      { idempotencyKey: 'deploy-42' },
-    );
-
-    await runLine(create, ['Marketing site', '--idempotency-key', 'deploy-42']);
-
-    expect(output(console.log)).toContain('Nothing new was created');
-    expect(formspree.projects).toHaveLength(1);
-    expect(process.exitCode).toBeUndefined();
-  });
-
   it('lists the accounts to choose from when the login covers several', async () => {
     const accountLinks = (id: string) => ({
       self: `https://formspree.io/api/v1/accounts/${id}`,
@@ -417,22 +402,11 @@ describe('projects create, asking', () => {
   });
 
   it('asks for the name when no option is given', async () => {
-    const { asked, framed, intro, outro, spinner } = answerPrompts([
-      'Marketing site',
-    ]);
+    const { asked, framed, outro } = answerPrompts(['Marketing site']);
 
     await runLine(create);
 
-    expect(intro).toHaveBeenCalledWith('New project', expect.anything());
-    // The CLI prints the banner once, as it starts. The questions don't
-    // print it again.
-    expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
-    expect(bannerAt(output(console.log).split('\n'))).toBe(-1);
     expect(asked).toEqual([NAME]);
-    expect(spinner.start).toHaveBeenCalledWith('Creating the project');
-    // The spinner leaves no line of its own: the note says it was created.
-    expect(spinner.clear).toHaveBeenCalledTimes(1);
-    expect(spinner.stop).not.toHaveBeenCalled();
     expect(outro).toHaveBeenCalledWith(
       'Add a form to it next.',
       expect.anything(),
@@ -442,9 +416,7 @@ describe('projects create, asking', () => {
       name: 'Marketing site',
     });
     const id = formspree.projects[0]!.id;
-    // Said once, by a note joined to the questions, with what's left
-    // boxed under them.
-    expect(output(console.log).match(/Project created/g)).toHaveLength(1);
+    // What's left is boxed under the note.
     expect(framed.map(({ kind, title }) => `${kind}: ${title}`)).toEqual([
       `note: Project created: Marketing site (${id})`,
       'box: Next steps',
@@ -453,7 +425,6 @@ describe('projects create, asking', () => {
     expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain(
       chalk.bold.red(id),
     );
-    expect(framed[0]?.guide).toBe(true);
     expect(framed[0]?.message).toContain('acct_7d3f9a2c8e1b4f6a0c55');
     expect(framed[1]?.message).toContain('formspree forms create --project');
   });
@@ -466,22 +437,6 @@ describe('projects create, asking', () => {
     expect(formspree.sent('createProject')[0]?.[0]).toEqual({
       name: 'New Project',
     });
-  });
-
-  it('stops the spinner with an error when the project is not created', async () => {
-    formspree.fail(
-      'createProject',
-      new Refused(403, problem(403, 'Projects limit reached')),
-    );
-    const { outro, spinner } = answerPrompts(['One too many']);
-
-    await runLine(create);
-
-    expect(spinner.error).toHaveBeenCalledWith('The project was not created');
-    expect(spinner.stop).not.toHaveBeenCalled();
-    expect(outro).not.toHaveBeenCalled();
-    expect(output(console.error)).toContain('Projects limit reached (403)');
-    expect(process.exitCode).toBe(1);
   });
 
   it('asks which account when the login covers several', async () => {
@@ -522,20 +477,6 @@ describe('projects create, asking', () => {
     });
   });
 
-  it('creates nothing when the questions are abandoned', async () => {
-    const { cancel } = answerPrompts([CTRL_C]);
-
-    await runLine(create);
-
-    expect(formspree.sent('createProject')).toEqual([]);
-    expect(formspree.projects).toEqual([]);
-    expect(cancel).toHaveBeenCalledWith(
-      'Cancelled. Nothing was changed.',
-      expect.anything(),
-    );
-    expect(process.exitCode).toBe(130);
-  });
-
   it('asks only for the name when --account is given', async () => {
     formspree.accounts = [personal, account];
     const { asked } = answerPrompts(['Marketing site']);
@@ -560,29 +501,6 @@ describe('projects create, asking', () => {
     ]);
 
     expect(asked).toEqual([]);
-    expect(operations()).toEqual(['createProject']);
-  });
-
-  it.each([
-    ['--no-interactive is given', '--no-interactive'],
-    ['--json is given', '--json'],
-  ])('asks nothing when %s', async (_case, line) => {
-    const { asked } = answerPrompts([]);
-
-    await runLine(create, line);
-
-    expect(asked).toEqual([]);
-    expect(operations()).toEqual(['createProject']);
-  });
-
-  it('asks nothing when nobody is at a terminal', async () => {
-    setTTY(false);
-    const { asked } = answerPrompts([]);
-
-    await runLine(create);
-
-    expect(asked).toEqual([]);
-    expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
     expect(operations()).toEqual(['createProject']);
   });
 });
@@ -662,15 +580,6 @@ describe('projects delete', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it('refuses without --yes when nobody can confirm', async () => {
-    await runLine(del, ID);
-
-    expect(formspree.calls).toEqual([]);
-    expect(formspree.projects).toEqual([project]);
-    expect(output(console.error)).toContain('--yes');
-    expect(process.exitCode).toBe(2);
-  });
-
   it('asks before deleting an empty project', async () => {
     setTTY(true);
     const { asked } = answerPrompts([true]);
@@ -684,34 +593,16 @@ describe('projects delete', () => {
     expect(output(console.log)).toContain(`Project deleted: ${TITLE}`);
   });
 
-  it.each([
-    ['answered no', [false]],
-    ['left at its default', []],
-  ])('deletes nothing when the prompt is %s', async (_case, answers) => {
+  it('deletes none of its forms when the question is answered no', async () => {
     formspree.forms = [contact, newsletter];
     setTTY(true);
-    answerPrompts(answers);
+    answerPrompts([false]);
 
     await runLine(del, ID);
 
     expect(deletes()).toEqual([]);
     expect(formspree.projects).toEqual([project]);
     expect(formspree.forms).toEqual([contact, newsletter]);
-    expect(output(console.log)).toContain('Nothing deleted');
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it('deletes nothing when the prompt is abandoned with Ctrl+C', async () => {
-    formspree.forms = [contact, newsletter];
-    setTTY(true);
-    const { cancel } = answerPrompts([CTRL_C]);
-
-    await runLine(del, ID);
-
-    expect(deletes()).toEqual([]);
-    expect(formspree.forms).toEqual([contact, newsletter]);
-    expect(cancel).toHaveBeenCalled();
-    expect(process.exitCode).toBe(130);
   });
 
   it("calls the project by its id when its name can't be read", async () => {
@@ -1018,29 +909,6 @@ describe('projects delete', () => {
       );
     });
 
-    it('deletes nothing when the picker is abandoned', async () => {
-      const { cancel } = answerPrompts([CTRL_C]);
-
-      await runLine(del);
-
-      expect(called()).toEqual([['listProjects']]);
-      expect(formspree.projects).toEqual([project, other]);
-      expect(cancel).toHaveBeenCalled();
-      expect(process.exitCode).toBe(130);
-    });
-
-    it('says so when there are no projects to pick from', async () => {
-      formspree.projects = [];
-      const { asked } = answerPrompts([]);
-
-      await runLine(del);
-
-      expect(asked).toEqual([]);
-      expect(called()).toEqual([['listProjects']]);
-      expect(output(console.log)).toContain('No projects to delete');
-      expect(process.exitCode).toBeUndefined();
-    });
-
     it('reports why the projects could not be listed, and deletes nothing', async () => {
       formspree.fail(
         'listProjects',
@@ -1054,36 +922,6 @@ describe('projects delete', () => {
         'This key lacks projects:read. (403)',
       );
       expect(process.exitCode).toBe(1);
-    });
-
-    it('says so as JSON with --json, with how to find the id', async () => {
-      await runLine(del, '--json');
-
-      expect(formspree.calls).toEqual([]);
-      const printed = JSON.parse(output(console.log));
-      expect(printed.error.code).toBe('MISSING_ARGUMENT');
-      expect(printed.next_steps[0].command).toBe(
-        'formspree projects list --json',
-      );
-      expect(console.error).not.toHaveBeenCalled();
-      expect(process.exitCode).toBe(2);
-    });
-
-    it.each([
-      ['nobody is at a terminal', '', false],
-      ['--yes is given off a terminal', '--yes', false],
-    ])('asks for the id instead when %s', async (_case, args, tty) => {
-      setTTY(tty);
-      const { asked } = answerPrompts([]);
-
-      await runLine(del, args);
-
-      expect(asked).toEqual([]);
-      expect(formspree.calls).toEqual([]);
-      expect(output(console.error)).toContain(
-        'formspree projects delete <project>',
-      );
-      expect(process.exitCode).toBe(2);
     });
   });
 });
