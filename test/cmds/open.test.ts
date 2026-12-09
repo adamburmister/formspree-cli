@@ -7,7 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import { output } from '../helpers/oauth.ts';
-import { run } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import {
   fakeFormspree,
   notFound,
@@ -70,7 +70,7 @@ afterEach(() => {
 
 describe('open', () => {
   it('opens the dashboard when nothing is named, with no request', async () => {
-    await run(open, {});
+    await runLine(open);
 
     expect(formspree.calls).toEqual([]);
     expect(browser.open).toHaveBeenCalledWith('https://formspree.io/forms');
@@ -81,7 +81,7 @@ describe('open', () => {
   it("opens the dashboard of the server that's in use", async () => {
     vi.stubEnv('FORMSPREE_API_URL', 'https://review.example.com/');
 
-    await run(open, {});
+    await runLine(open);
 
     expect(browser.open).toHaveBeenCalledWith(
       'https://review.example.com/forms',
@@ -89,14 +89,14 @@ describe('open', () => {
   });
 
   it('opens the help site for `docs`, with no request', async () => {
-    await run(open, { target: 'docs' });
+    await runLine(open, 'docs');
 
     expect(formspree.calls).toEqual([]);
     expect(browser.open).toHaveBeenCalledWith('https://help.formspree.io');
   });
 
   it("opens a form's page, where the API says it is", async () => {
-    await run(open, { target: 'xyzabcde' });
+    await runLine(open, 'xyzabcde');
 
     expect(formspree.calls).toEqual([
       { operation: 'getForm', args: ['xyzabcde'] },
@@ -112,7 +112,7 @@ describe('open', () => {
       form: { ...form, links: undefined },
     });
 
-    await run(open, { target: 'xyzabcde' });
+    await runLine(open, 'xyzabcde');
 
     expect(browser.open).toHaveBeenCalledWith(FORM_PAGE);
   });
@@ -123,7 +123,7 @@ describe('open', () => {
       // Formspree knows a project by either id.
       formspree.projects = [{ ...project, id }];
 
-      await run(open, { target: id });
+      await runLine(open, id);
 
       expect(formspree.calls).toEqual([
         { operation: 'getProject', args: [id] },
@@ -137,7 +137,7 @@ describe('open', () => {
       project: { ...project, links: undefined },
     });
 
-    await run(open, { target: 'proj_2pn3r0jq7zz0t' });
+    await runLine(open, 'proj_2pn3r0jq7zz0t');
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(output(console.error)).toContain('no dashboard link');
@@ -145,7 +145,7 @@ describe('open', () => {
   });
 
   it('reports a form that is not there, and opens nothing', async () => {
-    await run(open, { target: 'form_2pn3z4prqzzzz' });
+    await runLine(open, 'form_2pn3z4prqzzzz');
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(output(console.error)).toContain(notFound.form.detail);
@@ -153,7 +153,7 @@ describe('open', () => {
   });
 
   it('prints the link alone with --url, and opens nothing', async () => {
-    await run(open, { target: 'xyzabcde', url: true });
+    await runLine(open, 'xyzabcde --url');
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(output(console.log)).toBe(FORM_PAGE);
@@ -162,14 +162,14 @@ describe('open', () => {
   it('prints the link, and opens nothing, when no browser is at hand', async () => {
     vi.mocked(browser.available).mockReturnValue(false);
 
-    await run(open, {});
+    await runLine(open);
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(output(console.log)).toBe('https://formspree.io/forms');
   });
 
   it('prints the link as JSON with --json, and opens nothing', async () => {
-    await run(open, { target: 'proj_2pn3r0jq7zz0t', json: true });
+    await runLine(open, 'proj_2pn3r0jq7zz0t --json');
 
     expect(browser.open).not.toHaveBeenCalled();
     expect(JSON.parse(output(console.log))).toEqual({ url: PROJECT_PAGE });
@@ -178,7 +178,7 @@ describe('open', () => {
   it('fails, with the link still printed, when the browser will not open', async () => {
     vi.mocked(browser.open).mockResolvedValue(false);
 
-    await run(open, {});
+    await runLine(open);
 
     expect(output(console.log)).toContain('https://formspree.io/forms');
     expect(output(console.error)).toContain("Couldn't open a browser");

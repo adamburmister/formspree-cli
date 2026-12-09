@@ -12,7 +12,7 @@ import {
 import { command as add } from '../../src/cmds/forms/add.ts';
 import { command as init } from '../../src/cmds/init.ts';
 import { output } from '../helpers/oauth.ts';
-import { run } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 
 // The commands that only touch the local formspree.json.
 
@@ -39,7 +39,7 @@ const config = (): unknown =>
 
 describe('init', () => {
   it('creates formspree.json', async () => {
-    await run(init, {});
+    await runLine(init);
 
     expect(config()).toEqual({});
     expect(output(console.log)).toContain('formspree.json created');
@@ -48,7 +48,7 @@ describe('init', () => {
   it('leaves a formspree.json that is already there', async () => {
     fs.writeFileSync('formspree.json', '{"forms":{}}');
 
-    await run(init, {});
+    await runLine(init);
 
     expect(config()).toEqual({ forms: {} });
     expect(output(console.log)).toContain('formspree.json already exists');
@@ -63,7 +63,7 @@ describe('init', () => {
     async (_case, exists, created) => {
       if (exists) fs.writeFileSync('formspree.json', '{}');
 
-      await run(init, { json: true });
+      await runLine(init, '--json');
 
       expect(JSON.parse(output(console.log))).toEqual({
         created,
@@ -74,17 +74,17 @@ describe('init', () => {
 });
 
 describe('forms add', () => {
-  const args = { key: 'contact', name: 'Contact', file: 'formspree.json' };
+  const line = 'contact Contact';
 
   it('adds the form to formspree.json', async () => {
-    await run(add, args);
+    await runLine(add, line);
 
     expect(config()).toEqual({ forms: { contact: { name: 'Contact' } } });
     expect(output(console.log)).toContain('contact added');
   });
 
   it('prints what was added as JSON with --json', async () => {
-    await run(add, { ...args, json: true });
+    await runLine(add, `${line} --json`);
 
     expect(JSON.parse(output(console.log))).toEqual({
       added: 'contact',
@@ -95,7 +95,7 @@ describe('forms add', () => {
   it('fails, changing nothing, when the key is taken', async () => {
     fs.writeFileSync('formspree.json', '{"forms":{"contact":{"name":"Old"}}}');
 
-    await run(add, args);
+    await runLine(add, line);
 
     expect(config()).toEqual({ forms: { contact: { name: 'Old' } } });
     expect(output(console.error)).toContain('contact already exists');
@@ -105,7 +105,7 @@ describe('forms add', () => {
   it('says so as JSON with --json when the key is taken', async () => {
     fs.writeFileSync('formspree.json', '{"forms":{"contact":{"name":"Old"}}}');
 
-    await run(add, { ...args, json: true });
+    await runLine(add, `${line} --json`);
 
     expect(JSON.parse(output(console.log)).error).toEqual({
       code: 'ALREADY_EXISTS',
@@ -118,7 +118,7 @@ describe('forms add', () => {
   it('fails when formspree.json cannot be parsed', async () => {
     fs.writeFileSync('formspree.json', '{nope');
 
-    await run(add, { ...args, json: true });
+    await runLine(add, `${line} --json`);
 
     expect(JSON.parse(output(console.log)).error.code).toBe('CONFIG_INVALID');
     expect(fs.readFileSync('formspree.json', 'utf8')).toBe('{nope');

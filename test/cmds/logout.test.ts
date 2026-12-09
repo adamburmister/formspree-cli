@@ -8,7 +8,7 @@ import {
 } from '../helpers/oauth.ts';
 import fs from 'node:fs';
 import { command as cmd } from '../../src/cmds/logout.ts';
-import { run } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import { plainLayout } from '../helpers/terminal.ts';
 
 vi.mock('axios');
@@ -52,7 +52,7 @@ afterEach(() => {
 it('revokes the grant and forgets the tokens', async () => {
   post.mockImplementation(() => response(200, ''));
 
-  await run(cmd, {});
+  await runLine(cmd);
 
   expect(post.mock.calls.map(parseCall)).toEqual([
     {
@@ -75,7 +75,7 @@ it('says so when not logged in', async () => {
   process.env.FORMSPREE_API_URL = 'https://elsewhere.formspree.io';
 
   try {
-    await run(cmd, {});
+    await runLine(cmd);
   } finally {
     delete process.env.FORMSPREE_API_URL;
   }
@@ -88,7 +88,7 @@ it('says so when not logged in', async () => {
 it('forgets the tokens even when revoking fails', async () => {
   post.mockImplementation(() => Promise.reject(new Error('ECONNRESET')));
 
-  await run(cmd, {});
+  await runLine(cmd);
 
   expect(stored()[ENDPOINT]).toBeUndefined();
   expect(output(console.error)).toContain('could not be revoked');
@@ -99,7 +99,7 @@ it('forgets the tokens even when revoking fails', async () => {
 it('treats an already revoked login as logged out', async () => {
   post.mockImplementation(() => response(400, { error: 'invalid_grant' }));
 
-  await run(cmd, {});
+  await runLine(cmd);
 
   expect(stored()[ENDPOINT]).toBeUndefined();
   expect(output(console.log)).toContain('Logged out');
@@ -109,7 +109,7 @@ it('treats an already revoked login as logged out', async () => {
 it('treats a login whose client the server no longer knows as logged out', async () => {
   post.mockImplementation(() => response(401, { error: 'invalid_client' }));
 
-  await run(cmd, {});
+  await runLine(cmd);
 
   expect(stored()[ENDPOINT]).toBeUndefined();
   expect(output(console.log)).toContain('Logged out');
@@ -121,7 +121,7 @@ it('uses FORMSPREE_API_URL', async () => {
   process.env.FORMSPREE_API_URL = OTHER;
 
   try {
-    await run(cmd, {});
+    await runLine(cmd);
   } finally {
     delete process.env.FORMSPREE_API_URL;
   }
@@ -133,21 +133,22 @@ it('uses FORMSPREE_API_URL', async () => {
   expect(stored()[ENDPOINT]).toEqual(entry('0'));
 });
 
-it('ignores an --endpoint flag', async () => {
+it('takes no --endpoint flag', async () => {
   post.mockImplementation(() => response(200, ''));
 
-  await run(cmd, { endpoint: OTHER });
+  await expect(runLine(cmd, ['--endpoint', OTHER])).rejects.toThrow(
+    'Unknown argument: endpoint',
+  );
 
-  const [revoke] = post.mock.calls.map(parseCall);
-  expect(revoke?.url).toBe('https://formspree.io/oauth/revoke');
-  expect(stored()[ENDPOINT]).toBeUndefined();
+  expect(post).not.toHaveBeenCalled();
+  expect(stored()[ENDPOINT]).toEqual(entry('0'));
   expect(stored()[OTHER]).toEqual(entry('9'));
 });
 
 it('says a login was removed as JSON with --json', async () => {
   post.mockImplementation(() => response(200, ''));
 
-  await run(cmd, { json: true });
+  await runLine(cmd, '--json');
 
   expect(JSON.parse(output(console.log))).toEqual({
     logged_out: true,
@@ -160,7 +161,7 @@ it('says a login was removed as JSON with --json', async () => {
 it('says there was no login as JSON with --json, without failing', async () => {
   fs.writeFileSync(credentialsFile, JSON.stringify({}));
 
-  await run(cmd, { json: true });
+  await runLine(cmd, '--json');
 
   expect(JSON.parse(output(console.log))).toEqual({
     logged_out: false,
@@ -172,7 +173,7 @@ it('says there was no login as JSON with --json, without failing', async () => {
 it('says the login was removed but not revoked as JSON with --json', async () => {
   post.mockImplementation(() => response(500, ''));
 
-  await run(cmd, { json: true });
+  await runLine(cmd, '--json');
 
   const printed = JSON.parse(output(console.log));
   expect(printed.error.code).toBe('REVOKE_FAILED');
