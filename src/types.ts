@@ -1,238 +1,83 @@
 /**
- * The /api/v1 bodies the CLI reads and sends, as the server's schemas
- * describe them. Written by hand from those schemas: they aren't generated
- * from the OpenAPI document yet.
+ * The /api/v1 bodies the CLI reads and sends, under the names the CLI
+ * calls them by. They are the server's schemas, as src/formspree/spec
+ * generates them from its OpenAPI document. Two differ from the document
+ * on purpose: a form's `id`, and `Problem`. Each says why.
  */
+import type * as spec from './formspree/spec/types.gen.ts';
 
-/** The one API call an agent's step is. */
-export interface StepOperation {
-  /** The route's operationId. Left off for a route outside the v1 documents. */
-  id?: string;
-  method: string;
-  href: string;
-}
-
-/** Something left to do after a request, or a way out of a problem. */
-export interface NextStep {
-  /** A snake_case id. */
-  step: string;
-  /** A short label for display. */
-  title: string;
-  /** Who does it. */
-  actor: 'agent' | 'user';
-  /** What to do, written to the actor. */
-  detail: string;
-  /**
-   * A page for a person to open. A user's step always has one and an
-   * agent's never does.
-   */
-  url?: string;
-  /** On an agent's step that is one API call. */
-  operation?: StepOperation;
-}
-
-/** One thing wrong with a request body. */
-export interface FieldError {
-  /** Dotted, like `actions.0.app`; empty for the whole body. */
-  path: string;
-  message: string;
-  allowed?: string[];
-}
-
-export interface Account {
-  id: string;
-  name: string | null;
-  kind: 'personal' | 'team';
-}
+export type {
+  Account,
+  AccountsResponse,
+  Captcha,
+  ExportResponse,
+  FieldError,
+  FieldRules,
+  FormAction,
+  NextStep,
+  Project,
+  ProjectResponse,
+  ProjectsResponse,
+  StepOperation,
+  Submission,
+  SubmissionError,
+  SubmissionResponse,
+  SubmissionsResponse,
+  ValidationResult,
+} from './formspree/spec/types.gen.ts';
 
 /**
- * An RFC 9457 problem. A few older errors are still only
- * `{ ok: false, error }`, so every field is optional.
+ * A form's `id`, which the document leaves optional: the server doesn't
+ * send it to a partner's OAuth token. The CLI's login and an API key
+ * always get it, and the CLI refers to a form by it.
  */
-export interface Problem {
-  /** A URL that ends in the problem's name, like `project-not-empty`. */
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  /** Whether the same request can succeed later, unchanged. */
-  retryable?: boolean;
-  errors?: FieldError[];
-  /** account-required: the accounts to choose from. */
-  accounts?: Account[];
-  next_steps?: NextStep[];
-  error?: string | { message: string; code: string };
-}
-
-export interface Project {
+interface Identified {
+  /** The form's id, `form_…`: the one to refer to it by on the API. */
   id: string;
-  account_id?: string;
-  kind: 'cli' | 'dashboard';
-  name: string | null;
-  timezone: string | null;
-  domain_whitelist: string | null;
-  links?: { dashboard: string };
-}
-
-export type ActionStatus =
-  | 'active'
-  | 'disabled'
-  | 'pending_verification'
-  | 'needs_connection'
-  | 'upgrade_required';
-
-/** An action as a form reports it. */
-export interface FormAction {
-  type?: string;
-  app?: string;
-  to?: string[];
-  status: ActionStatus;
-}
-
-export type FieldType =
-  | 'text'
-  | 'email'
-  | 'numeric'
-  | 'datetime-local'
-  | 'url'
-  | 'file';
-
-export interface FieldRules {
-  required?: boolean;
-  type?: FieldType;
-  min?: number | string;
-  max?: number | string;
-  minlength?: number;
-  maxlength?: number;
-  accept?: string[];
-}
-
-export interface Captcha {
-  type: 'recaptcha';
 }
 
 /** A form as the list returns it. */
-export interface FormSummary {
-  /** The form's id, `form_…`: the one to refer to it by on the API. */
-  id: string;
-  name: string | null;
-  project_id: string | null;
-  /** The id in its endpoint, `/f/<hashid>`: the one for a site's code. */
-  hashid: string;
-  url: string;
-  key: string | null;
-  links?: { dashboard: string };
-}
+export type FormSummary = spec.Form & Identified;
 
 /** A form as get, create and update return it. */
-export interface FormDetail extends FormSummary {
-  fields?: Record<string, FieldRules>;
-  captcha?: Captcha | null;
-  actions?: FormAction[];
-  submission_url?: string;
-}
+export type FormDetail = spec.FormDetail & Identified;
+
+export type FormsResponse = Omit<spec.FormsResponse, 'forms'> & {
+  forms: FormSummary[];
+};
+
+export type FormResponse = Omit<spec.FormResponse, 'form'> & {
+  form: FormDetail;
+};
+
+/**
+ * An RFC 9457 problem. The document requires most of its fields, but the
+ * CLI reads whatever a refusal came with, unchecked: a few older errors
+ * are only `{ ok: false, error }`, and a proxy's answer is no problem at
+ * all. So every field is optional.
+ */
+export type Problem = Partial<spec.Problem>;
+
+export type ActionStatus = spec.FormAction['status'];
+
+export type FieldType = NonNullable<spec.FieldRules['type']>;
 
 /** An action as a create or update sends it. */
-export type ActionInput =
-  | { type: 'email'; to: string | string[] }
-  | { type: 'webhook'; url: string }
-  | { type: 'autoresponse'; fromName: string; subject: string; message: string }
-  | { app: string };
+export type ActionInput = NonNullable<spec.UpdateForm['actions']>[number];
 
-/** The formspree.json form schema, plus redirect. */
-export interface FormBody {
-  name?: string;
-  key?: string;
-  fields?: Record<string, FieldRules>;
-  captcha?: Captcha | null;
-  actions?: ActionInput[];
-  redirect?: string;
-}
+/**
+ * What a create and an update both send: the formspree.json form schema,
+ * plus redirect. Only an update can send a null name, and the CLI never
+ * does.
+ */
+export type FormBody = Omit<spec.UpdateForm, 'name'> &
+  Pick<spec.CreateForm, 'name'>;
 
-export interface CreateFormBody extends FormBody {
-  project_id?: string;
-  project?: string;
-  account_id?: string;
-}
+export type CreateFormBody = spec.CreateForm;
 
-export interface CreateProjectBody {
-  name?: string;
-  account_id?: string;
-}
+export type CreateProjectBody = spec.CreateProject;
 
-export interface AccountsResponse {
-  accounts: Account[];
-}
-
-export interface ProjectsResponse {
-  projects: Project[];
-}
-
-export interface ProjectResponse {
-  project: Project;
-  next_steps?: NextStep[];
-}
-
-export interface FormsResponse {
-  forms: FormSummary[];
-}
-
-export interface FormResponse {
-  form: FormDetail;
-  next_steps?: NextStep[];
-}
-
-export interface SubmissionError {
-  field: string;
-  message: string;
-  code: string;
-}
-
-export interface ValidationResult {
-  valid: boolean;
-  errors: SubmissionError[];
-}
-
-/** One submission to a form. */
-export interface Submission {
-  /** `sub_…` */
-  id: string;
-  /** The form it came to, `form_…`. */
-  form_id: string;
-  created_at: string;
-  /** The values sent, by field name. Left out with `exclude=content`. */
-  fields?: Record<string, unknown>;
-  links: { self: string; form: string };
-}
-
-/** A page of a form's submissions, newest first. */
-export interface SubmissionsResponse {
-  submissions: Submission[];
-  /** How many submissions match, in the date window if there is one. */
-  total_count: number;
-  has_more: boolean;
-  /** Sent as `cursor` for the next page. Null on the last one. */
-  next_cursor: string | null;
-  links: { self: string; form: string; next?: string };
-}
-
-export interface SubmissionResponse {
-  submission: Submission;
-}
-
-export type ExportFormat = 'csv' | 'json';
+export type ExportFormat = NonNullable<spec.CreateExport['format']>;
 
 /** A file of a form's submissions, made in the background. */
-export interface SubmissionExport {
-  id: string;
-  /** The form whose submissions it holds, `form_…`. */
-  form_id: string;
-  status: 'pending' | 'completed' | 'error';
-  /** The file, once completed. The link works for an hour. */
-  url: string | null;
-  links: { self: string; form: string };
-}
-
-export interface ExportResponse {
-  export: SubmissionExport;
-}
+export type SubmissionExport = spec.Export;

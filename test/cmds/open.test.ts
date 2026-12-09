@@ -12,11 +12,12 @@ import {
   fakeFormspree,
   notFound,
   type FakeFormspree,
+  type FormSeed,
+  type ProjectSeed,
 } from '../helpers/formspree.ts';
 import * as browser from '../../src/browser.ts';
 import type { Formspree } from '../../src/formspree.ts';
 import { command as open } from '../../src/cmds/open.ts';
-import type { FormDetail, Project } from '../../src/types.ts';
 
 vi.mock('../../src/browser.ts', () => ({
   available: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock('../../src/browser.ts', () => ({
 const FORM_PAGE = 'https://formspree.io/forms/xyzabcde';
 const PROJECT_PAGE = 'https://formspree.io/projects/3122252403177421850';
 
-const form: FormDetail = {
+const form: FormSeed = {
   id: 'form_2pn3z4prqzza1',
   name: 'Contact form',
   project_id: 'proj_2pn3r0jq7zz0t',
@@ -35,7 +36,7 @@ const form: FormDetail = {
   key: null,
   links: { dashboard: FORM_PAGE },
 };
-const project: Project = {
+const project: ProjectSeed = {
   id: 'proj_2pn3r0jq7zz0t',
   kind: 'dashboard',
   name: 'Marketing site',
@@ -109,7 +110,12 @@ describe('open', () => {
   // answer for it, as the port allows.
   it("works a form's page out from its endpoint when the API gives no link", async () => {
     vi.spyOn(port(), 'getForm').mockResolvedValue({
-      form: { ...form, links: undefined },
+      form: {
+        ...form,
+        account_id: 'acct_aaaaaaaaaaaaaaaaaaaa',
+        created_at: null,
+        links: undefined,
+      },
     });
 
     await runLine(open, 'xyzabcde');
@@ -134,7 +140,12 @@ describe('open', () => {
 
   it('says so when the API gives no link for a project', async () => {
     vi.spyOn(port(), 'getProject').mockResolvedValue({
-      project: { ...project, links: undefined },
+      project: {
+        ...project,
+        account_id: 'acct_aaaaaaaaaaaaaaaaaaaa',
+        connections: null,
+        links: undefined,
+      },
     });
 
     await runLine(open, 'proj_2pn3r0jq7zz0t');

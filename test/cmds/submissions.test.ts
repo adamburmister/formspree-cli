@@ -13,15 +13,12 @@ import {
   fakeFormspree,
   type FakeFormspree,
   problem,
+  type FormSeed,
 } from '../helpers/formspree.ts';
 import { CTRL_C, setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { Refused } from '../../src/formspree.ts';
 import type { SubmissionsQuery } from '../../src/formspree.ts';
-import type {
-  FormDetail,
-  Submission,
-  SubmissionExport,
-} from '../../src/types.ts';
+import type { Submission, SubmissionExport } from '../../src/types.ts';
 import { command as list } from '../../src/cmds/submissions/list.ts';
 import { command as get } from '../../src/cmds/submissions/get.ts';
 import { command as del } from '../../src/cmds/submissions/delete.ts';
@@ -62,7 +59,7 @@ const bob = submission('sub_2pbfeqrs7zzby', {
   message: 'Hi',
 });
 
-const form: FormDetail = {
+const form: FormSeed = {
   id: FORM,
   name: 'Contact form',
   project_id: null,
@@ -585,7 +582,7 @@ describe('submissions delete', () => {
   });
 
   describe('with no submission named', () => {
-    const other: FormDetail = {
+    const other: FormSeed = {
       ...form,
       id: 'form_7kq4m7wvxh3c9',
       hashid: 'newslett',
