@@ -12,9 +12,9 @@
 - Add `--json` to those commands, and `--idempotency-key` to the two creates.
 - `projects create` and `forms create` ask, in a terminal, for the values that you did not give.
 - `forms create` prints an HTML snippet for the new form, and a link to more code examples.
-- `forms create` and `projects create` show the new form or project in a note. The note says that it was created, and shows its ID in Formspree red above its details. Next steps are in a box wherever they appear, in errors too.
+- `forms create` and `projects create` show the new form or project in a note. The note says that it was created. It shows the ID in Formspree red, on a row of the details for a form and in the title for a project. Next steps are in a box wherever they appear, in errors too.
 - `forms delete` with no form ID lists your forms to pick from, in a terminal.
-- Show a form by its `form_…` ID, and its hashid on a row of its own. Every command that takes a form takes either ID.
+- Show a form with its `form_…` ID and its HashID, each on a row of its own. Every command that takes a form takes either ID.
 - Add `projects delete`. It deletes the project's forms first, once you agree in a terminal or pass `--yes --forms`, and with no project ID it lists your projects to pick from.
 - Add `open`, which opens the dashboard, a form's or project's page, or the docs in your browser. `--url` prints the link instead.
 - A command that needs a login and finds none offers to log in, in a terminal, then carries on.
