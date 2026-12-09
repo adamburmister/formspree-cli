@@ -76,6 +76,10 @@ export type AccountsResponse = {
      * Accounts
      */
     accounts: Array<Account>;
+    /**
+     * The scopes and limits of the credential that sent the request. Not sent to partner or legacy OAuth tokens.
+     */
+    credential?: Credential;
     links: AccountsLinks;
 };
 
@@ -269,6 +273,30 @@ export type CreateTemplate = {
      * Type
      */
     type: 'submission' | 'autoresponse';
+};
+
+/**
+ * Credential
+ */
+export type Credential = {
+    /**
+     * Form Id
+     *
+     * The form_ id of the only form it can use. Such a credential cannot create a project or a form. null if it is not limited to one form.
+     */
+    form_id: string | null;
+    /**
+     * Project Id
+     *
+     * The proj_ id of the only project it can use. null if it is not limited to one project. It is also null for a credential limited to one form: see form_id.
+     */
+    project_id: string | null;
+    /**
+     * Scopes
+     *
+     * What it can do, as a 403 names them: projects:write, for example. A :write scope also grants :read, and the list does not repeat it.
+     */
+    scopes: Array<string>;
 };
 
 /**
@@ -680,7 +708,7 @@ export type FormLinks = {
     /**
      * Validate
      */
-    validate?: string;
+    validate: string;
 };
 
 /**
