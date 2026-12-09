@@ -280,7 +280,8 @@ The tools come from [Vite+](https://viteplus.dev/guide/), and `vite.config.ts` h
 - `npm run check` runs `vp check`. It formats with Oxfmt, lints with Oxlint, and finds type errors in the source and in the tests.
 - `npm run build` bundles `src/` into `dist/` with `vp pack`. npm publishes `dist/`. `npm pack` and `npm publish` run the build first.
 - `npm run format` formats all files with `vp fmt`.
-- `npm run openapi` saves the production API's OpenAPI document to `test/helpers/openapi.json`. The command tests run on a fake Formspree, and the fake fails a test when it sends a body that this document does not allow. Run the script when the API changes, and commit the file.
+- `npm run openapi` saves the production API's OpenAPI document to `test/helpers/openapi.json`. The command tests run on a fake Formspree, and the fake fails a test when it sends a body that this document does not allow. The script then writes `src/formspree/spec/` from the document: the types of the API's bodies and requests, and the method and path of each operation. Run the script when the API changes, and commit the files.
+- `npm run generate` writes `src/formspree/spec/` again from the saved document. Run it after a change to `scripts/generate.ts`. Do not edit the files in that directory. A test fails when they are not what the document generates.
 - `npm run release` publishes a new version.
 
 Before each commit, a Git hook runs `vp staged`, which runs `vp check --fix` on the staged files. `npm install` installs the hook. If your clone used the earlier Husky hook, run `npx vp hooks enable --replace-husky` once to switch to the Vite+ hook.
