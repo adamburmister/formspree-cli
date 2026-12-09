@@ -1,3 +1,4 @@
+import { InvalidId } from '../formspree.ts';
 import type { Formspree, Idempotent } from '../formspree.ts';
 import { operations, ROOT } from './spec/operations.gen.ts';
 import type { Operation, Requests } from './spec/operations.gen.ts';
@@ -114,7 +115,13 @@ const build = (name: Name, args: unknown[]): Request => {
     method: operation.method,
     path: `${ROOT}${operation.path.replace(
       /\{(\w+)\}/g,
-      (_, parameter: string) => encodeURIComponent(String(path[parameter])),
+      (_, parameter: string) => {
+        const id = path[parameter];
+        if (!id || id === '.' || id === '..') {
+          throw new InvalidId(parameter.replace(/_id$/, ''), id);
+        }
+        return encodeURIComponent(id);
+      },
     )}`,
     ...(given.length ? { query: Object.fromEntries(given) } : {}),
     ...(body === undefined ? {} : { body }),
