@@ -63,7 +63,8 @@ export interface Creatable<A, K, T> {
   given: boolean;
   /**
    * What the questions need, looked up once they can be asked. Resolves
-   * with null when there turns out to be nothing to ask.
+   * with null when there turns out to be nothing to ask, or when the
+   * credential can't create one, which the request itself then says.
    */
   known(): Promise<K | null>;
   /**

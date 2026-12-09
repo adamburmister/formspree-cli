@@ -11,6 +11,7 @@
 - Add `forms list`, `get`, `create`, `update`, `delete`, and `validate`.
 - Add `--json` to those commands, and `--idempotency-key` to the two creates.
 - `projects create` and `forms create` ask, in a terminal, for the values that you did not give.
+- `forms create` offers only the projects that your API key or login can use. An API key that is limited to one project is offered that project alone. The two creates ask no questions when the key or login cannot create one, and the refusal says why.
 - `forms create` prints an HTML snippet for the new form, and a link to more code examples.
 - `forms create` and `projects create` show the new form or project in a note. The note says that it was created. It shows the ID in Formspree red, on a row of the details for a form and in the title for a project. Next steps are in a box wherever they appear, in errors too.
 - `forms delete` with no form ID lists your forms to pick from, in a terminal.

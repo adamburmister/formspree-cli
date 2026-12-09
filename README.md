@@ -86,7 +86,7 @@ If you give an option that sets the contents of the form, for example `--email` 
 - A link to more code examples in the dashboard.
 - The steps that remain, for example to verify an email address or to connect an app.
 
-If you do not give `--project`, the form goes into the project that `--project-name` names. If that project does not exist, the CLI makes it. If you give neither option, the form goes into "Default Project".
+If you do not give `--project`, the form goes into the project that `--project-name` names. If that project does not exist, the CLI makes it. If you give neither option, the form goes into "Default Project". An API key that is limited to one project can create forms only in that project. In a terminal, the command offers that project alone. Elsewhere, give it with `--project`.
 
 Flags set the name, the key, the redirect, and the reCAPTCHA of a form. Flags also set its email, webhook, and app actions. For field rules, and for anything else that a form in `formspree.json` can hold, give a JSON file with `--from`. You can also pipe the JSON in with `--stdin`. If a flag and the file set the same value, the flag wins:
 

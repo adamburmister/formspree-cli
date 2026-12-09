@@ -284,6 +284,8 @@ These options set where the form goes:
 
 If you give none of these options and do not pick a project, the form goes into the project "Default Project".
 
+An API key can be limited to one project. With such a key, the command offers only that project. Where nobody can answer, give the project with `--project <project-id>`. Such a key cannot use `--project-name`, and it cannot create a project.
+
 If you give only a name or an option that sets where the form goes, the command still asks the other questions. To stop all questions, add `--no-interactive`.
 
 When the command finishes, it prints these items:

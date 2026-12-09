@@ -7,7 +7,13 @@ import type { Formspree } from '../formspree.ts';
 import * as projects from '../projects.ts';
 import * as prompt from '../prompt.ts';
 import type { Prompts } from '../prompt.ts';
-import type { Account, CreateFormBody, FormBody, Project } from '../types.ts';
+import type {
+  Account,
+  CreateFormBody,
+  Credential,
+  FormBody,
+  Project,
+} from '../types.ts';
 
 /**
  * The options that say where a new form goes, its placement (see
@@ -71,6 +77,8 @@ const projectGiven = (placement: Placement): boolean =>
 export interface Choices {
   accounts: readonly Account[];
   projects: readonly Project[];
+  /** What the credential can do, which decides what is offered. */
+  credential: Credential | undefined;
 }
 
 /**
@@ -78,16 +86,26 @@ export interface Choices {
  * projects unless the command line named one. The projects are only for
  * the project question, so a login that can't list them can still name
  * one.
+ *
+ * Resolves with null when the server would refuse the form whatever the
+ * answers are: the credential can't create a form, or --project-name is
+ * given with a key that is limited to one project, which the API takes
+ * only by its id. Nothing is asked then, and the refusal says why.
  */
 export const choices = async (
   placement: Placement,
   formspree: Formspree,
-): Promise<Choices> => {
-  const { accounts: listed } = await formspree.listAccounts();
+): Promise<Choices | null> => {
+  const { accounts: listed, credential } = await formspree.listAccounts();
+  const named = placement.projectName !== undefined;
+  if (!accounts.createsForms(credential) || (credential?.project_id && named)) {
+    return null;
+  }
+
   const found = projectGiven(placement)
     ? null
     : await optional(formspree.listProjects());
-  return { accounts: listed, projects: found?.projects ?? [] };
+  return { accounts: listed, projects: found?.projects ?? [], credential };
 };
 
 const DEFAULT_PROJECT_NAME = 'Default Project';
@@ -103,10 +121,15 @@ type ProjectChoice =
  * project, or a new one. The default project is the one the API uses when
  * none is named, made if it's missing, so it's only offered on its own
  * when it isn't among those.
+ *
+ * Only what the credential can use is offered. A key that is limited to
+ * one project gets `offered` alone. A new project needs projects:write.
+ * The API makes a missing default project without that scope.
  */
 const pickProject = (
   p: Prompts,
   offered: readonly Project[],
+  credential: Credential | undefined,
 ): Promise<ProjectChoice> => {
   const options: Option<ProjectChoice>[] = offered.map((project) => ({
     value: { kind: 'existing', id: project.id },
@@ -119,7 +142,7 @@ const pickProject = (
     (option) => option.label === DEFAULT_PROJECT_NAME,
   )?.value;
 
-  if (!initialValue) {
+  if (!initialValue && !credential?.project_id) {
     initialValue = { kind: 'default' };
     options.push({
       value: initialValue,
@@ -127,9 +150,16 @@ const pickProject = (
       hint: 'made if missing',
     });
   }
-  options.push({ value: { kind: 'new' }, label: 'New project…' });
+  if (accounts.createsProjects(credential)) {
+    options.push({ value: { kind: 'new' }, label: 'New project…' });
+  }
 
-  return p.select<ProjectChoice>({ message: 'Project', options, initialValue });
+  // Without an initial value the cursor starts on the first option.
+  return p.select<ProjectChoice>({
+    message: 'Project',
+    options,
+    ...(initialValue && { initialValue }),
+  });
 };
 
 const nameRequired = (value: string | undefined): string | undefined =>
@@ -160,7 +190,7 @@ export const ask = async (
   if (projectGiven(known)) {
     // The command line already said where the form goes.
   } else if (offered.length) {
-    const picked = await pickProject(p, offered);
+    const picked = await pickProject(p, offered, known.credential);
 
     if (picked.kind === 'new') {
       answers.projectName = prompt.entered(
@@ -171,9 +201,11 @@ export const ask = async (
       );
     } else if (picked.kind === 'existing') {
       answers.project = picked.id;
-      // The API takes a project or an account, and the project has one.
-      if (known.account !== undefined) answers.account = undefined;
     }
+  } else if (known.credential?.project_id) {
+    // The key's one project is not listed: the key lacks projects:read,
+    // or --account names another account. The form can go nowhere else.
+    answers.project = known.credential.project_id;
   } else {
     // No defaultValue: naming the default project needs more access than
     // leaving it to the API.
@@ -183,6 +215,11 @@ export const ask = async (
         placeholder: DEFAULT_PROJECT_NAME,
       }),
     );
+  }
+
+  // The API takes a project or an account, and the project has one.
+  if (answers.project !== undefined && known.account !== undefined) {
+    answers.account = undefined;
   }
 
   // An existing project already has an account; anything else needs one.
