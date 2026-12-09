@@ -7,7 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import { output, plain } from '../helpers/oauth.ts';
-import { run, runLine } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import {
   fakeFormspree,
   formsStillRemoving,
@@ -652,7 +652,7 @@ describe('projects delete', () => {
   });
 
   it('deletes an empty project with --yes', async () => {
-    await run(del, { project: ID, yes: true });
+    await runLine(del, `${ID} --yes`);
 
     expect(called()).toEqual([
       ['getProject', ID],
@@ -665,7 +665,7 @@ describe('projects delete', () => {
   });
 
   it('refuses without --yes when nobody can confirm', async () => {
-    await run(del, { project: ID });
+    await runLine(del, ID);
 
     expect(formspree.calls).toEqual([]);
     expect(formspree.projects).toEqual([project]);
@@ -677,7 +677,7 @@ describe('projects delete', () => {
     setTTY(true);
     const { asked } = answerPrompts([true]);
 
-    await run(del, { project: ID });
+    await runLine(del, ID);
 
     expect(plain(asked[0]?.message ?? '')).toBe(`Delete project ${TITLE}?`);
     expect(asked).toHaveLength(1);
@@ -694,7 +694,7 @@ describe('projects delete', () => {
     setTTY(true);
     answerPrompts(answers);
 
-    await run(del, { project: ID });
+    await runLine(del, ID);
 
     expect(deletes()).toEqual([]);
     expect(formspree.projects).toEqual([project]);
@@ -708,7 +708,7 @@ describe('projects delete', () => {
     setTTY(true);
     const { cancel } = answerPrompts([CTRL_C]);
 
-    await run(del, { project: ID });
+    await runLine(del, ID);
 
     expect(deletes()).toEqual([]);
     expect(formspree.forms).toEqual([contact, newsletter]);
@@ -722,7 +722,7 @@ describe('projects delete', () => {
       new Refused(403, problem(403, 'No projects:read.')),
     );
 
-    await run(del, { project: ID, yes: true });
+    await runLine(del, `${ID} --yes`);
 
     expect(output(console.error)).toBe('');
     expect(output(console.log)).toContain(`Project deleted: ${ID}`);
@@ -734,7 +734,7 @@ describe('projects delete', () => {
     const MISSING = 'proj_2pn3r0jq7zzzz';
     formspree.projects = [];
 
-    await run(del, { project: MISSING, yes: true });
+    await runLine(del, `${MISSING} --yes`);
 
     expect(called()).toEqual([
       ['getProject', MISSING],
@@ -754,7 +754,7 @@ describe('projects delete', () => {
       setTTY(true);
       const { asked } = answerPrompts([true]);
 
-      await run(del, { project: ID });
+      await runLine(del, ID);
 
       expect(output(console.error)).toContain(`${TITLE} has 2 forms:`);
       expect(output(console.error)).toContain(
@@ -791,7 +791,7 @@ describe('projects delete', () => {
       setTTY(true);
       const { asked } = answerPrompts([true]);
 
-      await run(del, { project: ID });
+      await runLine(del, ID);
 
       expect(plain(asked[0]?.message ?? '')).toBe(
         `Delete project ${TITLE}, its 1 form and their submissions?`,
@@ -799,7 +799,7 @@ describe('projects delete', () => {
     });
 
     it('deletes nothing with --yes alone, and says to pass --forms', async () => {
-      await run(del, { project: ID, yes: true });
+      await runLine(del, `${ID} --yes`);
 
       expect(called()).toEqual([
         ['getProject', ID],
@@ -814,7 +814,7 @@ describe('projects delete', () => {
     it('deletes the forms and the project with --yes --forms', async () => {
       const { asked } = answerPrompts([]);
 
-      await run(del, { project: ID, yes: true, forms: true });
+      await runLine(del, `${ID} --yes --forms`);
 
       expect(asked).toEqual([]);
       expect(called().slice(2)).toEqual([
@@ -829,7 +829,7 @@ describe('projects delete', () => {
     });
 
     it('prints only what was deleted with --json, and each form on stderr', async () => {
-      await run(del, { project: ID, yes: true, forms: true, json: true });
+      await runLine(del, `${ID} --yes --forms --json`);
 
       expect(JSON.parse(output(console.log))).toEqual({
         deleted: ID,
@@ -855,7 +855,7 @@ describe('projects delete', () => {
         ),
       );
 
-      await run(del, { project: ID, yes: true, forms: true });
+      await runLine(del, `${ID} --yes --forms`);
 
       expect(called().slice(2)).toEqual([['deleteProject', ID]]);
       expect(formspree.forms).toEqual([contact, newsletter]);
@@ -874,7 +874,7 @@ describe('projects delete', () => {
         },
       );
 
-      await run(del, { project: ID, yes: true, forms: true });
+      await runLine(del, `${ID} --yes --forms`);
 
       expect(called().slice(2)).toEqual([
         ['deleteProject', ID],
@@ -897,7 +897,7 @@ describe('projects delete', () => {
         times: 2,
       });
 
-      await run(del, { project: ID, yes: true, forms: true });
+      await runLine(del, `${ID} --yes --forms`);
 
       expect(vi.mocked(sleep).mock.calls).toEqual([[2000], [2000]]);
       // Said once, however long the wait.
@@ -918,7 +918,7 @@ describe('projects delete', () => {
         return listed;
       });
 
-      await run(del, { project: ID, yes: true, forms: true });
+      await runLine(del, `${ID} --yes --forms`);
 
       expect(called().slice(2)).toEqual([['deleteProject', ID]]);
       expect(formspree.projects).toEqual([]);
@@ -935,7 +935,7 @@ describe('projects delete', () => {
     it('gives up after 15 tries, and says to run it again', async () => {
       never();
 
-      await run(del, { project: ID, yes: true });
+      await runLine(del, `${ID} --yes`);
 
       expect(
         called().filter(([operation]) => operation === 'deleteProject'),
@@ -955,7 +955,7 @@ describe('projects delete', () => {
     it('prints the refusal as JSON with --json', async () => {
       never();
 
-      await run(del, { project: ID, yes: true, json: true });
+      await runLine(del, `${ID} --yes --json`);
 
       expect(JSON.parse(output(console.log))).toEqual(formsStillRemoving);
       expect(process.exitCode).toBe(1);
@@ -965,7 +965,7 @@ describe('projects delete', () => {
       // None were listed, yet the API says the project has some.
       formspree.fail('deleteProject', new Refused(409, projectNotEmpty));
 
-      await run(del, { project: ID, yes: true });
+      await runLine(del, `${ID} --yes`);
 
       expect(sleep).not.toHaveBeenCalled();
       expect(output(console.error)).toContain(
@@ -995,7 +995,7 @@ describe('projects delete', () => {
     it('lists the projects to pick from, then asks before deleting', async () => {
       const { asked } = answerPrompts(['Docs site', true]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(
         asked.map((question) => ({
@@ -1023,7 +1023,7 @@ describe('projects delete', () => {
     it('deletes nothing when the picker is abandoned', async () => {
       const { cancel } = answerPrompts([CTRL_C]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(called()).toEqual([['listProjects']]);
       expect(formspree.projects).toEqual([project, other]);
@@ -1035,7 +1035,7 @@ describe('projects delete', () => {
       formspree.projects = [];
       const { asked } = answerPrompts([]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(asked).toEqual([]);
       expect(called()).toEqual([['listProjects']]);
@@ -1049,7 +1049,7 @@ describe('projects delete', () => {
         new Refused(403, problem(403, 'This key lacks projects:read.')),
       );
 
-      await run(del, {});
+      await runLine(del);
 
       expect(called()).toEqual([['listProjects']]);
       expect(output(console.error)).toContain(
@@ -1059,7 +1059,7 @@ describe('projects delete', () => {
     });
 
     it('says so as JSON with --json, with how to find the id', async () => {
-      await run(del, { json: true });
+      await runLine(del, '--json');
 
       expect(formspree.calls).toEqual([]);
       const printed = JSON.parse(output(console.log));
@@ -1072,13 +1072,13 @@ describe('projects delete', () => {
     });
 
     it.each([
-      ['nobody is at a terminal', {}, false],
-      ['--yes is given off a terminal', { yes: true }, false],
+      ['nobody is at a terminal', '', false],
+      ['--yes is given off a terminal', '--yes', false],
     ])('asks for the id instead when %s', async (_case, args, tty) => {
       setTTY(tty);
       const { asked } = answerPrompts([]);
 
-      await run(del, args);
+      await runLine(del, args);
 
       expect(asked).toEqual([]);
       expect(formspree.calls).toEqual([]);

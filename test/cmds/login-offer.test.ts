@@ -7,7 +7,7 @@ import { answerPrompts, setTTY, unsetTTY } from '../helpers/clack.ts';
 import { fakeFormspree } from '../helpers/formspree.ts';
 import type { FakeFormspree } from '../helpers/formspree.ts';
 import { output, useTempConfigDir } from '../helpers/oauth.ts';
-import { run } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 
 // Commands whose first request finds no login. The runner makes the login
 // offer, where someone can answer it. Axios and the browser stay mocked, so
@@ -46,7 +46,7 @@ it('offers a login before any question about the form, and stops when it is turn
   fake.fail('listAccounts', new LoginRequired());
   const { asked } = answerPrompts([false]);
 
-  await run(createForm, {});
+  await runLine(createForm);
 
   expect(asked).toEqual([QUESTION]);
   expect(fake.sent('createForm')).toEqual([]);
@@ -57,7 +57,7 @@ it('offers no login with --json, and prints the problem as JSON', async () => {
   fake.fail('listForms', new LoginRequired());
   const { asked } = answerPrompts([true]);
 
-  await run(listForms, { json: true });
+  await runLine(listForms, '--json');
 
   expect(asked).toEqual([]);
   expect(JSON.parse(output(console.log)).error.code).toBe('NOT_LOGGED_IN');
@@ -69,7 +69,7 @@ it('offers no login off a terminal, and says how to log in', async () => {
   fake.fail('listForms', new LoginRequired());
   const { asked } = answerPrompts([true]);
 
-  await run(listForms, {});
+  await runLine(listForms);
 
   expect(asked).toEqual([]);
   expect(fake.sent('listForms')).toHaveLength(1);
@@ -81,7 +81,7 @@ it('offers no login for whoami, since whether there is one is its answer', async
   fake.fail('listAccounts', new LoginRequired());
   const { asked } = answerPrompts([true]);
 
-  await run(whoami, {});
+  await runLine(whoami);
 
   expect(asked).toEqual([]);
   expect(fake.sent('listAccounts')).toHaveLength(1);
