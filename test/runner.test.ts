@@ -277,6 +277,22 @@ describe("a command's first request", () => {
     expect(process.exitCode).toBe(4);
   });
 
+  it('leaves what every object has, such as valueOf, out of the first request', async () => {
+    const missing = new LoginRequired();
+    fake.fail('listProjects', missing);
+    const inspectThenList = runner.run<Mode>(async (_args, formspree) => {
+      formspree.valueOf();
+      const listed = await formspree.listProjects();
+      return { json: () => listed, text: () => {} };
+    });
+
+    await inspectThenList({});
+
+    expect(offer).toHaveBeenCalledExactlyOnceWith(missing, ENDPOINT);
+    expect(fake.sent('listProjects')).toHaveLength(2);
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it('makes the offer for a request the command could do without', async () => {
     fake.fail('getProject', new LoginRequired());
 

@@ -59,13 +59,14 @@ const firstRequest = (
       }
     };
 
-  // Every function on the port is an operation. A Proxy finds them on any
-  // adapter: the interface has no names at run time, and a class adapter
-  // keeps its methods on its prototype, out of Object.keys.
+  // Every function on the port is an operation, apart from what every
+  // object has, such as toString. A Proxy finds them on any adapter: the
+  // interface has no names at run time, and a class adapter keeps its
+  // methods on its prototype, out of Object.keys.
   return new Proxy(formspree, {
     get: (target, name, receiver) => {
       const value: unknown = Reflect.get(target, name, receiver);
-      return typeof value === 'function'
+      return typeof value === 'function' && !(name in Object.prototype)
         ? wrap((value as Operation).bind(target))
         : value;
     },
