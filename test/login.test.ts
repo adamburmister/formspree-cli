@@ -262,6 +262,17 @@ describe('the offer to log in', () => {
     expect(stored()?.access_token).toBe('fso_access_1');
   });
 
+  it('does not ask on a server the CLI has no client id for', async () => {
+    vi.unstubAllEnvs();
+    const { asked } = answerPrompts([true]);
+
+    await expect(
+      offer(new LoginRequired(), 'https://review.formspree.io'),
+    ).resolves.toBe(false);
+
+    expect(asked).toEqual([]);
+  });
+
   it('asks with the reason the request found', async () => {
     server.approve();
     const { asked } = answerPrompts([true]);

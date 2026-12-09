@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import {
   afterEach,
   beforeEach,
@@ -7,7 +6,6 @@ import {
   it,
   vi,
 } from 'vite-plus/test';
-import * as browser from '../../src/browser.ts';
 import type { Formspree } from '../../src/formspree.ts';
 import {
   InvalidKey,
@@ -17,19 +15,7 @@ import {
   RequestFailed,
 } from '../../src/formspree.ts';
 import { connect } from '../../src/formspree/http.ts';
-import { offer } from '../../src/login.ts';
-import { Failed } from '../../src/outcome.ts';
-import { sleep } from '../../src/util.ts';
-import { answerPrompts, setTTY, unsetTTY } from '../helpers/clack.ts';
-import {
-  deviceResponse,
-  oauthError,
-  output,
-  response,
-  tokenResponse,
-  useTempConfigDir,
-  post,
-} from '../helpers/oauth.ts';
+import { useTempConfigDir, post } from '../helpers/oauth.ts';
 import {
   ENDPOINT,
   answer,
@@ -41,15 +27,6 @@ import {
 import { problem } from '../helpers/formspree.ts';
 
 vi.mock('axios');
-vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
-vi.mock('../../src/browser.ts', () => ({
-  available: vi.fn(() => false),
-  open: vi.fn(),
-}));
-vi.mock('../../src/util.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/util.ts')>()),
-  sleep: vi.fn(),
-}));
 
 const project = { id: 'proj_2pn3r0jq7zz0t', name: 'Marketing site' };
 
@@ -59,8 +36,6 @@ beforeEach(() => {
   credentialsFile = useTempConfigDir();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.mocked(browser.available).mockReset().mockReturnValue(false);
-  vi.mocked(browser.open).mockReset().mockResolvedValue(true);
   process.exitCode = undefined;
 });
 
@@ -69,7 +44,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
   request.mockReset();
   post.mockReset();
-  unsetTTY();
   process.exitCode = undefined;
 });
 
@@ -391,181 +365,6 @@ describe('each operation', () => {
     await expect(connect({ key: 'fsk_revoked' }).listForms()).rejects.toThrow(
       InvalidKey,
     );
-  });
-});
-
-describe('the note about the server', () => {
-  const REVIEW = 'https://review.formspree.io';
-
-  beforeEach(() => {
-    vi.stubEnv('FORMSPREE_API_URL', REVIEW);
-    fs.writeFileSync(
-      credentialsFile,
-      JSON.stringify({
-        [REVIEW]: {
-          client_id: 'cli-client',
-          access_token: 'fso_access_0',
-          refresh_token: 'fso_refresh_0',
-          expires_at: Date.now() + 60 * 60 * 1000,
-          scope: 'projects:write',
-        },
-      }),
-    );
-    answer(200, { forms: [] });
-  });
-
-  it('goes to stderr once per command, however many requests it sends', async () => {
-    const formspree = connect({});
-
-    await formspree.listForms();
-    await formspree.listForms();
-
-    const notes = output(console.error)
-      .split('\n')
-      .filter((line) => line.includes('FORMSPREE_API_URL'));
-    expect(notes).toEqual([`Using ${REVIEW} (FORMSPREE_API_URL)`]);
-    expect(output(console.log)).toBe('');
-  });
-
-  it('is left out for formspree.io', async () => {
-    vi.unstubAllEnvs();
-    login(credentialsFile);
-
-    await connect({}).listForms();
-
-    expect(output(console.error)).not.toContain('FORMSPREE_API_URL');
-  });
-});
-
-describe('an operation that finds no login, in a terminal', () => {
-  const QUESTION = { kind: 'confirm', message: 'Not logged in. Log in now?' };
-  const listed = { projects: [project] };
-
-  const serveLogin = (token = () => tokenResponse()) => {
-    post.mockImplementation((url, body) => {
-      if (url.endsWith('/oauth/device')) return deviceResponse();
-      const grant = new URLSearchParams(body).get('grant_type');
-      return grant === 'refresh_token' ? oauthError('invalid_grant') : token();
-    });
-  };
-
-  beforeEach(() => {
-    vi.stubEnv('FORMSPREE_CLIENT_ID', 'cli-client');
-    setTTY(true);
-    vi.mocked(sleep).mockReset();
-    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    answer(200, listed);
-  });
-
-  it('offers to log in, then sends the request with the new login', async () => {
-    serveLogin();
-    const { asked } = answerPrompts([true]);
-
-    await expect(
-      connect({ offerLogin: offer }).listProjects(),
-    ).resolves.toEqual(listed);
-
-    expect(asked).toEqual([QUESTION]);
-    expect(requests()).toEqual([
-      { method: 'get', url: `${ENDPOINT}/api/v1/projects` },
-    ]);
-    expect(headers().Authorization).toBe('Bearer fso_access_1');
-  });
-
-  it('offers again for a login that has expired or was revoked', async () => {
-    login(credentialsFile);
-    request.mockImplementation((config) =>
-      config.headers.Authorization === 'Bearer fso_access_0'
-        ? response(401, problem(401, 'Token expired.'))
-        : response(200, listed),
-    );
-    serveLogin();
-    const { asked } = answerPrompts([true]);
-
-    await expect(
-      connect({ offerLogin: offer }).listProjects(),
-    ).resolves.toEqual(listed);
-
-    expect(asked).toEqual([
-      {
-        kind: 'confirm',
-        message: 'Your login has expired or was revoked. Log in now?',
-      },
-    ]);
-  });
-
-  it('asks on the first request, even one the command could do without', async () => {
-    serveLogin();
-    answer(200, { project });
-    const { asked } = answerPrompts([true]);
-
-    await expect(
-      optional(connect({ offerLogin: offer }).getProject(project.id)),
-    ).resolves.toEqual({ project });
-
-    expect(asked).toEqual([QUESTION]);
-  });
-
-  it('ends the command when the offer on a request it could do without is turned down', async () => {
-    serveLogin();
-    answerPrompts([false]);
-
-    await expect(
-      optional(connect({ offerLogin: offer }).getProject(project.id)),
-    ).rejects.toThrow(Failed);
-  });
-
-  it('asks on the first request only', async () => {
-    login(credentialsFile);
-    let sent = 0;
-    request.mockImplementation(() =>
-      sent++ === 0
-        ? response(200, listed)
-        : response(401, problem(401, 'Token revoked.')),
-    );
-    serveLogin();
-    const { asked } = answerPrompts([true]);
-    const formspree = connect({ offerLogin: offer });
-
-    await formspree.listProjects();
-    await expect(formspree.listProjects()).rejects.toThrow(LoginRequired);
-
-    expect(asked).toEqual([]);
-  });
-
-  describe('but does not offer', () => {
-    const notOffered = async (
-      formspree: Formspree,
-      error: new (...args: never[]) => Error = LoginRequired,
-    ) => {
-      serveLogin();
-      const { asked } = answerPrompts([true]);
-
-      await expect(formspree.listProjects()).rejects.toThrow(error);
-
-      expect(asked).toEqual([]);
-      expect(post).not.toHaveBeenCalled();
-    };
-
-    it('on a server the CLI has no client id for', async () => {
-      vi.unstubAllEnvs();
-      vi.stubEnv('FORMSPREE_API_URL', 'https://review.formspree.io');
-
-      await notOffered(connect({ offerLogin: offer }));
-    });
-
-    it('for an API key the server rejects', async () => {
-      answer(401, problem(401, 'This API key was revoked.'));
-
-      await notOffered(
-        connect({ key: 'fsk_revoked', offerLogin: offer }),
-        InvalidKey,
-      );
-    });
-
-    it('when the runner gives it no offer', async () => {
-      await notOffered(connect({}));
-    });
   });
 });
 

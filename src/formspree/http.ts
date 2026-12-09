@@ -28,18 +28,8 @@ type ApiResponse<T = unknown> = Pick<
   'status' | 'data' | 'headers'
 >;
 
-/**
- * Offers a login to a request that found none. Resolves with true once
- * there is a login to send the request again with.
- */
-export type LoginOffer = (
-  error: LoginRequired,
-  endpoint: string,
-) => Promise<boolean>;
-
 export interface ConnectOptions {
   key?: string | undefined;
-  offerLogin?: LoginOffer | undefined;
 }
 
 const segment = (id: string): string => encodeURIComponent(id);
@@ -93,53 +83,37 @@ const withKey = async <T>(
   return response;
 };
 
-export const connect = ({
-  key,
-  offerLogin,
-}: ConnectOptions = {}): Formspree => {
-  let first = true;
+/**
+ * Sends an API request with the run's credential: none for an anonymous
+ * request, else the API key, else the stored login. Rejects with
+ * RequestFailed when no answer comes back.
+ */
+const sendWithCredential = async <T>(
+  request: ApiRequest,
+  { key, anonymous }: { key: string | undefined; anonymous: boolean },
+): Promise<ApiResponse<T>> => {
+  const endpoint = endpoints.current();
+  const bearer = credentials.apiKey(key);
+  try {
+    if (anonymous) return await transport<T>(endpoint, null, request);
+    if (bearer) return await withKey<T>(endpoint, request, bearer);
+    return await login.authorized(endpoint, (token) =>
+      transport<T>(endpoint, token, request),
+    );
+  } catch (error) {
+    if (error instanceof LoginRequired || error instanceof InvalidKey) {
+      throw error;
+    }
+    throw new RequestFailed(endpoint, error);
+  }
+};
 
+export const connect = ({ key }: ConnectOptions = {}): Formspree => {
   const send = async <T>(
     request: ApiRequest,
     { anonymous = false }: { anonymous?: boolean } = {},
   ): Promise<ApiResponse<T>> => {
-    const endpoint = endpoints.current();
-    // Only a command's first request offers a login. It is the one that
-    // finds there is none, and nothing is on the screen yet for the
-    // question to break into, such as a spinner.
-    const offer = first ? offerLogin : undefined;
-    // On stderr: a data command's stdout is its output.
-    if (first) endpoints.notice(endpoint, console.error);
-    first = false;
-
-    const attempt = async (): Promise<ApiResponse<T>> => {
-      const bearer = credentials.apiKey(key);
-      try {
-        if (anonymous) return await transport<T>(endpoint, null, request);
-        if (bearer) return await withKey<T>(endpoint, request, bearer);
-        return await login.authorized(endpoint, (token) =>
-          transport<T>(endpoint, token, request),
-        );
-      } catch (error) {
-        if (error instanceof LoginRequired || error instanceof InvalidKey) {
-          throw error;
-        }
-        throw new RequestFailed(endpoint, error);
-      }
-    };
-
-    let response: ApiResponse<T>;
-    try {
-      response = await attempt();
-    } catch (error) {
-      const loggedIn =
-        offer &&
-        error instanceof LoginRequired &&
-        (await offer(error, endpoint));
-      if (!loggedIn) throw error;
-      response = await attempt();
-    }
-
+    const response = await sendWithCredential<T>(request, { key, anonymous });
     if (response.status >= 200 && response.status < 300) return response;
     throw new Refused(response.status, response.data);
   };
