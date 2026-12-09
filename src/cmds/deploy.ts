@@ -33,6 +33,11 @@ const SENSITIVE_KEYS = new Set([
 ]);
 const ENV_REFERENCE = /^\$([A-Za-z0-9_]+)$/;
 
+// Where --env-allow is read from when the flag is not given.
+const ENV_ALLOW_VARIABLE = 'FORMSPREE_DEPLOY_ENV_ALLOW';
+// A pattern of --env-allow: an exact name, or a prefix and a `*`.
+const ALLOW_PATTERN = /^[A-Za-z0-9_]*\*$|^[A-Za-z0-9_]+$/;
+
 const builder = (yargs: Argv) =>
   yargs
     .option('config', {
@@ -56,6 +61,11 @@ const builder = (yargs: Argv) =>
       default: false,
       describe:
         'Skip verifying that secrets reference environment variables and force the deployment via the API',
+    })
+    .option('env-allow', {
+      type: 'string',
+      array: true,
+      describe: `Only let $NAME in the configuration read these environment variables: exact names, or prefixes that end in *, separated by commas. Defaults to ${ENV_ALLOW_VARIABLE}. Without either, any variable can be read`,
     })
     .option('file', {
       type: 'string',
@@ -157,8 +167,66 @@ const withSecrets = (raw: string): unknown => {
   return parse(replaced);
 };
 
+/** Which variables `$NAME` can read, and where that list came from. */
+interface AllowList {
+  patterns: readonly string[];
+  source: string;
+}
+
+/**
+ * The patterns of --env-allow, or of FORMSPREE_DEPLOY_ENV_ALLOW without
+ * the flag. Undefined when neither is set: then any variable can be read.
+ */
+const allowList = (args: DeployArgs): AllowList | undefined => {
+  const fromVariable = process.env[ENV_ALLOW_VARIABLE];
+  const given = args.envAllow ?? (fromVariable ? [fromVariable] : undefined);
+  if (!given) return undefined;
+  const source = args.envAllow ? '--env-allow' : ENV_ALLOW_VARIABLE;
+
+  const patterns = given
+    .flatMap((value) => value.split(','))
+    .map((p) => p.trim());
+  const invalid = patterns.filter((pattern) => !ALLOW_PATTERN.test(pattern));
+  if (patterns.length && !invalid.length) return { patterns, source };
+
+  throw new Failed({
+    code: 'INVALID_USAGE',
+    message: `${source} takes names of environment variables, or prefixes that end in *, separated by commas`,
+    extra: { patterns: invalid },
+    details: invalid.map((pattern) => `Not valid: ${JSON.stringify(pattern)}`),
+  });
+};
+
+/** Fails if the configuration names a variable that the list leaves out. */
+const checkAllowed = (raw: string, { patterns, source }: AllowList): void => {
+  const allows = (name: string): boolean =>
+    patterns.some((pattern) =>
+      pattern.endsWith('*')
+        ? name.startsWith(pattern.slice(0, -1))
+        : name === pattern,
+    );
+  const names = [...raw.matchAll(/\$([A-Za-z0-9_]+)/g)].map(
+    ([, name]) => name!,
+  );
+  const refused = [...new Set(names)].filter((name) => !allows(name));
+  if (!refused.length) return;
+
+  throw new Failed({
+    code: 'ENV_NOT_ALLOWED',
+    message: `The configuration references environment variables that ${source} does not allow: ${refused.join(', ')}`,
+    next: [
+      {
+        step: 'allow_env',
+        detail: `Use only the variables that ${source} allows, or add these to it.`,
+      },
+    ],
+    extra: { variables: refused, allowed: patterns },
+  });
+};
+
 /** The configuration to deploy, checked, with its secrets filled in. */
 const readConfig = (args: DeployArgs): unknown => {
+  const allowed = allowList(args);
   const raw = args.config || deployment.getRawConfig(args);
   if (!raw) {
     throw new Failed({
@@ -175,6 +243,7 @@ const readConfig = (args: DeployArgs): unknown => {
   }
   const parsed = parse(raw);
   if (!args.force) checkSecrets(parsed);
+  if (allowed) checkAllowed(raw, allowed);
   return withSecrets(raw);
 };
 
@@ -263,6 +332,10 @@ export const command: Command<typeof builder> = {
     [
       '$0 deploy -k <deploy-key>',
       'Deploys the formspree.json in this directory',
+    ],
+    [
+      "$0 deploy --env-allow 'FORMSPREE_*'",
+      'Lets the configuration read only variables whose names start with FORMSPREE_',
     ],
     [
       '$0 deploy --json',
