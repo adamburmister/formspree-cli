@@ -37,6 +37,13 @@ const ENV_REFERENCE = /^\$([A-Za-z0-9_]+)$/;
 const ENV_ALLOW_VARIABLE = 'FORMSPREE_DEPLOY_ENV_ALLOW';
 // A pattern of --env-allow: an exact name, or a prefix and a `*`.
 const ALLOW_PATTERN = /^[A-Za-z0-9_]*\*$|^[A-Za-z0-9_]+$/;
+// The CLI's own credentials and settings. A prefix such as FORMSPREE_*
+// never allows them: --env-allow must name each one exactly.
+const CLI_VARIABLES: ReadonlySet<string> = new Set([
+  'FORMSPREE_DEPLOY_KEY',
+  'FORMSPREE_API_KEY',
+  ENV_ALLOW_VARIABLE,
+]);
 
 const builder = (yargs: Argv) =>
   yargs
@@ -65,7 +72,7 @@ const builder = (yargs: Argv) =>
     .option('env-allow', {
       type: 'string',
       array: true,
-      describe: `Only let $NAME in the configuration read these environment variables: exact names, or prefixes that end in *, separated by commas. Defaults to ${ENV_ALLOW_VARIABLE}. Without either, any variable can be read`,
+      describe: `Only let $NAME in the configuration read these environment variables: exact names, or prefixes that end in *, separated by commas. A prefix never allows FORMSPREE_DEPLOY_KEY, FORMSPREE_API_KEY, or ${ENV_ALLOW_VARIABLE}: name them exactly. Defaults to ${ENV_ALLOW_VARIABLE}. Without either, any variable can be read`,
     })
     .option('file', {
       type: 'string',
@@ -204,7 +211,7 @@ const checkAllowed = (raw: string, { patterns, source }: AllowList): void => {
   const allows = (name: string): boolean =>
     patterns.some((pattern) =>
       pattern.endsWith('*')
-        ? name.startsWith(pattern.slice(0, -1))
+        ? !CLI_VARIABLES.has(name) && name.startsWith(pattern.slice(0, -1))
         : name === pattern,
     );
   const names = [...raw.matchAll(/\$([A-Za-z0-9_]+)/g)].map(

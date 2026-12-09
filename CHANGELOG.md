@@ -24,7 +24,7 @@
 - Logging in opens the link in your browser as well as printing it. `login --no-browser` only prints it.
 - Refuse an option or command that the CLI does not know, instead of ignoring it.
 - Add `--json` to `whoami`, `logout`, `init`, `deploy`, and `forms add`.
-- Add `deploy --env-allow`, or `FORMSPREE_DEPLOY_ENV_ALLOW`, to limit which environment variables a `$NAME` in `formspree.json` can read. It takes exact names, or prefixes that end in `*`, for example `--env-allow 'FORMSPREE_*'`. A `$NAME` that the list does not allow stops the deploy before any request, with the error `ENV_NOT_ALLOWED` and exit code 1. Without the flag or the variable, any variable can be read, as before.
+- Add `deploy --env-allow`, or `FORMSPREE_DEPLOY_ENV_ALLOW`, to limit which environment variables a `$NAME` in `formspree.json` can read. It takes exact names, or prefixes that end in `*`, for example `--env-allow 'FORMSPREE_*'`. A prefix never allows the CLI's own `FORMSPREE_DEPLOY_KEY`, `FORMSPREE_API_KEY`, or `FORMSPREE_DEPLOY_ENV_ALLOW`: to read one, name it exactly. A `$NAME` that the list does not allow stops the deploy before any request, with the error `ENV_NOT_ALLOWED` and exit code 1. Without the flag or the variable, any variable can be read, as before.
 - With `--json`, every failure prints JSON on stdout. The JSON is the API's error unchanged, or the CLI's own error in the same shape, with a stable `error.code` and the next steps to take.
 - Exit with 2 for a command line that is not valid, 3 for not found, and 4 for a missing or refused login or key. Other failures still exit with 1.
 - `forms add` exits with 1 when the key already exists. It used to print the error and exit with 0.
