@@ -155,14 +155,15 @@ export class RequestFailed extends Error {
 }
 
 /**
- * Thrown in place of a request whose path would hold an empty id, as from
- * a script's unset variable. The path without the id is another route: the
- * one for the whole list.
+ * Thrown in place of a request whose path would not hold its id: an empty
+ * id, as from a script's unset variable, or "." or "..", which a URL reads
+ * as a folder. Such a path is another route: the one for the whole list,
+ * or the API's root.
  */
-export class EmptyId extends Error {
-  constructor(noun: string) {
-    super(`The ${noun} id is empty`);
-    this.name = 'EmptyId';
+export class InvalidId extends Error {
+  constructor(noun: string, id: string | undefined) {
+    super(id ? `"${id}" is not a ${noun} id` : `The ${noun} id is empty`);
+    this.name = 'InvalidId';
   }
 }
 
