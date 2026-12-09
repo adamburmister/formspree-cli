@@ -2,6 +2,8 @@
 
 The command line interface for [Formspree](https://formspree.io).
 
+If you are new to the CLI, start with the [user guide](docs/user-guide.md). It explains each command with examples.
+
 ## Installation
 
 The CLI needs Node 22.18 or later in the Node 22 line, or Node 24.2 or later. Run this command to install the CLI:
@@ -58,7 +60,7 @@ formspree forms update <form-id> --webhook https://example.com/hook
 formspree forms delete <form-id>
 ```
 
-A form has two IDs. The CLI shows the form ID, for example `form_2pn3z4prqzza1`. The endpoint of the form uses the hashid, for example `xyzabcde` in `https://formspree.io/f/xyzabcde`. The endpoint is the URL that receives the submissions. Use the hashid in the code of your site. Every command that takes a form accepts either ID.
+A form has two IDs. The CLI shows the form ID, for example `form_2pn3z4prqzza1`. The endpoint of the form uses the HashID, for example `xyzabcde` in `https://formspree.io/f/xyzabcde`. The endpoint is the URL that receives the submissions. Use the HashID in the code of your site. Every command that takes a form accepts either ID.
 
 ### Creating projects and forms
 
