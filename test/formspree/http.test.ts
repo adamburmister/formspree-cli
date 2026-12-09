@@ -6,7 +6,6 @@ import {
   it,
   vi,
 } from 'vite-plus/test';
-import type { Formspree } from '../../src/formspree.ts';
 import {
   InvalidKey,
   LoginRequired,
@@ -48,178 +47,47 @@ afterEach(() => {
 });
 
 describe('each operation', () => {
-  type Case = [
-    name: string,
-    send: (formspree: Formspree) => Promise<unknown>,
-    sent: Record<string, unknown>,
-  ];
-
-  const since = new Date('2026-12-01T00:00:00Z');
-  const until = new Date('2026-12-08T00:00:00Z');
-
-  const cases: Case[] = [
-    [
-      'listAccounts',
-      (f) => f.listAccounts(),
-      { method: 'get', url: '/api/v1/accounts' },
-    ],
-    [
-      'listProjects',
-      (f) => f.listProjects(),
-      { method: 'get', url: '/api/v1/projects' },
-    ],
-    [
-      'listProjects in an account',
-      (f) => f.listProjects({ account: 'acct_1' }),
-      {
-        method: 'get',
-        url: '/api/v1/projects',
-        params: { account_id: 'acct_1' },
-      },
-    ],
-    [
-      'getProject',
-      (f) => f.getProject('proj_1'),
-      { method: 'get', url: '/api/v1/projects/proj_1' },
-    ],
-    [
-      'createProject',
-      (f) => f.createProject({ name: 'Docs' }),
-      { method: 'post', url: '/api/v1/projects', data: { name: 'Docs' } },
-    ],
-    [
-      'updateProject',
-      (f) => f.updateProject('proj_1', { name: 'Docs' }),
-      {
-        method: 'patch',
-        url: '/api/v1/projects/proj_1',
-        data: { name: 'Docs' },
-      },
-    ],
-    [
-      'deleteProject',
-      (f) => f.deleteProject('proj_1'),
-      { method: 'delete', url: '/api/v1/projects/proj_1' },
-    ],
-    [
-      'listForms',
-      (f) => f.listForms(),
-      { method: 'get', url: '/api/v1/forms' },
-    ],
-    [
-      'listForms in a project',
-      (f) => f.listForms({ project: 'proj_1' }),
-      { method: 'get', url: '/api/v1/forms', params: { project_id: 'proj_1' } },
-    ],
-    [
-      'getForm',
-      (f) => f.getForm('form_1'),
-      { method: 'get', url: '/api/v1/forms/form_1' },
-    ],
-    [
-      'createForm',
-      (f) => f.createForm({ name: 'Contact', project_id: 'proj_1' }),
-      {
-        method: 'post',
-        url: '/api/v1/forms',
-        data: { name: 'Contact', project_id: 'proj_1' },
-      },
-    ],
-    [
-      'updateForm',
-      (f) => f.updateForm('form_1', { name: 'Contact' }),
-      {
-        method: 'patch',
-        url: '/api/v1/forms/form_1',
-        data: { name: 'Contact' },
-      },
-    ],
-    [
-      'deleteForm',
-      (f) => f.deleteForm('form_1'),
-      { method: 'delete', url: '/api/v1/forms/form_1' },
-    ],
-    [
-      'validateSubmission',
-      (f) => f.validateSubmission('xyzabcde', { email: 'ada@example.com' }),
-      {
-        method: 'post',
-        url: '/api/v1/forms/xyzabcde/validate',
-        data: { email: 'ada@example.com' },
-      },
-    ],
-    [
-      'listSubmissions',
-      (f) => f.listSubmissions({ form: 'form_1', limit: 20, content: true }),
-      {
-        method: 'get',
-        url: '/api/v1/submissions',
-        params: { form_id: 'form_1', limit: '20' },
-      },
-    ],
-    [
-      'listSubmissions, a later page without content, in a date window',
-      (f) =>
-        f.listSubmissions({
-          form: 'form_1',
-          limit: 5,
-          cursor: 'c2',
-          content: false,
-          after: since,
-          before: until,
-        }),
-      {
-        method: 'get',
-        url: '/api/v1/submissions',
-        params: {
-          form_id: 'form_1',
-          limit: '5',
-          cursor: 'c2',
-          exclude: 'content',
-          created_after: '2026-12-01T00:00:00.000Z',
-          created_before: '2026-12-08T00:00:00.000Z',
-        },
-      },
-    ],
-    [
-      'getSubmission',
-      (f) => f.getSubmission('sub_1'),
-      { method: 'get', url: '/api/v1/submissions/sub_1' },
-    ],
-    [
-      'deleteSubmission',
-      (f) => f.deleteSubmission('sub_1'),
-      { method: 'delete', url: '/api/v1/submissions/sub_1' },
-    ],
-    [
-      'exportSubmissions',
-      (f) => f.exportSubmissions({ form: 'form_1', format: 'csv' }),
-      {
-        method: 'post',
-        url: '/api/v1/exports',
-        data: { form_id: 'form_1', format: 'csv' },
-      },
-    ],
-    [
-      'getExport',
-      (f) => f.getExport('exp_1'),
-      { method: 'get', url: '/api/v1/exports/exp_1' },
-    ],
-  ];
-
-  it('has a route case for every operation', () => {
-    const covered = new Set(cases.map(([name]) => name.split(/[ ,]/)[0]));
-
-    expect(covered).toEqual(new Set(Object.keys(connect({}))));
-  });
-
-  it.each(cases)('%s sends its route', async (_, send, sent) => {
+  // test/formspree/routes.test.ts says what each operation's request is.
+  // These say how a request is sent.
+  it('sends a query as text, to the path under the endpoint', async () => {
     login(credentialsFile);
     answer(200, {});
 
-    await send(connect({}));
+    await connect({}).listSubmissions({
+      form: 'form_1',
+      limit: 5,
+      content: false,
+    });
 
-    expect(requests()).toEqual([{ ...sent, url: `${ENDPOINT}${sent.url}` }]);
+    expect(requests()).toEqual([
+      {
+        method: 'get',
+        url: `${ENDPOINT}/api/v1/submissions`,
+        params: { form_id: 'form_1', limit: '5', exclude: 'content' },
+      },
+    ]);
+  });
+
+  it('sends a body as it is, with no query', async () => {
+    login(credentialsFile);
+    answer(200, {});
+
+    await connect({}).updateProject('proj_1', { name: 'Docs' });
+
+    expect(requests()).toEqual([
+      {
+        method: 'patch',
+        url: `${ENDPOINT}/api/v1/projects/proj_1`,
+        data: { name: 'Docs' },
+      },
+    ]);
+  });
+
+  it('resolves with nothing for an answer with no content', async () => {
+    login(credentialsFile);
+    answer(204, '');
+
+    await expect(connect({}).deleteForm('form_1')).resolves.toBeUndefined();
   });
 
   it('resolves with the API body as it came', async () => {

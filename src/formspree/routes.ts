@@ -99,11 +99,7 @@ export interface Request {
   idempotent: boolean;
 }
 
-/** The request that the operation `name` makes of its arguments. */
-export const request = <K extends Name>(
-  name: K,
-  ...args: Parameters<Formspree[K]>
-): Request => {
+const build = (name: Name, args: unknown[]): Request => {
   const operation: Operation = operations[name];
   const row = rows[name] as (...args: unknown[]) => AnyParts;
   const { path = {}, query = {}, body, headers } = row(...args);
@@ -125,3 +121,21 @@ export const request = <K extends Name>(
     idempotent: operation.idempotent === true,
   };
 };
+
+/** The request that the operation `name` makes of its arguments. */
+export const request = <K extends Name>(
+  name: K,
+  ...args: Parameters<Formspree[K]>
+): Request => build(name, args);
+
+/**
+ * The port, with each operation answered by `send` from its request. An
+ * adapter that only sends requests is this and its `send`.
+ */
+export const port = (send: (request: Request) => unknown): Formspree =>
+  Object.fromEntries(
+    (Object.keys(rows) as Name[]).map((name) => [
+      name,
+      (...args: unknown[]) => send(build(name, args)),
+    ]),
+  ) as unknown as Formspree;
