@@ -43,13 +43,3 @@ export const runLine = async <T>(
     })
     .parseAsync(argv);
 };
-
-/**
- * Calls a command's handler with only the arguments a test gives, with no
- * builder to fill in the rest. Only for the tests that runLine can't serve
- * yet: the delete commands, which are changing, and the login offer.
- */
-export const run = <A>(
-  command: { handler: (args: A) => void | Promise<void> },
-  args: Partial<A> = {},
-): void | Promise<void> => command.handler(args as A);
