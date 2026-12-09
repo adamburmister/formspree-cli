@@ -5,6 +5,7 @@ import * as agent from './agent.ts';
 import { body, EXIT, exit, exitFor, exitForStatus } from './failure.ts';
 import type { Failure } from './failure.ts';
 import {
+  EmptyId,
   InvalidKey,
   LoginRequired,
   Refused,
@@ -247,6 +248,9 @@ const ending = (mode: Mode, error: unknown): Result | undefined => {
     return credentialRefused(error);
   }
   if (error instanceof RequestFailed) return failure(requestFailed(error));
+  if (error instanceof EmptyId) {
+    return failure({ code: 'INVALID_INPUT', message: error.message });
+  }
   return undefined;
 };
 

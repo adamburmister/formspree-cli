@@ -154,6 +154,18 @@ export class RequestFailed extends Error {
   }
 }
 
+/**
+ * Thrown in place of a request whose path would hold an empty id, as from
+ * a script's unset variable. The path without the id is another route: the
+ * one for the whole list.
+ */
+export class EmptyId extends Error {
+  constructor(noun: string) {
+    super(`The ${noun} id is empty`);
+    this.name = 'EmptyId';
+  }
+}
+
 export type Failed = Refused | RequestFailed | LoginRequired | InvalidKey;
 
 export const failed = (error: unknown): error is Failed =>
