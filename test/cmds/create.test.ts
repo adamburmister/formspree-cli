@@ -177,6 +177,7 @@ describe.each(kinds)('$noun create', (kind) => {
     expect(framed[0]).toMatchObject({ kind: 'note', guide: false });
     const logged = vi.mocked(console.log).mock.calls;
     const title = logged.findIndex(([line]) => String(line).includes(created));
+    expect(title).not.toBe(-1);
     expect(logged.slice(title + 2, title + 3)).toEqual([['']]);
     expect(output(console.log)).not.toContain('Nothing new was created');
     expect(process.exitCode).toBeUndefined();
