@@ -24,6 +24,7 @@ interface Operation {
   operationId?: string;
   security?: unknown[];
   parameters?: { name: string; in: string }[];
+  responses?: Record<string, { content?: object }>;
 }
 
 interface Document {
@@ -53,6 +54,12 @@ const operations = ({ servers, paths }: Document): string => {
             parameter.in === 'header' && parameter.name === 'Idempotency-Key',
         );
         if (idempotent) facts.push('idempotent: true');
+        const answers = Object.entries(operation.responses ?? {}).filter(
+          ([status]) => status.startsWith('2'),
+        );
+        if (answers.length && answers.every(([, answer]) => !answer.content)) {
+          facts.push('empty: true');
+        }
         return [{ id: operation.operationId, facts: facts.join(', ') }];
       }),
     )
@@ -78,6 +85,8 @@ export interface Operation<Path extends string = string> {
   anonymous?: true;
   /** It takes an Idempotency-Key, and says when its answer is a replay. */
   idempotent?: true;
+  /** Its answer has no body. */
+  empty?: true;
 }
 
 /** What each operation's request is made of, by its operationId. */

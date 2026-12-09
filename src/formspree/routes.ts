@@ -97,6 +97,8 @@ export interface Request {
   anonymous: boolean;
   /** Its answer says whether it repeats an earlier request. */
   idempotent: boolean;
+  /** Its answer has no body. */
+  empty: boolean;
 }
 
 const build = (name: Name, args: unknown[]): Request => {
@@ -119,6 +121,7 @@ const build = (name: Name, args: unknown[]): Request => {
     ...(headers ? { headers } : {}),
     anonymous: operation.anonymous === true,
     idempotent: operation.idempotent === true,
+    empty: operation.empty === true,
   };
 };
 

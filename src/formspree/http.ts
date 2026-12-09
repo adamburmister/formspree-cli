@@ -82,8 +82,8 @@ export const connect = ({ key }: ConnectOptions = {}): Formspree => {
     if (response.status < 200 || response.status >= 300) {
       throw new Refused(response.status, response.data);
     }
-    // No Content: a delete's answer.
-    if (response.status === 204) return undefined;
+    // Whatever came with it: a proxy can put a body on a delete's answer.
+    if (request.empty) return undefined;
     return request.idempotent
       ? { body: response.data, replayed: replayed(response) }
       : response.data;

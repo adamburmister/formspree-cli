@@ -41,6 +41,8 @@ export interface Operation<Path extends string = string> {
   anonymous?: true;
   /** It takes an Idempotency-Key, and says when its answer is a replay. */
   idempotent?: true;
+  /** Its answer has no body. */
+  empty?: true;
 }
 
 /** What each operation's request is made of, by its operationId. */
@@ -78,10 +80,10 @@ export const operations = {
   createForm: { method: 'post', path: '/forms', idempotent: true },
   createProject: { method: 'post', path: '/projects', idempotent: true },
   createTemplate: { method: 'post', path: '/projects/{project_id}/templates', idempotent: true },
-  deleteForm: { method: 'delete', path: '/forms/{form_id}' },
-  deleteProject: { method: 'delete', path: '/projects/{project_id}' },
-  deleteSubmission: { method: 'delete', path: '/submissions/{submission_id}' },
-  deleteTemplate: { method: 'delete', path: '/projects/{project_id}/templates/{template_id}' },
+  deleteForm: { method: 'delete', path: '/forms/{form_id}', empty: true },
+  deleteProject: { method: 'delete', path: '/projects/{project_id}', empty: true },
+  deleteSubmission: { method: 'delete', path: '/submissions/{submission_id}', empty: true },
+  deleteTemplate: { method: 'delete', path: '/projects/{project_id}/templates/{template_id}', empty: true },
   exportSubmissions: { method: 'post', path: '/exports', idempotent: true },
   getAccount: { method: 'get', path: '/account' },
   getAccountById: { method: 'get', path: '/accounts/{account_id}' },

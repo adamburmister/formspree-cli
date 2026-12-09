@@ -12,6 +12,7 @@ describe('a route', () => {
       path: '/api/v1/accounts',
       anonymous: false,
       idempotent: false,
+      empty: false,
     });
   });
 
@@ -41,6 +42,17 @@ describe('a route', () => {
       body: { email: 'a@b.c' },
       anonymous: true,
       idempotent: false,
+      empty: false,
+    });
+  });
+
+  it('says which answer has no body', () => {
+    expect(request('deleteForm', 'form_1')).toEqual({
+      method: 'delete',
+      path: '/api/v1/forms/form_1',
+      anonymous: false,
+      idempotent: false,
+      empty: true,
     });
   });
 });
@@ -123,6 +135,7 @@ describe('the requests that can be repeated', () => {
       body: { form_id: 'form_1', format: 'csv' },
       anonymous: false,
       idempotent: true,
+      empty: false,
     });
   });
 

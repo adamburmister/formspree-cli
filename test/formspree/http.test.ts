@@ -83,9 +83,12 @@ describe('each operation', () => {
     ]);
   });
 
-  it('resolves with nothing for an answer with no content', async () => {
+  it.each([
+    ['no content', 204, ''],
+    ['a body that the API document does not give it', 200, { ok: true }],
+  ])('resolves a delete with nothing, after %s', async (_, status, body) => {
     login(credentialsFile);
-    answer(204, '');
+    answer(status, body);
 
     await expect(connect({}).deleteForm('form_1')).resolves.toBeUndefined();
   });
