@@ -21,23 +21,20 @@ const ATTEMPTS = 15;
 const PAUSE = 2000;
 
 const builder = (yargs: Argv) =>
-  runner
-    .options(yargs)
-    .positional('project', {
-      type: 'string',
-      describe:
-        "The project's id. Leave it out in a terminal to pick from a list",
-    })
-    .option('forms', {
-      type: 'boolean',
-      describe:
-        "With --yes, delete the project's forms and their submissions too. A project that has forms can't be deleted otherwise",
-    })
-    .option('yes', {
-      alias: 'y',
-      type: 'boolean',
-      describe: 'Delete without asking first',
-    });
+  deletion.yesOption(
+    runner
+      .options(yargs)
+      .positional('project', {
+        type: 'string',
+        describe:
+          "The project's id. Leave it out in a terminal to pick from a list",
+      })
+      .option('forms', {
+        type: 'boolean',
+        describe:
+          "With --yes, delete the project's forms and their submissions too. A project that has forms can't be deleted otherwise",
+      }),
+  );
 
 type DeleteArgs = Args<typeof builder>;
 
