@@ -1,0 +1,3 @@
+# test/spec.test.ts compares these with what the generator writes, byte
+# for byte, and the generator writes LF.
+src/formspree/spec/** text eol=lf
