@@ -81,7 +81,7 @@ If you give an option that sets the contents of the form, for example `--email` 
 
 `forms create` prints these items:
 
-- The endpoint of the form.
+- The endpoint, the form ID, and the HashID of the form.
 - An HTML snippet to paste into your site.
 - A link to more code examples in the dashboard.
 - The steps that remain, for example to verify an email address or to connect an app.

@@ -288,7 +288,7 @@ If you give only a name or an option that sets where the form goes, the command 
 
 When the command finishes, it prints these items:
 
-- The endpoint of the form.
+- The endpoint, the form ID, and the HashID of the form.
 - An HTML snippet that you can paste into your website.
 - A link to more code examples in the dashboard.
 - The steps that remain, for example to verify an email address or to connect an app.
@@ -338,7 +338,7 @@ If an option and the file set the same value, the option wins.
 formspree forms get <form-id>
 ```
 
-The command shows the endpoint, the project, the field rules, and the actions of the form. Then it asks if you want to see the submissions. Add `--submissions` to see them without the question, or `--no-submissions` to skip the question.
+The command shows the endpoint, the form ID, the HashID, the project, the field rules, and the actions of the form. Then it asks if you want to see the submissions. Add `--submissions` to see them without the question, or `--no-submissions` to skip the question.
 
 ### Change a form
 
