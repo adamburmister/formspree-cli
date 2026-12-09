@@ -6,6 +6,12 @@ import type { Account, Credential } from './types.ts';
  * and the one project or form that an API key is limited to. The server
  * leaves it out for a partner or legacy OAuth token. Nothing is ruled out
  * then: the request itself finds what the token can do.
+ *
+ * The two checks below repeat the server's own, in `api_auth`. A create
+ * that they rule out is still sent, with nothing asked, so that the
+ * server's refusal is what the person reads. If the server ever allows
+ * what these rule out, that request creates one with default values.
+ * Keep them in step with the server.
  */
 type Access = Credential | undefined;
 

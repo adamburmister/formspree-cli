@@ -88,9 +88,14 @@ export interface Choices {
  * one.
  *
  * Resolves with null when the server would refuse the form whatever the
- * answers are: the credential can't create a form, or --project-name is
- * given with a key that is limited to one project, which the API takes
- * only by its id. Nothing is asked then, and the refusal says why.
+ * answers are. Nothing is asked then, and the refusal says why. That is
+ * when the credential can't create a form, and for a key that is limited
+ * to one project:
+ *
+ * - with --project-name, because the API takes that project only by its
+ *   id.
+ * - with --account, unless the project is seen to be in that account. The
+ *   form is not put in the key's project against --account.
  */
 export const choices = async (
   placement: Placement,
@@ -105,10 +110,22 @@ export const choices = async (
   const found = projectGiven(placement)
     ? null
     : await optional(formspree.listProjects());
-  return { accounts: listed, projects: found?.projects ?? [], credential };
+  const projects = found?.projects ?? [];
+  if (
+    credential?.project_id &&
+    placement.account !== undefined &&
+    !projects.some((project) => project.account_id === placement.account)
+  ) {
+    return null;
+  }
+
+  return { accounts: listed, projects, credential };
 };
 
 const DEFAULT_PROJECT_NAME = 'Default Project';
+
+/** What the project question shows of a project. */
+type Offered = Pick<Project, 'id' | 'name'>;
 
 /** Where a form can go, as the project question resolves. */
 type ProjectChoice =
@@ -128,7 +145,7 @@ type ProjectChoice =
  */
 const pickProject = (
   p: Prompts,
-  offered: readonly Project[],
+  offered: readonly Offered[],
   credential: Credential | undefined,
 ): Promise<ProjectChoice> => {
   const options: Option<ProjectChoice>[] = offered.map((project) => ({
@@ -180,16 +197,27 @@ export const ask = async (
   const answers: Placement = {};
 
   // With --account, only that account's projects are a choice.
-  const offered =
+  const listed =
     known.account === undefined
       ? known.projects
       : known.projects.filter(
           (project) => project.account_id === known.account,
         );
+  // A key that is limited to one project can put the form nowhere else.
+  // Without projects:read the project is not listed, and it is still the
+  // one choice, so the question shows it by its id.
+  const only = known.credential?.project_id;
+  const offered: readonly Offered[] =
+    only && !listed.length
+      ? [{ id: only, name: "This API key's project" }]
+      : listed;
 
   if (projectGiven(known)) {
     // The command line already said where the form goes.
-  } else if (offered.length) {
+  } else if (offered.length || !accounts.createsProjects(known.credential)) {
+    // With nothing listed and no way to make a project, the default
+    // project is the one choice. A name typed in its place would be
+    // refused unless a project has it.
     const picked = await pickProject(p, offered, known.credential);
 
     if (picked.kind === 'new') {
@@ -202,10 +230,6 @@ export const ask = async (
     } else if (picked.kind === 'existing') {
       answers.project = picked.id;
     }
-  } else if (known.credential?.project_id) {
-    // The key's one project is not listed: the key lacks projects:read,
-    // or --account names another account. The form can go nowhere else.
-    answers.project = known.credential.project_id;
   } else {
     // No defaultValue: naming the default project needs more access than
     // leaving it to the API.

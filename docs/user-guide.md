@@ -666,7 +666,7 @@ The CLI prints JSON when an AI coding agent runs it. Add `--no-json` to get plai
 | -------------------------------------------- | --------------------------------------------------------- |
 | `formspree login`                            | Logs in through your browser.                             |
 | `formspree logout`                           | Logs out and cancels the stored login.                    |
-| `formspree whoami`                           | Lists the accounts that you can use.                      |
+| `formspree whoami`                           | Lists the accounts that you can use, and your scopes.     |
 | `formspree projects list`                    | Lists your projects.                                      |
 | `formspree projects create [name]`           | Creates a project.                                        |
 | `formspree projects get <project>`           | Shows a project.                                          |
