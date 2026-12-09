@@ -631,6 +631,26 @@ describe('a login handed over to someone else to approve', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('finishes with --complete where the CLI has no client id, with the one the login started with', async () => {
+    process.env.FORMSPREE_API_URL = 'https://review.formspree.io';
+    serve({ polls: [() => tokenResponse()] });
+    await runLine(cmd, '--json');
+    delete process.env.FORMSPREE_CLIENT_ID;
+    vi.mocked(console.log).mockClear();
+
+    await runLine(cmd, '--complete --json');
+
+    expect(printed()).toMatchObject({
+      logged_in: true,
+      endpoint: 'https://review.formspree.io',
+    });
+    expect(tokenPolls()[0]?.params.client_id).toBe('cli-client');
+    expect(stored()['https://review.formspree.io'].access_token).toBe(
+      'fso_access_1',
+    );
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it('shows the wait on stderr with --json too', async () => {
     serve({ polls: [() => tokenResponse()] });
     await runLine(cmd, '--json');

@@ -131,7 +131,6 @@ const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
 
 const handler = outcome.run(async (args: LoginArgs) => {
   const endpoint = endpoints.current();
-  const clientId = oauth.clientIdFor(endpoint);
 
   if (args.key) {
     throw new Failed({
@@ -147,7 +146,14 @@ const handler = outcome.run(async (args: LoginArgs) => {
     });
   }
 
+  // --complete needs no client id: it uses the one the login started with.
+  if (args.complete) {
+    endpoints.notice(endpoint, outcome.progress(args));
+    return finish(args, endpoint);
+  }
+
   // No client id: a development endpoint without FORMSPREE_CLIENT_ID.
+  const clientId = oauth.clientIdFor(endpoint);
   if (!clientId) {
     throw new Failed({
       code: 'LOGIN_UNAVAILABLE',
@@ -162,8 +168,6 @@ const handler = outcome.run(async (args: LoginArgs) => {
   }
 
   endpoints.notice(endpoint, outcome.progress(args));
-
-  if (args.complete) return finish(args, endpoint);
 
   const scope = args.scope || oauth.DEFAULT_SCOPE;
   // An agent has no browser of its own, so with --json the login is
