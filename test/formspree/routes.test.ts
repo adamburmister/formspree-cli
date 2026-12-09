@@ -23,6 +23,18 @@ describe('a route', () => {
     );
   });
 
+  // The path without the id is another route: the one for the whole list.
+  it.each([
+    ['getProject', 'project', () => request('getProject', '')],
+    ['deleteProject', 'project', () => request('deleteProject', '')],
+    ['updateForm', 'form', () => request('updateForm', '', {})],
+    ['deleteForm', 'form', () => request('deleteForm', '')],
+    ['deleteSubmission', 'submission', () => request('deleteSubmission', '')],
+    ['getExport', 'export', () => request('getExport', '')],
+  ])('%s refuses an empty id', (_, noun, send) => {
+    expect(send).toThrow(`The ${noun} id is empty`);
+  });
+
   it('sends a body as the command gave it', () => {
     const body = { name: 'Contact', project_id: 'proj_1' };
 
