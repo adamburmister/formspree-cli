@@ -215,7 +215,8 @@ describe('forms get', () => {
       { operation: 'getForm', args: ['xyzabcde'] },
     ]);
     const shown = output(console.log);
-    expect(shown).toContain('Contact form (form_2pn3z4prqzza1)');
+    // The name is the heading. The id is in the rows, not beside it.
+    expect(shown).toMatch(/^ {2}Contact form$/m);
     expect(shown).toContain('https://formspree.io/f/xyzabcde');
     expect(shown).toContain('proj_2pn3r0jq7zz0t');
     expect(shown).toContain('email type email, required');
@@ -229,14 +230,16 @@ describe('forms get', () => {
   });
 
   // The form's id names it everywhere but a site's code, which needs the
-  // hashid. So both are shown, and either one finds the form.
-  it('takes the form id and shows the hashid beside it', async () => {
+  // hashid. So both are shown, the id first, and either one finds the form.
+  it('takes the form id and shows it on a row above the hashid', async () => {
     await runLine(get, 'form_2pn3z4prqzza1');
 
     expect(formspree.calls).toEqual([
       { operation: 'getForm', args: ['form_2pn3z4prqzza1'] },
     ]);
-    expect(output(console.log)).toMatch(/^ {2}Hashid {2,}xyzabcde$/m);
+    expect(output(console.log)).toMatch(
+      /^ {2}ID {2,}form_2pn3z4prqzza1\n {2}HashID {2,}xyzabcde$/m,
+    );
   });
 });
 
@@ -363,11 +366,11 @@ describe('forms create', () => {
 
     await runLine(create, ['Contact form', '--email', 'team@acme.example']);
 
-    const { id, url } = made();
+    const { id, hashid, url } = made();
     // One note says it was created, over its details, and what's left
     // is in a box. The HTML between them has nothing around it.
     expect(framed.map(({ kind, title }) => `${kind}: ${title}`)).toEqual([
-      `note: Form created: Contact form (${id})`,
+      'note: Form created: Contact form',
       'box: Next steps',
     ]);
     expect(framed.every((drawn) => !drawn.stderr)).toBe(true);
@@ -376,6 +379,10 @@ describe('forms create', () => {
     const [details, steps] = framed;
     expect(details?.message).toMatch(
       new RegExp(`^Submit to {2}${url.replaceAll('.', '\\.')}$`, 'm'),
+    );
+    // The id is on a row of its own, directly above the hashid.
+    expect(details?.message).toMatch(
+      new RegExp(`^ID {2,}${id}\\nHashID {2,}${hashid}$`, 'm'),
     );
     expect(details?.message).toContain(
       'email to team@acme.example · pending verification',
@@ -404,7 +411,8 @@ describe('forms create', () => {
     const { id, url } = made();
     expect(framed).toEqual([]);
     const shown = output(console.log).split('\n');
-    expect(shown[0]).toBe(`✔ Form created: Contact form (${id})`);
+    expect(shown[0]).toBe('✔ Form created: Contact form');
+    expect(output(console.log)).toMatch(new RegExp(`^ {2}ID {2,}${id}$`, 'm'));
     expect(shown).toContain('  Next steps:');
     expect(shown).toContain('  - Verify the notification address');
     expect(shown).toContain(`    ${VERIFY}`);
@@ -428,10 +436,9 @@ describe('forms create', () => {
       const { id } = made();
       expect(raw()).toContain(`${RED}${id}`);
       expect(log.banner()).toContain(`${RED}█`);
-      // Still the same words.
-      expect(output(console.log)).toContain(
-        `Form created: Contact form (${id})`,
-      );
+      // Still the same words: the id is on its own row, under the title.
+      expect(output(console.log)).toContain('Form created: Contact form\n');
+      expect(output(console.log)).toMatch(new RegExp(`^ID {2,}${id}$`, 'm'));
     });
 
     it('is left gray where the form is only listed', async () => {
@@ -440,6 +447,15 @@ describe('forms create', () => {
       await runLine(list);
 
       expect(output(console.log)).toContain('form_2pn3z4prqzza1');
+      expect(raw()).not.toContain(RED);
+    });
+
+    it('is not red where the form is only shown', async () => {
+      formspree.forms = [form];
+
+      await runLine(get, 'form_2pn3z4prqzza1');
+
+      expect(output(console.log)).toMatch(/^ {2}ID {2,}form_2pn3z4prqzza1$/m);
       expect(raw()).not.toContain(RED);
     });
   });
@@ -793,7 +809,7 @@ describe('forms create, showing how to use the form', () => {
     await runLine(create, ['Contact form']);
 
     expect(framed.map((drawn) => drawn.title)).toEqual([
-      `Form created: Contact form (${made().id})`,
+      'Form created: Contact form',
     ]);
   });
 
@@ -1024,7 +1040,7 @@ describe('forms create, asking', () => {
       project_id: 'proj_0000000000dcs',
     });
     expect(framed.map(({ kind, title }) => `${kind}: ${title}`)).toEqual([
-      `note: Form created: Contact form (${made().id})`,
+      'note: Form created: Contact form',
       'box: Next steps',
     ]);
     expect(outro).toHaveBeenCalledWith(
@@ -1376,9 +1392,9 @@ describe('forms update', () => {
       },
     ]);
     expect(formspree.forms[0]?.name).toBe('Renamed');
-    expect(output(console.log)).toContain(
-      'Form updated: Renamed (form_2pn3z4prqzza1)',
-    );
+    // The id is in the rows under the line, as `get` shows it.
+    expect(output(console.log)).toMatch(/^✔ Form updated: Renamed$/m);
+    expect(output(console.log)).toMatch(/^ {2}ID {2,}form_2pn3z4prqzza1$/m);
   });
 
   it('refuses to send a change that changes nothing', async () => {
