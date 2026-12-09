@@ -14,7 +14,7 @@ import type {
   Project,
 } from '../../src/types.ts';
 import { Refused } from '../../src/formspree.ts';
-import { run } from '../helpers/runner.ts';
+import { run, runLine } from '../helpers/runner.ts';
 import {
   fakeFormspree,
   notFound,
@@ -160,7 +160,7 @@ describe('forms list', () => {
     };
     formspree.forms = [form, loose];
 
-    await run(list, {});
+    await runLine(list);
 
     expect(formspree.calls).toEqual([{ operation: 'listForms', args: [{}] }]);
     expect(output(console.log)).toBe(
@@ -185,7 +185,7 @@ describe('forms list', () => {
     formspree.projects = [{ ...marketingProject, id: 'proj_000000000empt' }];
     formspree.forms = [form];
 
-    await run(list, { project: 'proj_000000000empt' });
+    await runLine(list, '--project proj_000000000empt');
 
     expect(formspree.calls).toEqual([
       { operation: 'listForms', args: [{ project: 'proj_000000000empt' }] },
@@ -197,7 +197,7 @@ describe('forms list', () => {
   it('prints the forms as the API sent them with --json', async () => {
     formspree.forms = [form];
 
-    await run(list, { json: true });
+    await runLine(list, '--json');
 
     expect(JSON.parse(output(console.log))).toEqual(
       formspree.answered('listForms'),
@@ -211,7 +211,7 @@ describe('forms get', () => {
   });
 
   it('shows the fields, captcha and each action with its status', async () => {
-    await run(get, { form: 'xyzabcde' });
+    await runLine(get, 'xyzabcde');
 
     expect(formspree.calls).toEqual([
       { operation: 'getForm', args: ['xyzabcde'] },
@@ -233,7 +233,7 @@ describe('forms get', () => {
   // The form's id names it everywhere but a site's code, which needs the
   // hashid. So both are shown, and either one finds the form.
   it('takes the form id and shows the hashid beside it', async () => {
-    await run(get, { form: 'form_2pn3z4prqzza1' });
+    await runLine(get, 'form_2pn3z4prqzza1');
 
     expect(formspree.calls).toEqual([
       { operation: 'getForm', args: ['form_2pn3z4prqzza1'] },
@@ -249,17 +249,26 @@ describe('forms create', () => {
   });
 
   it('builds the body from the flags', async () => {
-    await run(create, {
-      name: 'Contact form',
-      project: 'proj_2pn3r0jq7zz0t',
-      formKey: 'contact',
-      email: ['team@acme.example', 'sales@acme.example'],
-      webhook: 'https://hooks.example/formspree',
-      app: ['mailchimp'],
-      redirect: 'https://acme.example/thanks',
-      recaptcha: false,
-      idempotencyKey: 'deploy-42',
-    });
+    await runLine(create, [
+      'Contact form',
+      '--project',
+      'proj_2pn3r0jq7zz0t',
+      '--form-key',
+      'contact',
+      '--email',
+      'team@acme.example',
+      '--email',
+      'sales@acme.example',
+      '--webhook',
+      'https://hooks.example/formspree',
+      '--app',
+      'mailchimp',
+      '--redirect',
+      'https://acme.example/thanks',
+      '--no-recaptcha',
+      '--idempotency-key',
+      'deploy-42',
+    ]);
 
     expect(formspree.sent('createForm')).toEqual([
       [
@@ -293,12 +302,15 @@ describe('forms create', () => {
       { id: 'acct_7d3f9a2c8e1b4f6a0c55', name: 'Acme Agency', kind: 'team' },
     ];
 
-    await run(create, {
-      projectName: 'Marketing site',
-      account: 'acct_7d3f9a2c8e1b4f6a0c55',
-      email: ['team@acme.example'],
-      recaptcha: true,
-    });
+    await runLine(create, [
+      '--project-name',
+      'Marketing site',
+      '--account',
+      'acct_7d3f9a2c8e1b4f6a0c55',
+      '--email',
+      'team@acme.example',
+      '--recaptcha',
+    ]);
 
     expect(createdBody()).toEqual({
       captcha: { type: 'recaptcha' },
@@ -311,8 +323,8 @@ describe('forms create', () => {
   it('keeps the placement in a --from file, unless a flag says otherwise', async () => {
     const from = jsonFile({ name: 'Contact form', project: 'Docs' });
 
-    await run(create, { from });
-    await run(create, { from, projectName: 'Marketing site' });
+    await runLine(create, ['--from', from]);
+    await runLine(create, ['--from', from, '--project-name', 'Marketing site']);
 
     expect(formspree.sent('createForm').map(([body]) => body)).toEqual([
       { name: 'Contact form', project: 'Docs' },
@@ -321,9 +333,9 @@ describe('forms create', () => {
   });
 
   it('puts the form in the project with that name, made only if missing', async () => {
-    await run(create, { projectName: 'Marketing site' });
-    await run(create, { projectName: 'Landing pages' });
-    await run(create, { projectName: 'Landing pages' });
+    await runLine(create, ['--project-name', 'Marketing site']);
+    await runLine(create, ['--project-name', 'Landing pages']);
+    await runLine(create, ['--project-name', 'Landing pages']);
 
     const [first, second, third] = formspree.forms.map(
       (form) => form.project_id,
@@ -337,8 +349,8 @@ describe('forms create', () => {
   });
 
   it("puts a form that names no project in the account's Default Project", async () => {
-    await run(create, { name: 'Contact form' });
-    await run(create, { name: 'Newsletter' });
+    await runLine(create, ['Contact form']);
+    await runLine(create, 'Newsletter');
 
     const [first, second] = formspree.forms.map((form) => form.project_id);
     expect(second).toBe(first);
@@ -351,7 +363,7 @@ describe('forms create', () => {
   it('shows the endpoint and what is left to do', async () => {
     const { framed } = answerPrompts();
 
-    await run(create, { name: 'Contact form', email: ['team@acme.example'] });
+    await runLine(create, ['Contact form', '--email', 'team@acme.example']);
 
     const { id, url } = made();
     // One note says it was created, over its details, and what's left
@@ -387,7 +399,7 @@ describe('forms create', () => {
     vi.stubEnv('FORCE_COLOR', '0');
     const { framed } = answerPrompts();
 
-    await run(create, { name: 'Contact form' });
+    await runLine(create, ['Contact form']);
     vi.unstubAllEnvs();
 
     // Nothing is framed: no note, no box.
@@ -413,7 +425,7 @@ describe('forms create', () => {
     it('is printed in the Formspree red, as the banner is', async () => {
       answerPrompts();
 
-      await run(create, { name: 'Contact form' });
+      await runLine(create, ['Contact form']);
 
       const { id } = made();
       expect(raw()).toContain(`${RED}${id}`);
@@ -427,7 +439,7 @@ describe('forms create', () => {
     it('is left gray where the form is only listed', async () => {
       formspree.forms = [form];
 
-      await run(list, {});
+      await runLine(list);
 
       expect(output(console.log)).toContain('form_2pn3z4prqzza1');
       expect(raw()).not.toContain(RED);
@@ -450,12 +462,15 @@ describe('forms create', () => {
       ],
     });
 
-    await run(create, {
+    await runLine(create, [
+      'From the flag',
+      '--from',
       from,
-      name: 'From the flag',
-      email: ['flag@acme.example'],
-      app: ['mailchimp'],
-    });
+      '--email',
+      'flag@acme.example',
+      '--app',
+      'mailchimp',
+    ]);
 
     expect(createdBody()).toEqual({
       name: 'From the flag',
@@ -475,7 +490,10 @@ describe('forms create', () => {
   });
 
   it("says why the API refuses a --from file's field that a form doesn't have", async () => {
-    await run(create, { from: jsonFile({ name: 'Contact form', nmae: 'x' }) });
+    await runLine(create, [
+      '--from',
+      jsonFile({ name: 'Contact form', nmae: 'x' }),
+    ]);
 
     expect(output(console.error)).toContain(
       'nmae: Extra inputs are not permitted',
@@ -488,7 +506,7 @@ describe('forms create', () => {
     ['{"name": ', 'is not valid JSON'],
     ['["a form"]', 'must hold a JSON object'],
   ])('refuses a --from file holding %s', async (contents, reason) => {
-    await run(create, { from: jsonFile(contents) });
+    await runLine(create, ['--from', jsonFile(contents)]);
 
     expect(formspree.calls).toEqual([]);
     expect(output(console.error)).toContain(reason);
@@ -509,7 +527,13 @@ describe('forms create', () => {
       actions: [null, 'nope', 5, { type: 'email', to: 'file@acme.example' }],
     });
 
-    await run(create, { from, email: ['flag@acme.example'], json: true });
+    await runLine(create, [
+      '--from',
+      from,
+      '--email',
+      'flag@acme.example',
+      '--json',
+    ]);
 
     // The flag replaces the file's email action. What isn't an action is
     // of no kind, so it's left for the API to refuse, not tripped over.
@@ -540,7 +564,12 @@ describe('forms create', () => {
       ),
     );
 
-    await run(create, { from, webhook: 'https://hooks.example/formspree' });
+    await runLine(create, [
+      '--from',
+      from,
+      '--webhook',
+      'https://hooks.example/formspree',
+    ]);
 
     expect(createdBody()).toEqual({
       actions: [
@@ -552,13 +581,32 @@ describe('forms create', () => {
   });
 
   it('refuses a --from file that is not there', async () => {
-    await run(create, { from: '/nowhere/form.json' });
+    await runLine(create, '--from /nowhere/form.json');
 
     expect(formspree.calls).toEqual([]);
     expect(output(console.error)).toContain(
       '/nowhere/form.json could not be read',
     );
     expect(process.exitCode).toBe(2);
+  });
+
+  it('refuses --from with --stdin', async () => {
+    await expect(
+      runLine(create, ['--from', jsonFile({}), '--stdin']),
+    ).rejects.toThrow('Arguments from and stdin are mutually exclusive');
+
+    expect(formspree.calls).toEqual([]);
+  });
+
+  it.each([
+    ['--project-name', 'project-name', 'Marketing site'],
+    ['--account', 'account', 'acct_7d3f9a2c8e1b4f6a0c55'],
+  ])('refuses --project with %s', async (flag, name, value) => {
+    await expect(
+      runLine(create, ['--project', 'proj_2pn3r0jq7zz0t', flag, value]),
+    ).rejects.toThrow(`Arguments project and ${name} are mutually exclusive`);
+
+    expect(formspree.calls).toEqual([]);
   });
 
   it('lists what to fix in a body the server refuses', async () => {
@@ -580,7 +628,7 @@ describe('forms create', () => {
       ),
     );
 
-    await run(create, { app: ['fax'] });
+    await runLine(create, '--app fax');
 
     const shown = output(console.error);
     expect(shown).toContain(
@@ -599,7 +647,7 @@ describe('forms create', () => {
     });
     formspree.fail('createForm', new Refused(422, refusal));
 
-    await run(create, { formKey: 'contact', json: true });
+    await runLine(create, '--form-key contact --json');
 
     expect(JSON.parse(output(console.log))).toEqual(refusal);
     expect(console.error).not.toHaveBeenCalled();
@@ -627,7 +675,7 @@ describe('forms create', () => {
 
     const { framed } = answerPrompts();
 
-    await run(create, { redirect: 'https://acme.example/thanks' });
+    await runLine(create, '--redirect https://acme.example/thanks');
 
     const shown = output(console.error);
     expect(shown).toContain("doesn't include a custom redirect. (403)");
@@ -652,7 +700,7 @@ describe('forms create', () => {
   it("says an error's agent step as the CLI command for it", async () => {
     const { framed } = answerPrompts();
 
-    await run(create, { project: 'nope' });
+    await runLine(create, '--project nope');
 
     // The step's API call is said as the command that makes it.
     expect(output(console.error)).toContain(
@@ -704,7 +752,7 @@ describe('forms create, showing how to use the form', () => {
       .join('\n');
 
   const createWith = (fields: NonNullable<FormDetail['fields']>) =>
-    run(create, { name: 'Contact form', from: jsonFile({ fields }) });
+    runLine(create, ['Contact form', '--from', jsonFile({ fields })]);
 
   beforeEach(() => {
     formspree.nextSteps = nextSteps;
@@ -713,7 +761,7 @@ describe('forms create, showing how to use the form', () => {
   it("prints the dashboard's HTML snippet for a form with no field rules", async () => {
     const { framed } = answerPrompts();
 
-    await run(create, { name: 'Contact form' });
+    await runLine(create, ['Contact form']);
 
     expect(output(console.log)).toContain(
       websiteSnippet(made().url)
@@ -725,7 +773,7 @@ describe('forms create, showing how to use the form', () => {
   });
 
   it('links to the code examples in the dashboard', async () => {
-    await run(create, { name: 'Contact form' });
+    await runLine(create, ['Contact form']);
 
     const shown = output(console.log);
     const examples = `${made().links?.dashboard}/integration`;
@@ -733,7 +781,7 @@ describe('forms create, showing how to use the form', () => {
   });
 
   it('leaves out the step the snippet already covers', async () => {
-    await run(create, { name: 'Contact form' });
+    await runLine(create, ['Contact form']);
 
     const shown = output(console.log);
     expect(shown).not.toContain("Set your HTML form's action");
@@ -744,7 +792,7 @@ describe('forms create, showing how to use the form', () => {
     formspree.nextSteps = [nextSteps[0]!];
     const { framed } = answerPrompts();
 
-    await run(create, { name: 'Contact form' });
+    await runLine(create, ['Contact form']);
 
     expect(framed.map((drawn) => drawn.title)).toEqual([
       `Form created: Contact form (${made().id})`,
@@ -829,7 +877,7 @@ describe('forms create, showing how to use the form', () => {
 
   it('colors the snippet without changing a character of it', async () => {
     // The tests run with colors on: see vitest.config.ts.
-    await run(create, { name: 'Contact form' });
+    await runLine(create, ['Contact form']);
 
     const { url } = made();
     const snippet = websiteSnippet(url);
@@ -851,7 +899,7 @@ describe('forms create, showing how to use the form', () => {
   it('prints no snippet with --json', async () => {
     const { framed } = answerPrompts();
 
-    await run(create, { name: 'Contact form', json: true });
+    await runLine(create, ['Contact form', '--json']);
 
     expect(JSON.parse(output(console.log))).toEqual(
       formspree.answered('createForm').body,
@@ -957,7 +1005,7 @@ describe('forms create, asking', () => {
       'Off',
     ]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(intro).toHaveBeenCalledWith('New form', expect.anything());
     // The CLI prints the banner once, as it starts. The questions don't
@@ -1011,7 +1059,7 @@ describe('forms create, asking', () => {
     );
     const { outro, spinner } = answerPrompts([]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(spinner.error).toHaveBeenCalledWith('The form was not created');
     expect(spinner.stop).not.toHaveBeenCalled();
@@ -1036,7 +1084,7 @@ describe('forms create, asking', () => {
       'https://acme.example/thanks',
     ]);
 
-    await run(create, {});
+    await runLine(create);
 
     // The stand-in asks again within the one question, as clack does.
     expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
@@ -1055,7 +1103,7 @@ describe('forms create, asking', () => {
     seed({});
     answerPrompts([]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(createdBody()).toEqual({ name: 'New Form', captcha: null });
     expect(process.exitCode).toBeUndefined();
@@ -1065,7 +1113,7 @@ describe('forms create, asking', () => {
     seed({});
     const { asked } = answerPrompts([]);
 
-    await run(create, { name: 'Contact form' });
+    await runLine(create, ['Contact form']);
 
     expect(asked).toEqual([PROJECT, ...CONTENTS]);
     expect(createdBody()).toEqual({ name: 'Contact form', captcha: null });
@@ -1080,7 +1128,7 @@ describe('forms create, asking', () => {
       'Landing pages',
     ]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked.slice(0, 3)).toEqual([
       NAME,
@@ -1099,7 +1147,7 @@ describe('forms create, asking', () => {
     seed({ projects: [marketing, standing] });
     const { asked } = answerPrompts([]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked[1]?.options).toEqual([
       'Marketing site',
@@ -1117,7 +1165,7 @@ describe('forms create, asking', () => {
     seed({ projects: [] });
     const { asked } = answerPrompts(['', 'Landing pages']);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked[1]).toEqual(PROJECT_NAME);
     expect(createdBody()).toEqual({
@@ -1135,7 +1183,7 @@ describe('forms create, asking', () => {
     );
     const { asked } = answerPrompts(['Contact form']);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked[1]).toEqual(PROJECT_NAME);
     expect(createdBody()).toEqual({ name: 'Contact form', captcha: null });
@@ -1147,7 +1195,7 @@ describe('forms create, asking', () => {
     seed({ accounts: [personal, account] });
     const { asked } = answerPrompts(['', 'Default Project', 'Acme Agency']);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked).toEqual([NAME, PROJECT, ACCOUNT, ...CONTENTS]);
     expect(createdBody()).toEqual({
@@ -1161,7 +1209,7 @@ describe('forms create, asking', () => {
     seed({ accounts: [personal, account] });
     const { asked } = answerPrompts(['', 'Marketing site']);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
     expect(createdBody()).toEqual({
@@ -1181,7 +1229,7 @@ describe('forms create, asking', () => {
       ['GitHub', 'Google Sheets'],
     ]);
 
-    await run(create, {});
+    await runLine(create);
 
     // Each app is listed by the name people know it by, not the API's id.
     const apps = asked.find((question) => question.kind === 'multiselect');
@@ -1208,7 +1256,7 @@ describe('forms create, asking', () => {
     seed({});
     answerPrompts(['', '', '', '', [], '', choice]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(createdBody()).toEqual({ name: 'New Form', captcha });
   });
@@ -1217,7 +1265,7 @@ describe('forms create, asking', () => {
     seed({ accounts: [personal, account] });
     const { asked } = answerPrompts(['Contact form', 'team@acme.example']);
 
-    await run(create, { project: 'proj_2pn3r0jq7zz0t' });
+    await runLine(create, '--project proj_2pn3r0jq7zz0t');
 
     expect(asked).toEqual([NAME, ...CONTENTS]);
     // Nothing to pick from, so the projects aren't listed.
@@ -1234,7 +1282,7 @@ describe('forms create, asking', () => {
     seed({ accounts: [personal, account] });
     const { asked } = answerPrompts(['', 'Acme Agency']);
 
-    await run(create, { projectName: 'Landing pages' });
+    await runLine(create, ['--project-name', 'Landing pages']);
 
     expect(asked).toEqual([NAME, ACCOUNT, ...CONTENTS]);
     expect(createdBody()).toEqual({
@@ -1253,7 +1301,7 @@ describe('forms create, asking', () => {
       seed({ accounts: [personal, account], projects: [mine, theirs] });
       const { asked } = answerPrompts(['', 'Marketing site']);
 
-      await run(create, { account: account.id });
+      await runLine(create, ['--account', account.id]);
 
       expect(asked[1]?.options).toEqual([
         'Marketing site',
@@ -1273,7 +1321,7 @@ describe('forms create, asking', () => {
       seed({ accounts: [personal, account], projects: [mine, theirs] });
       const { asked } = answerPrompts([]);
 
-      await run(create, { account: account.id });
+      await runLine(create, ['--account', account.id]);
 
       expect(asked.map((question) => question.message)).not.toContain(
         'Account',
@@ -1290,7 +1338,7 @@ describe('forms create, asking', () => {
     seed({});
     const { cancel, spinner } = answerPrompts(['Contact form', CTRL_C]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(formspree.sent('createForm')).toEqual([]);
     expect(formspree.forms).toEqual([]);
@@ -1303,15 +1351,15 @@ describe('forms create, asking', () => {
   });
 
   it.each([
-    ['--form-key', { formKey: 'contact' }],
-    ['--email', { email: ['team@acme.example'] }],
-    ['--webhook', { webhook: 'https://acme.example/hook' }],
-    ['--app', { app: ['slack'] }],
-    ['--redirect', { redirect: 'https://acme.example/thanks' }],
-    ['--recaptcha', { recaptcha: true }],
-    ['--no-recaptcha', { recaptcha: false }],
-    ['--stdin', { stdin: true }],
-  ])('asks nothing when %s gives some of the contents', async (_case, args) => {
+    ['--form-key', '--form-key contact'],
+    ['--email', '--email team@acme.example'],
+    ['--webhook', '--webhook https://acme.example/hook'],
+    ['--app', '--app slack'],
+    ['--redirect', '--redirect https://acme.example/thanks'],
+    ['--recaptcha', '--recaptcha'],
+    ['--no-recaptcha', '--no-recaptcha'],
+    ['--stdin', '--stdin'],
+  ])('asks nothing when %s gives some of the contents', async (_case, line) => {
     seed({});
     // What --stdin reads: fd 0, which a test has no input on.
     const read = fs.readFileSync;
@@ -1321,34 +1369,34 @@ describe('forms create, asking', () => {
     ) => (file === 0 ? '{}' : read(file, ...rest))) as typeof fs.readFileSync);
     const { asked } = answerPrompts([]);
 
-    await run(create, args);
+    await runLine(create, line);
 
     expect(asked).toEqual([]);
     expect(operations()).toEqual(['createForm']);
   });
 
   it.each([
-    ['--from is given', () => ({ from: jsonFile({ name: 'From the file' }) })],
-    ['--no-interactive is given', () => ({ interactive: false })],
-    ['--json is given', () => ({ json: true })],
-  ])('asks nothing when %s', async (_case, args) => {
+    ['--from is given', () => ['--from', jsonFile({ name: 'From the file' })]],
+    ['--no-interactive is given', () => ['--no-interactive']],
+    ['--json is given', () => ['--json']],
+  ])('asks nothing when %s', async (_case, line) => {
     seed({});
     const { asked } = answerPrompts([]);
 
-    await run(create, args());
+    await runLine(create, line());
 
     expect(asked).toEqual([]);
     expect(operations()).toEqual(['createForm']);
   });
 
   it.each([
-    ['--no-stdin', { stdin: false }],
-    ['an empty --from', { from: '' }],
-  ])('still asks when %s gives nothing to read', async (_case, args) => {
+    ['--no-stdin', ['--no-stdin']],
+    ['an empty --from', ['--from', '']],
+  ])('still asks when %s gives nothing to read', async (_case, line) => {
     seed({});
     const { asked } = answerPrompts([]);
 
-    await run(create, args);
+    await runLine(create, line);
 
     expect(asked).toEqual([NAME, PROJECT, ...CONTENTS]);
     expect(createdBody()).toEqual({ name: 'New Form', captcha: null });
@@ -1359,7 +1407,7 @@ describe('forms create, asking', () => {
     setTTY(false);
     const { asked } = answerPrompts([]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked).toEqual([]);
     expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
@@ -1374,11 +1422,10 @@ describe('forms update', () => {
   });
 
   it('sends only what the flags name', async () => {
-    await run(update, {
-      form: 'xyzabcde',
-      name: 'Renamed',
-      webhook: 'https://hooks.example/formspree',
-    });
+    await runLine(
+      update,
+      'xyzabcde --name Renamed --webhook https://hooks.example/formspree',
+    );
 
     expect(formspree.calls).toEqual([
       {
@@ -1401,7 +1448,7 @@ describe('forms update', () => {
   });
 
   it('refuses to send a change that changes nothing', async () => {
-    await run(update, { form: 'xyzabcde' });
+    await runLine(update, 'xyzabcde');
 
     expect(formspree.calls).toEqual([]);
     expect(output(console.error)).toContain('Nothing to change');
@@ -1653,16 +1700,10 @@ describe('forms validate', () => {
   });
 
   it('builds the submission from the name=value pairs', async () => {
-    await run(validate, {
-      form: 'xyzabcde',
-      fields: [
-        'email=ada@example.com',
-        'message=a=b',
-        'tag=1',
-        'tag=2',
-        'empty=',
-      ],
-    });
+    await runLine(
+      validate,
+      'xyzabcde email=ada@example.com message=a=b tag=1 tag=2 empty=',
+    );
 
     expect(formspree.calls).toEqual([
       {
@@ -1685,7 +1726,7 @@ describe('forms validate', () => {
   it('lists the errors and fails when the submission is not valid', async () => {
     formspree.validation = invalid;
 
-    await run(validate, { form: 'xyzabcde', fields: ['email=nope'] });
+    await runLine(validate, 'xyzabcde email=nope');
 
     const shown = output(console.error);
     expect(shown).toContain('The submission is not valid');
@@ -1696,7 +1737,7 @@ describe('forms validate', () => {
   it('prints the result as JSON with --json, and still fails', async () => {
     formspree.validation = invalid;
 
-    await run(validate, { form: 'xyzabcde', fields: [], json: true });
+    await runLine(validate, 'xyzabcde --json');
 
     expect(JSON.parse(output(console.log))).toEqual(
       formspree.answered('validateSubmission'),
@@ -1707,11 +1748,12 @@ describe('forms validate', () => {
   it('takes the submission from --from, with pairs set over it', async () => {
     const from = jsonFile({ email: 'file@example.com', age: 30 });
 
-    await run(validate, {
-      form: 'xyzabcde',
+    await runLine(validate, [
+      'xyzabcde',
+      '--from',
       from,
-      fields: ['email=pair@example.com'],
-    });
+      'email=pair@example.com',
+    ]);
 
     expect(formspree.sent('validateSubmission')[0]?.[1]).toEqual({
       email: 'pair@example.com',
@@ -1720,16 +1762,10 @@ describe('forms validate', () => {
   });
 
   it('sends a field named like an Object.prototype member as it was given', async () => {
-    await run(validate, {
-      form: 'xyzabcde',
-      fields: [
-        'constructor=x',
-        'toString=y',
-        '__proto__=z',
-        'hasOwnProperty=1',
-        'hasOwnProperty=2',
-      ],
-    });
+    await runLine(
+      validate,
+      'xyzabcde constructor=x toString=y __proto__=z hasOwnProperty=1 hasOwnProperty=2',
+    );
 
     expect(JSON.stringify(formspree.sent('validateSubmission')[0]?.[1])).toBe(
       JSON.stringify({
@@ -1742,7 +1778,7 @@ describe('forms validate', () => {
   });
 
   it.each(['email', '=value'])('refuses the pair "%s"', async (pair) => {
-    await run(validate, { form: 'xyzabcde', fields: [pair] });
+    await runLine(validate, ['xyzabcde', pair]);
 
     expect(formspree.calls).toEqual([]);
     expect(output(console.error)).toContain('is not a name=value pair');
@@ -1750,7 +1786,7 @@ describe('forms validate', () => {
   });
 
   it('reports a form that is not there', async () => {
-    await run(validate, { form: 'form_2pn3z4prqzzzz', fields: [] });
+    await runLine(validate, 'form_2pn3z4prqzzzz');
 
     expect(output(console.error)).toContain(notFound.form.detail);
     expect(process.exitCode).toBe(3);
@@ -1759,7 +1795,7 @@ describe('forms validate', () => {
   it("refuses an id that can't be a form's, and says how to list them", async () => {
     const { framed } = answerPrompts();
 
-    await run(validate, { form: 'nope', fields: [] });
+    await runLine(validate, 'nope');
 
     // The API checks an id's shape before it looks the id up.
     expect(output(console.error)).toContain(
@@ -1775,7 +1811,7 @@ describe('forms validate', () => {
   });
 
   it('says which kind of id it was given in place of a project id', async () => {
-    await run(validate, { form: 'proj_2pn3r0jq7zz0t', fields: [] });
+    await runLine(validate, 'proj_2pn3r0jq7zz0t');
 
     expect(output(console.error)).toContain(
       'form_id: That is a project id. form_id must be a form id, like form_2pn3z4prqzza1.',
