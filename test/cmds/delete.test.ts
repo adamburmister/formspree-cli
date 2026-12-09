@@ -279,13 +279,18 @@ describe.each(kinds)('$noun delete', (kind) => {
   });
 
   it('deletes the picked one without asking again, with --yes', async () => {
+    // A second one to pick from, listed after the one that Enter picks.
+    const spare = `${kind.id.slice(0, -1)}0`;
+    const listed: { id: string }[] = formspree[kind.plural];
+    listed.push({ ...listed[0]!, id: spare });
     setTTY(true);
     const { asked } = answerPrompts(['']);
 
     await picking('--yes');
 
     expect(asked.map((question) => question.kind)).toEqual(['select']);
-    expect(left()).toBe(0);
+    expect(deletes().map((call) => call.args[0])).toEqual([kind.id]);
+    expect(formspree[kind.plural].map(({ id }) => id)).toEqual([spare]);
   });
 
   it('says so when there is nothing to pick from', async () => {
@@ -306,24 +311,26 @@ describe.each(kinds)('$noun delete', (kind) => {
     ['left at its default', []],
   ])('deletes nothing when the question is %s', async (_case, answers) => {
     setTTY(true);
-    answerPrompts(answers);
+    const { asked } = answerPrompts(answers);
 
     await named();
 
+    expect(asked.map((question) => question.kind)).toEqual(['confirm']);
     expect(deletes()).toEqual([]);
     expect(left()).toBe(1);
     expect(output(console.log)).toContain('Nothing deleted');
     expect(process.exitCode).toBeUndefined();
   });
 
-  it.each<[string, Answer[]]>([
-    ['the picker', [CTRL_C]],
-    ['the question', ['', CTRL_C]],
-  ])('deletes nothing when %s is abandoned', async (_case, answers) => {
+  it.each<[string, Answer[], boolean]>([
+    ['the picker', [CTRL_C], false],
+    ['the question', ['', CTRL_C], false],
+    ['the question about an id that was given', [CTRL_C], true],
+  ])('deletes nothing when %s is abandoned', async (_case, answers, given) => {
     setTTY(true);
     const { cancel } = answerPrompts(answers);
 
-    await picking();
+    await (given ? named() : picking());
 
     expect(deletes()).toEqual([]);
     expect(left()).toBe(1);

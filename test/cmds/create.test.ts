@@ -75,7 +75,7 @@ afterEach(() => {
 describe.each(kinds)('$noun create', (kind) => {
   const made = () => formspree[kind.plural].length;
   const operations = () => formspree.calls.map((call) => call.operation);
-  const created = new RegExp(`${kind.capital} created: `, 'g');
+  const created = `${kind.capital} created`;
 
   // Every question is left as it is, so each command sends its defaults.
   it('frames the questions, and joins the note to them', async () => {
@@ -95,9 +95,9 @@ describe.each(kinds)('$noun create', (kind) => {
     expect(spinner.stop).not.toHaveBeenCalled();
     expect(made()).toBe(1);
     // Said once, by a note joined to the questions, which end under it.
-    expect(output(console.log).match(created)).toHaveLength(1);
+    expect(output(console.log).split(created)).toHaveLength(2);
     expect(framed[0]).toMatchObject({ kind: 'note', guide: true });
-    expect(framed[0]?.title).toMatch(created);
+    expect(framed[0]?.title).toContain(`${created}: `);
     expect(outro).toHaveBeenCalledTimes(1);
   });
 
@@ -175,12 +175,15 @@ describe.each(kinds)('$noun create', (kind) => {
     expect(formspree.sent(kind.operation)[0]?.[0]).toEqual({});
     // The note stands alone: its title, its details, then a line of space.
     expect(framed[0]).toMatchObject({ kind: 'note', guide: false });
-    expect(vi.mocked(console.log).mock.calls[2]).toEqual(['']);
+    const logged = vi.mocked(console.log).mock.calls;
+    const title = logged.findIndex(([line]) => String(line).includes(created));
+    expect(logged.slice(title + 2, title + 3)).toEqual([['']]);
     expect(output(console.log)).not.toContain('Nothing new was created');
     expect(process.exitCode).toBeUndefined();
   });
 
   it('says so when the idempotency key replays an earlier create', async () => {
+    setTTY(false);
     await formspree[kind.operation](
       { name: 'Marketing site' },
       { idempotencyKey: 'deploy-42' },
