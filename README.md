@@ -2,6 +2,8 @@
 
 The command line interface for [Formspree](https://formspree.io).
 
+If you are new to the CLI, start with the [user guide](docs/user-guide.md). It explains each command with examples.
+
 ## Installation
 
 The CLI needs Node 22.18 or later in the Node 22 line, or Node 24.2 or later. Run this command to install the CLI:
