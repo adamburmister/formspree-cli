@@ -14,7 +14,7 @@ import type {
   Project,
 } from '../../src/types.ts';
 import { Refused } from '../../src/formspree.ts';
-import { run, runLine } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import {
   fakeFormspree,
   notFound,
@@ -1462,7 +1462,7 @@ describe('forms delete', () => {
   });
 
   it('deletes with --yes', async () => {
-    await run(del, { form: 'xyzabcde', yes: true });
+    await runLine(del, 'xyzabcde --yes');
 
     expect(formspree.calls).toEqual([
       { operation: 'deleteForm', args: ['xyzabcde'] },
@@ -1475,7 +1475,7 @@ describe('forms delete', () => {
   it('refuses without --yes when nobody can confirm', async () => {
     setTTY(false);
 
-    await run(del, { form: 'xyzabcde' });
+    await runLine(del, 'xyzabcde');
 
     expect(formspree.calls).toEqual([]);
     expect(output(console.error)).toContain('--yes');
@@ -1486,7 +1486,7 @@ describe('forms delete', () => {
     setTTY(true);
     const { asked } = answerPrompts([true]);
 
-    await run(del, { form: 'xyzabcde' });
+    await runLine(del, 'xyzabcde');
 
     expect(asked).toEqual([
       {
@@ -1506,7 +1506,7 @@ describe('forms delete', () => {
     setTTY(true);
     answerPrompts(answers);
 
-    await run(del, { form: 'xyzabcde' });
+    await runLine(del, 'xyzabcde');
 
     expect(formspree.calls).toEqual([]);
     expect(formspree.forms).toEqual([form]);
@@ -1518,7 +1518,7 @@ describe('forms delete', () => {
     setTTY(true);
     const { cancel } = answerPrompts([CTRL_C]);
 
-    await run(del, { form: 'xyzabcde' });
+    await runLine(del, 'xyzabcde');
 
     expect(formspree.calls).toEqual([]);
     expect(formspree.forms).toEqual([form]);
@@ -1544,7 +1544,7 @@ describe('forms delete', () => {
     it('lists the forms to pick from, then asks before deleting', async () => {
       const { asked } = answerPrompts(['Newsletter', true]);
 
-      await run(del, {});
+      await runLine(del);
 
       // The form's id is grayed in the question; the words are what count.
       expect(
@@ -1575,7 +1575,7 @@ describe('forms delete', () => {
     it('deletes nothing when the confirmation is declined', async () => {
       answerPrompts(['Newsletter', false]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(operations()).toEqual(['listForms']);
       expect(formspree.forms).toEqual([form, other]);
@@ -1585,7 +1585,7 @@ describe('forms delete', () => {
     it('deletes the picked form without asking again, with --yes', async () => {
       const { asked } = answerPrompts(['Contact form']);
 
-      await run(del, { yes: true });
+      await runLine(del, '--yes');
 
       expect(asked).toEqual([PICKER]);
       expect(formspree.calls[1]).toEqual({
@@ -1598,7 +1598,7 @@ describe('forms delete', () => {
     it('deletes nothing when the picker is abandoned', async () => {
       const { cancel } = answerPrompts([CTRL_C]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(operations()).toEqual(['listForms']);
       expect(cancel).toHaveBeenCalled();
@@ -1609,7 +1609,7 @@ describe('forms delete', () => {
       formspree.forms = [];
       const { asked } = answerPrompts([]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(asked).toEqual([]);
       expect(operations()).toEqual(['listForms']);
@@ -1624,7 +1624,7 @@ describe('forms delete', () => {
       );
       const { asked } = answerPrompts([]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(asked).toEqual([]);
       expect(operations()).toEqual(['listForms']);
@@ -1635,13 +1635,13 @@ describe('forms delete', () => {
     });
 
     it.each([
-      ['nobody is at a terminal', {}, false],
-      ['--yes is given off a terminal', { yes: true }, false],
+      ['nobody is at a terminal', '', false],
+      ['--yes is given off a terminal', '--yes', false],
     ])('asks for the id instead when %s', async (_case, args, tty) => {
       setTTY(tty);
       const { asked } = answerPrompts([]);
 
-      await run(del, args);
+      await runLine(del, args);
 
       expect(asked).toEqual([]);
       expect(formspree.calls).toEqual([]);
@@ -1652,7 +1652,7 @@ describe('forms delete', () => {
     it('says so as JSON with --json, with how to find the id', async () => {
       const { asked } = answerPrompts([]);
 
-      await run(del, { json: true });
+      await runLine(del, '--json');
 
       expect(asked).toEqual([]);
       expect(formspree.calls).toEqual([]);
@@ -1678,7 +1678,7 @@ describe('forms delete', () => {
   });
 
   it('reports a form that is not there', async () => {
-    await run(del, { form: 'form_2pn3z4prqzzzz', yes: true });
+    await runLine(del, 'form_2pn3z4prqzzzz --yes');
 
     expect(output(console.error)).toContain(notFound.form.detail);
     expect(output(console.log)).not.toContain('Form deleted');

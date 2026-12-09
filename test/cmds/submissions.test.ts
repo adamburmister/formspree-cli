@@ -7,7 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import { output, plain } from '../helpers/oauth.ts';
-import { run, runLine } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import {
   cursorAt,
   fakeFormspree,
@@ -546,7 +546,7 @@ describe('submissions delete', () => {
   });
 
   it('deletes with --yes', async () => {
-    await run(del, { submission: ada.id, yes: true });
+    await runLine(del, `${ada.id} --yes`);
 
     expect(formspree.calls).toEqual([
       { operation: 'deleteSubmission', args: [ada.id] },
@@ -560,7 +560,7 @@ describe('submissions delete', () => {
   it('refuses without --yes when nobody can confirm', async () => {
     setTTY(false);
 
-    await run(del, { submission: ada.id });
+    await runLine(del, ada.id);
 
     expect(formspree.calls).toEqual([]);
     expect(output(console.error)).toContain('--yes');
@@ -574,7 +574,7 @@ describe('submissions delete', () => {
     setTTY(true);
     const { asked } = answerPrompts(answers);
 
-    await run(del, { submission: ada.id });
+    await runLine(del, ada.id);
 
     expect(asked).toEqual([
       { kind: 'confirm', message: 'Delete submission sub_2pbfeqrs7zzbx?' },
@@ -600,7 +600,7 @@ describe('submissions delete', () => {
     it("lists --form's newest to pick from, then asks before deleting", async () => {
       const { asked } = answerPrompts(['', true]);
 
-      await run(del, { form: FORM });
+      await runLine(del, `--form ${FORM}`);
 
       expect(asked[0]?.kind).toBe('select');
       expect(asked[0]?.message).toBe('Submission to delete');
@@ -626,7 +626,7 @@ describe('submissions delete', () => {
     it('asks which form first without --form', async () => {
       const { asked } = answerPrompts(['Contact form', '', true]);
 
-      await run(del, {});
+      await runLine(del);
 
       expect(asked.map((question) => question.message)).toEqual([
         'Form the submission came to',
@@ -645,7 +645,7 @@ describe('submissions delete', () => {
     it('says so when there are no forms to pick from', async () => {
       formspree.forms = [];
 
-      await run(del, {});
+      await runLine(del);
 
       expect(formspree.calls.map((call) => call.operation)).toEqual([
         'listForms',
@@ -658,7 +658,7 @@ describe('submissions delete', () => {
     it('deletes nothing when the picker is abandoned', async () => {
       answerPrompts([CTRL_C]);
 
-      await run(del, { form: FORM });
+      await runLine(del, `--form ${FORM}`);
 
       expect(formspree.calls.map((call) => call.operation)).toEqual([
         'listSubmissions',
@@ -668,7 +668,7 @@ describe('submissions delete', () => {
     });
 
     it('asks for the id with --json', async () => {
-      await run(del, { form: FORM, json: true });
+      await runLine(del, `--form ${FORM} --json`);
 
       expect(formspree.calls).toEqual([]);
       const failure = JSON.parse(output(console.log));

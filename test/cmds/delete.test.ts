@@ -1,4 +1,3 @@
-import yargs from 'yargs';
 import type { CommandModule } from 'yargs';
 import {
   afterEach,
@@ -9,7 +8,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import { muteConsole, output, plain } from '../helpers/oauth.ts';
-import { run } from '../helpers/runner.ts';
+import { runLine } from '../helpers/runner.ts';
 import { fakeFormspree, type FakeFormspree } from '../helpers/formspree.ts';
 import {
   CTRL_C,
@@ -68,10 +67,11 @@ interface Kind {
   plural: 'forms' | 'projects' | 'submissions';
   /** The noun as a line starts with it. */
   capital: string;
-  command: { handler: (args: never) => void | Promise<void> };
+  // Each command's args are its own, so the casts below forget them.
+  command: CommandModule<object, never>;
   id: string;
-  /** The arguments for picking with no id, if it needs any. */
-  picking?: Record<string, unknown>;
+  /** The options for picking with no id, if it needs any. */
+  picking?: string[];
   lost: string;
   find: string;
   /** What --json prints once it's deleted. */
@@ -83,7 +83,7 @@ const kinds: Kind[] = [
     noun: 'form',
     plural: 'forms',
     capital: 'Form',
-    command: deleteForm,
+    command: deleteForm as CommandModule<object, never>,
     id: form.id,
     lost: 'The form and its submissions are deleted for good.',
     find: 'formspree forms list --json',
@@ -93,7 +93,7 @@ const kinds: Kind[] = [
     noun: 'project',
     plural: 'projects',
     capital: 'Project',
-    command: deleteProject,
+    command: deleteProject as CommandModule<object, never>,
     id: project.id,
     lost: 'The project is deleted for good.',
     find: 'formspree projects list --json',
@@ -103,9 +103,9 @@ const kinds: Kind[] = [
     noun: 'submission',
     plural: 'submissions',
     capital: 'Submission',
-    command: deleteSubmission,
+    command: deleteSubmission as CommandModule<object, never>,
     id: submission.id,
-    picking: { form: form.id },
+    picking: ['--form', form.id],
     lost: 'The submission is deleted for good.',
     find: 'formspree submissions list <form> --json',
     json: { deleted: submission.id },
@@ -121,34 +121,6 @@ beforeEach(() => {
   process.exitCode = undefined;
 });
 
-/**
- * Reads a command line as the CLI does, through the command's own builder
- * and with unknown options refused. Resolves with what its handler would
- * be given.
- */
-const parse = async (
-  command: object,
-  line: string[],
-): Promise<Record<string, unknown>> => {
-  let parsed: Record<string, unknown> | undefined;
-  await yargs(line)
-    .command({
-      // Each command's args are its own: yargs takes any.
-      ...(command as CommandModule),
-      handler: (args) => {
-        parsed = args;
-      },
-    })
-    .strict()
-    .exitProcess(false)
-    .fail((message, error) => {
-      throw error ?? new Error(message);
-    })
-    .parse();
-  if (!parsed) throw new Error(`No command ran for ${line.join(' ')}`);
-  return parsed;
-};
-
 afterEach(() => {
   vi.restoreAllMocks();
   unsetTTY();
@@ -158,22 +130,22 @@ afterEach(() => {
 describe.each(kinds)('$noun delete', (kind) => {
   const missing = `Say which ${kind.noun} to delete: formspree ${kind.plural} delete <${kind.noun}>`;
   const left = () => formspree[kind.plural].length;
-  const named = (args: Record<string, unknown> = {}) =>
-    run(kind.command, { [kind.noun]: kind.id, ...args } as never);
-  const picking = (args: Record<string, unknown> = {}) =>
-    run(kind.command, { ...kind.picking, ...args } as never);
+  const named = (...flags: string[]) =>
+    runLine(kind.command, [kind.id, ...flags]);
+  const picking = (...flags: string[]) =>
+    runLine(kind.command, [...(kind.picking ?? []), ...flags]);
 
   // Without --yes as well, so the id is asked for before --yes is.
   it.each([
-    ['', {}],
-    [', even with --yes', { yes: true }],
+    ['', []],
+    [', even with --yes', ['--yes']],
   ])(
     'asks for the id before any request when nobody is at a terminal%s',
-    async (_case, args) => {
+    async (_case, flags) => {
       setTTY(false);
       const { asked } = answerPrompts([]);
 
-      await picking(args);
+      await picking(...flags);
 
       expect(asked).toEqual([]);
       expect(formspree.calls).toEqual([]);
@@ -186,7 +158,7 @@ describe.each(kinds)('$noun delete', (kind) => {
     setTTY(true);
     const { asked } = answerPrompts([]);
 
-    await picking({ json: true });
+    await picking('--json');
 
     expect(asked).toEqual([]);
     expect(formspree.calls).toEqual([]);
@@ -203,7 +175,7 @@ describe.each(kinds)('$noun delete', (kind) => {
   it('asks for --yes before any request when nobody can confirm', async () => {
     setTTY(false);
 
-    await named({ json: true });
+    await named('--json');
 
     expect(formspree.calls).toEqual([]);
     const message = `Pass --yes to delete a ${kind.noun} when nobody can confirm it`;
@@ -228,7 +200,7 @@ describe.each(kinds)('$noun delete', (kind) => {
     setTTY(true);
     const { asked } = answerPrompts([]);
 
-    await named({ json: true });
+    await named('--json');
 
     expect(asked).toEqual([]);
     expect(formspree.calls).toEqual([]);
@@ -244,7 +216,7 @@ describe.each(kinds)('$noun delete', (kind) => {
   it('takes an empty id as an id, so asks for --yes', async () => {
     setTTY(false);
 
-    await run(kind.command, { [kind.noun]: '', json: true } as never);
+    await runLine(kind.command, ['', '--json']);
 
     expect(formspree.calls).toEqual([]);
     expect(JSON.parse(output(console.log)).error.code).toBe(
@@ -276,7 +248,7 @@ describe.each(kinds)('$noun delete', (kind) => {
     setTTY(true);
     const { asked } = answerPrompts([]);
 
-    await named({ yes: true });
+    await named('--yes');
 
     expect(asked).toEqual([]);
     expect(left()).toBe(0);
@@ -326,21 +298,19 @@ describe.each(kinds)('$noun delete', (kind) => {
   });
 
   it('prints only what it deleted with --json', async () => {
-    await named({ yes: true, json: true });
+    await named('--yes', '--json');
 
     expect(JSON.parse(output(console.log))).toEqual(kind.json);
     expect(console.error).not.toHaveBeenCalled();
     expect(left()).toBe(0);
   });
 
-  // Through the builder, so the option must be declared there, alias too.
+  // The option must be declared in the builder, alias too.
   it.each([['--yes'], ['-y']])(
     'deletes with %s from the command line when nobody can confirm',
     async (flag) => {
       setTTY(false);
-      const args = await parse(kind.command, ['delete', kind.id, flag]);
-
-      await run(kind.command, args as never);
+      await named(flag);
 
       expect(left()).toBe(0);
       expect(process.exitCode).toBeUndefined();
