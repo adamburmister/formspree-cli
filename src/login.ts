@@ -38,7 +38,7 @@ const START_AGAIN = {
 } as const;
 
 /** Why a login failed, as a failure to report. */
-export const describe = (error: unknown, endpoint: string): Failure => {
+const describe = (error: unknown, endpoint: string): Failure => {
   switch (errorCode(error)) {
     case 'expired_token':
       return {
@@ -371,7 +371,8 @@ export const offer = async (
  * Starts a login for someone else to approve, and returns at once: what
  * an agent does, having no browser of its own. What `complete` needs to
  * finish it is kept on disk. Resolves with the link and the code to show
- * the person who'll approve. Rejects when the login can't be started.
+ * the person who'll approve. Rejects with a Failed that says why, when
+ * the login can't be started.
  */
 export const start = async ({
   endpoint,
@@ -382,18 +383,26 @@ export const start = async ({
   clientId: string;
   scope?: string;
 }): Promise<DeviceCode> => {
-  const device = await oauth.requestDeviceCode({ endpoint, clientId, scope });
+  try {
+    const device = await oauth.requestDeviceCode({
+      endpoint,
+      clientId,
+      scope,
+    });
 
-  pending.save(endpoint, {
-    client_id: clientId,
-    device_code: device.device_code,
-    user_code: device.user_code,
-    verification_uri_complete: device.verification_uri_complete,
-    interval: device.interval,
-    // RFC 8628 has no default; the server's codes last 15 minutes.
-    expires_at: Date.now() + (device.expires_in ?? 900) * 1000,
-  });
-  return device;
+    pending.save(endpoint, {
+      client_id: clientId,
+      device_code: device.device_code,
+      user_code: device.user_code,
+      verification_uri_complete: device.verification_uri_complete,
+      interval: device.interval,
+      // RFC 8628 has no default; the server's codes last 15 minutes.
+      expires_at: Date.now() + (device.expires_in ?? 900) * 1000,
+    });
+    return device;
+  } catch (error) {
+    throw new Failed(describe(error, endpoint));
+  }
 };
 
 /** How a login that was started earlier stands. */
@@ -402,14 +411,14 @@ export type Completion =
   /** Not approved yet: `complete` can be run again. */
   | { status: 'pending'; waiting: PendingLogin }
   /** Nothing was started, or it was finished or given up on since. */
-  | { status: 'none' }
-  | { status: 'failed'; error: unknown };
+  | { status: 'none' };
 
 /**
  * Finishes a login that `start` began, waiting up to `wait` seconds for
  * it to be approved. The approval is checked for at once, since it has
  * usually been given by the time this is run. A spinner on stderr shows
- * the wait, only when there is a login to wait for.
+ * the wait, only when there is a login to wait for. Rejects with a Failed
+ * that says why, when the login was denied, expired or failed.
  */
 export const complete = async ({
   endpoint,
@@ -424,7 +433,7 @@ export const complete = async ({
   const left = (waiting.expires_at - Date.now()) / 1000;
   if (left <= 0) {
     pending.clear(endpoint);
-    return { status: 'failed', error: new OAuthError('expired_token') };
+    throw new Failed(describe(new OAuthError('expired_token'), endpoint));
   }
 
   try {
@@ -457,6 +466,6 @@ export const complete = async ({
     if (['access_denied', 'expired_token'].includes(errorCode(error) ?? '')) {
       pending.clear(endpoint);
     }
-    return { status: 'failed', error };
+    throw new Failed(describe(error, endpoint));
   }
 };

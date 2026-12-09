@@ -71,20 +71,16 @@ const handOver = async (
   clientId: string,
   scope: string,
 ): Promise<unknown> => {
-  try {
-    const device = await login.start({ endpoint, clientId, scope });
-    return {
-      status: 'pending',
-      endpoint,
-      verification_uri: device.verification_uri,
-      verification_uri_complete: device.verification_uri_complete,
-      user_code: device.user_code,
-      expires_in: device.expires_in ?? 900,
-      next_steps: approval(device.verification_uri_complete, device.user_code),
-    };
-  } catch (error) {
-    throw new Failed(login.describe(error, endpoint));
-  }
+  const device = await login.start({ endpoint, clientId, scope });
+  return {
+    status: 'pending',
+    endpoint,
+    verification_uri: device.verification_uri,
+    verification_uri_complete: device.verification_uri_complete,
+    user_code: device.user_code,
+    expires_in: device.expires_in ?? 900,
+    next_steps: approval(device.verification_uri_complete, device.user_code),
+  };
 };
 
 /** Finishes a login that was handed over, once it has been approved. */
@@ -130,9 +126,6 @@ const finish = async (args: LoginArgs, endpoint: string): Promise<Result> => {
           },
         ],
       });
-
-    case 'failed':
-      throw new Failed(login.describe(completion.error, endpoint));
   }
 };
 
