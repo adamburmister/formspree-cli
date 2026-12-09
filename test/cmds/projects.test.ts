@@ -7,7 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 import { output, plain } from '../helpers/oauth.ts';
-import { run } from '../helpers/runner.ts';
+import { run, runLine } from '../helpers/runner.ts';
 import {
   fakeFormspree,
   formsStillRemoving,
@@ -102,7 +102,7 @@ describe('projects list', () => {
   it('lists the projects the login can see', async () => {
     formspree.projects = [project];
 
-    await run(list, {});
+    await runLine(list);
 
     expect(formspree.calls).toEqual([
       { operation: 'listProjects', args: [{}] },
@@ -116,7 +116,7 @@ describe('projects list', () => {
   it('narrows to one account with --account', async () => {
     formspree.projects = [project];
 
-    await run(list, { account: 'acct_bbbbbbbbbbbbbbbbbbbb' });
+    await runLine(list, '--account acct_bbbbbbbbbbbbbbbbbbbb');
 
     expect(formspree.sent('listProjects')).toEqual([
       [{ account: 'acct_bbbbbbbbbbbbbbbbbbbb' }],
@@ -128,7 +128,7 @@ describe('projects list', () => {
   it('prints only the response with --json', async () => {
     formspree.projects = [project];
 
-    await run(list, { json: true });
+    await runLine(list, '--json');
 
     expect(JSON.parse(output(console.log))).toEqual(
       formspree.answered('listProjects'),
@@ -140,7 +140,7 @@ describe('projects get', () => {
   it('shows one project', async () => {
     formspree.projects = [project];
 
-    await run(get, { project: 'proj_2pn3r0jq7zz0t' });
+    await runLine(get, 'proj_2pn3r0jq7zz0t');
 
     expect(formspree.calls).toEqual([
       { operation: 'getProject', args: ['proj_2pn3r0jq7zz0t'] },
@@ -154,7 +154,7 @@ describe('projects get', () => {
   it("shows the problem's detail for an id the login can't see", async () => {
     const { framed } = answerPrompts();
 
-    await run(get, { project: 'proj_2pn3r0jq7zzzz' });
+    await runLine(get, 'proj_2pn3r0jq7zzzz');
 
     const shown = output(console.error);
     expect(shown).toContain(`${notFound.project.detail} (404)`);
@@ -173,7 +173,7 @@ describe('projects get', () => {
   it('carries --key into the commands that it suggests, but not the key', async () => {
     const { framed } = answerPrompts();
 
-    await run(get, { project: 'proj_2pn3r0jq7zzzz', key: 'sk_test_secret' });
+    await runLine(get, 'proj_2pn3r0jq7zzzz --key sk_test_secret');
 
     // Without it, the command would run as the saved login instead.
     expect(framed[0]?.message).toContain('formspree projects list --key <key>');
@@ -201,7 +201,7 @@ describe('projects get', () => {
     );
     const { framed } = answerPrompts();
 
-    await run(get, { project: 'proj_2pn3r0jq7zz0t' });
+    await runLine(get, 'proj_2pn3r0jq7zz0t');
 
     expect(output(console.error)).toContain(
       'This token needs the projects:read scope. (403)',
@@ -235,7 +235,7 @@ describe('projects create', () => {
     formspree.nextSteps = [createStep];
     const { framed } = answerPrompts();
 
-    await run(create, { name: 'Marketing site' });
+    await runLine(create, ['Marketing site']);
 
     const id = made().id;
     expect(formspree.sent('createProject')).toEqual([
@@ -284,7 +284,7 @@ describe('projects create', () => {
   });
 
   it("leaves the name to the server when it isn't given", async () => {
-    await run(create, {});
+    await runLine(create);
 
     expect(formspree.sent('createProject')[0]?.[0]).toEqual({});
   });
@@ -292,11 +292,13 @@ describe('projects create', () => {
   it('sends --account and --idempotency-key', async () => {
     formspree.nextSteps = [createStep];
 
-    await run(create, {
-      name: 'Marketing site',
-      account: 'acct_7d3f9a2c8e1b4f6a0c55',
-      idempotencyKey: 'deploy-42',
-    });
+    await runLine(create, [
+      'Marketing site',
+      '--account',
+      'acct_7d3f9a2c8e1b4f6a0c55',
+      '--idempotency-key',
+      'deploy-42',
+    ]);
 
     expect(formspree.sent('createProject')).toEqual([
       [
@@ -314,10 +316,7 @@ describe('projects create', () => {
       { idempotencyKey: 'deploy-42' },
     );
 
-    await run(create, {
-      name: 'Marketing site',
-      idempotencyKey: 'deploy-42',
-    });
+    await runLine(create, ['Marketing site', '--idempotency-key', 'deploy-42']);
 
     expect(output(console.log)).toContain('Nothing new was created');
     expect(formspree.projects).toHaveLength(1);
@@ -352,7 +351,7 @@ describe('projects create', () => {
       ),
     );
 
-    await run(create, { name: 'Marketing site' });
+    await runLine(create, ['Marketing site']);
 
     const shown = output(console.error);
     expect(shown).toContain('This API key covers several accounts.');
@@ -372,7 +371,7 @@ describe('projects create', () => {
       }),
     );
 
-    await run(create, { name: 'Marketing site' });
+    await runLine(create, ['Marketing site']);
 
     expect(output(console.error)).toContain('Not Permitted (451)');
     expect(process.exitCode).toBe(1);
@@ -385,7 +384,7 @@ describe('projects create', () => {
       new Refused(405, '<html>Method Not Allowed</html>'),
     );
 
-    await run(create, { name: 'Marketing site', json: true });
+    await runLine(create, ['Marketing site', '--json']);
 
     // No JSON came back, so the CLI says what it can as its own failure.
     expect(JSON.parse(output(console.log))).toEqual({
@@ -424,7 +423,7 @@ describe('projects create, asking', () => {
       'Marketing site',
     ]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(intro).toHaveBeenCalledWith('New project', expect.anything());
     // The CLI prints the banner once, as it starts. The questions don't
@@ -464,7 +463,7 @@ describe('projects create, asking', () => {
   it('uses the default name when the question is left empty', async () => {
     answerPrompts([]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(formspree.sent('createProject')[0]?.[0]).toEqual({
       name: 'New Project',
@@ -478,7 +477,7 @@ describe('projects create, asking', () => {
     );
     const { outro, spinner } = answerPrompts(['One too many']);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(spinner.error).toHaveBeenCalledWith('The project was not created');
     expect(spinner.stop).not.toHaveBeenCalled();
@@ -491,7 +490,7 @@ describe('projects create, asking', () => {
     formspree.accounts = [personal, account];
     const { asked } = answerPrompts(['Marketing site', 'Acme Agency']);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked).toEqual([NAME, ACCOUNT]);
     expect(formspree.sent('createProject')[0]?.[0]).toEqual({
@@ -504,7 +503,7 @@ describe('projects create, asking', () => {
     formspree.accounts = [personal, account];
     const { asked } = answerPrompts(['Personal account']);
 
-    await run(create, { name: 'Marketing site' });
+    await runLine(create, ['Marketing site']);
 
     expect(asked).toEqual([ACCOUNT]);
     expect(formspree.sent('createProject')[0]?.[0]).toEqual({
@@ -516,7 +515,7 @@ describe('projects create, asking', () => {
   it('asks nothing when the name was given and there is one account', async () => {
     const { asked, intro } = answerPrompts([]);
 
-    await run(create, { name: 'Marketing site' });
+    await runLine(create, ['Marketing site']);
 
     expect(asked).toEqual([]);
     expect(intro).not.toHaveBeenCalled();
@@ -528,7 +527,7 @@ describe('projects create, asking', () => {
   it('creates nothing when the questions are abandoned', async () => {
     const { cancel } = answerPrompts([CTRL_C]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(formspree.sent('createProject')).toEqual([]);
     expect(formspree.projects).toEqual([]);
@@ -543,7 +542,7 @@ describe('projects create, asking', () => {
     formspree.accounts = [personal, account];
     const { asked } = answerPrompts(['Marketing site']);
 
-    await run(create, { account: 'acct_7d3f9a2c8e1b4f6a0c55' });
+    await runLine(create, '--account acct_7d3f9a2c8e1b4f6a0c55');
 
     expect(asked).toEqual([NAME]);
     expect(formspree.sent('createProject')[0]?.[0]).toEqual({
@@ -556,22 +555,23 @@ describe('projects create, asking', () => {
     formspree.accounts = [personal, account];
     const { asked } = answerPrompts([]);
 
-    await run(create, {
-      name: 'Marketing site',
-      account: 'acct_7d3f9a2c8e1b4f6a0c55',
-    });
+    await runLine(create, [
+      'Marketing site',
+      '--account',
+      'acct_7d3f9a2c8e1b4f6a0c55',
+    ]);
 
     expect(asked).toEqual([]);
     expect(operations()).toEqual(['createProject']);
   });
 
   it.each([
-    ['--no-interactive is given', { interactive: false }],
-    ['--json is given', { json: true }],
-  ])('asks nothing when %s', async (_case, args) => {
+    ['--no-interactive is given', '--no-interactive'],
+    ['--json is given', '--json'],
+  ])('asks nothing when %s', async (_case, line) => {
     const { asked } = answerPrompts([]);
 
-    await run(create, args);
+    await runLine(create, line);
 
     expect(asked).toEqual([]);
     expect(operations()).toEqual(['createProject']);
@@ -581,7 +581,7 @@ describe('projects create, asking', () => {
     setTTY(false);
     const { asked } = answerPrompts([]);
 
-    await run(create, {});
+    await runLine(create);
 
     expect(asked).toEqual([]);
     expect(bannerAt(output(console.error).split('\n'))).toBe(-1);
@@ -593,7 +593,7 @@ describe('projects rename', () => {
   it('renames a project', async () => {
     formspree.projects = [project];
 
-    await run(rename, { project: 'proj_2pn3r0jq7zz0t', name: 'Docs site' });
+    await runLine(rename, ['proj_2pn3r0jq7zz0t', 'Docs site']);
 
     expect(formspree.calls).toEqual([
       {
@@ -608,7 +608,7 @@ describe('projects rename', () => {
   it("says why the API refuses a name that's empty", async () => {
     formspree.projects = [project];
 
-    await run(rename, { project: 'proj_2pn3r0jq7zz0t', name: '' });
+    await runLine(rename, ['proj_2pn3r0jq7zz0t', '']);
 
     expect(output(console.error)).toContain(
       'name: String should have at least 1 character',
