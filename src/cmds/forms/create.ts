@@ -41,8 +41,8 @@ const handler = runner.run((args: CreateArgs, formspree) =>
         { idempotencyKey: answered.idempotencyKey },
       ),
     shown: ({ form }) => ({
-      line: forms.created(form),
-      details: forms.details(form),
+      line: forms.title(form),
+      details: forms.details(form, { created: true }),
     }),
     // The HTML has nothing drawn around it, so that it copies clean.
     after: ({ form, next_steps }) => {

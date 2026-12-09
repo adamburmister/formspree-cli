@@ -783,7 +783,7 @@ describe('forms get, then its submissions', () => {
     await runLine(getForm, FORM);
 
     expect(formspree.calls).toHaveLength(1);
-    expect(output(console.log)).toContain('Contact form (form_2pn3z4prqzza1)');
+    expect(output(console.log)).toMatch(/^ {2}ID {2,}form_2pn3z4prqzza1$/m);
   });
 
   it.each([

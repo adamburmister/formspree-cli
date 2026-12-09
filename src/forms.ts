@@ -21,13 +21,6 @@ export const title = (form: FormSummary): string =>
 export const line = (form: FormSummary): string =>
   `${title(form)} ${chalk.gray(`(${form.id})`)}`;
 
-/**
- * A form that was just created, on one line: as `line`, with its id in
- * the Formspree red, since that's what to copy.
- */
-export const created = (form: FormSummary): string =>
-  `${title(form)} ${chalk.gray('(')}${log.id(form.id)}${chalk.gray(')')}`;
-
 const status = (value: FormAction['status']): string => {
   const text = value.replaceAll('_', ' ');
   return value === 'active' ? chalk.green(text) : chalk.yellow(text);
@@ -54,14 +47,19 @@ const captcha = (form: FormDetail): string | null => {
 
 /**
  * A form's details: the rows that `get` and `update` print, and the note
- * that `create` prints.
+ * that `create` prints. With `created` the form was just made, and its id
+ * is in the Formspree red, since that's what to copy.
  */
-export const details = (form: FormDetail): layout.Pairs => {
+export const details = (
+  form: FormDetail,
+  { created = false }: { created?: boolean } = {},
+): layout.Pairs => {
   const dashboard = form.links?.dashboard;
 
   return [
     ['Submit to', chalk.cyan(form.submission_url || form.url)],
-    ['Hashid', form.hashid],
+    ['ID', created ? log.id(form.id) : form.id],
+    ['HashID', form.hashid],
     ['Project', form.project_id],
     ['Key', form.key],
     [

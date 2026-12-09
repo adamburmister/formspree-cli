@@ -35,7 +35,7 @@ const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
   return {
     json: () => updated,
     text: () => {
-      log.success(`Form updated: ${forms.line(updated.form)}`);
+      log.success(`Form updated: ${forms.title(updated.form)}`);
       console.log('');
       layout.rows(forms.details(updated.form));
     },

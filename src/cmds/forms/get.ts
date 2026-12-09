@@ -49,7 +49,7 @@ const handler = runner.run(async (args: GetArgs, formspree) => {
     json: async () =>
       args.submissions ? { ...found, submissions: await page.json() } : found,
     text: async () => {
-      layout.block([forms.line(form)]);
+      layout.block([forms.title(form)]);
       layout.rows(forms.details(form));
 
       if (await wantsSubmissions(args)) await page.text();
