@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isSea } from 'node:sea';
 import chalk from 'chalk';
 import { configDir } from './credentials.ts';
 import * as log from './log.ts';
@@ -67,12 +68,16 @@ const notice = (latest: string): void => {
   console.error('');
 };
 
-// The script that asks the registry: beside this file, with its extension
-// (.ts when run from source, .js once built).
-const refreshScript = path.join(
-  import.meta.dirname,
-  `version_refresh${path.extname(import.meta.filename)}`,
-);
+/**
+ * The argument that makes the CLI ask the registry and nothing else. The
+ * check starts the CLI again with it, so there is no second script to find:
+ * built as one executable, the CLI is the only file there is.
+ */
+export const REFRESH = '__version-refresh';
+
+// How this CLI was started: node and its script, or the executable alone.
+const self = (): string[] =>
+  isSea() || process.argv[1] === undefined ? [] : [process.argv[1]];
 
 /**
  * Says when a later version is out, without holding the command up.
@@ -100,7 +105,7 @@ export const versionCheck = (): void => {
   try {
     // Marked as checked first, so commands run meanwhile don't ask too.
     writeCache({ ...cache, checkedAt: Date.now() });
-    spawn(process.execPath, [refreshScript], {
+    spawn(process.execPath, [...self(), REFRESH], {
       detached: true,
       stdio: 'ignore',
     }).unref();

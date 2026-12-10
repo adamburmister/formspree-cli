@@ -1,6 +1,6 @@
-// Run detached by version_check.ts: asks the registry for the latest
-// version and saves it for the next command to read. It prints nothing,
-// and a failure leaves the last answer in place.
+// What the CLI does when version_check.ts starts it detached: asks the
+// registry for the latest version and saves it for the next command to
+// read. It prints nothing, and a failure leaves the last answer in place.
 import { readCache, writeCache } from './version_check.ts';
 
 const LATEST = 'https://registry.npmjs.org/@formspree/cli/latest';
@@ -25,5 +25,3 @@ export const refresh = async (): Promise<void> => {
     // Offline, or the registry is down: try again tomorrow.
   }
 };
-
-if (import.meta.main) await refresh();

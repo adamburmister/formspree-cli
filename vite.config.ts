@@ -14,6 +14,7 @@ export default defineConfig({
     sortPackageJson: true,
     ignorePatterns: [
       'dist',
+      'build',
       'package-lock.json',
       '.github',
       // Written by `npm run openapi`, as the server sends it.
@@ -23,19 +24,27 @@ export default defineConfig({
     ],
   },
   lint: {
-    ignorePatterns: ['dist/**', 'src/formspree/spec/**'],
+    ignorePatterns: ['dist/**', 'build/**', 'src/formspree/spec/**'],
     // `vp check` also type-checks the project that tsconfig.json describes.
     options: { typeAware: true, typeCheck: true },
   },
   staged: {
     '*': 'vp check --fix',
   },
-  // `vp pack` builds what is published. dist/cli.js is the bin, and
-  // version_check.ts starts dist/version_refresh.js by its path, so each is
-  // an entry. The dependencies stay imports: npm installs them.
-  pack: {
-    entry: ['src/cli.ts', 'src/version_refresh.ts'],
-    // .js, not .mjs: the package is an ES module, and its bin is dist/cli.js.
-    fixedExtension: false,
-  },
+  // `vp pack` builds what is published: dist/cli.js, the bin. The
+  // dependencies stay imports: npm installs them.
+  // `EXE=1 vp pack` builds build/cli, one executable, instead.
+  pack: process.env.EXE
+    ? {
+        entry: 'src/cli.ts',
+        exe: true,
+        outDir: 'build',
+        // An executable has no node_modules: every dependency goes inside it.
+        deps: { alwaysBundle: /./ },
+      }
+    : {
+        entry: 'src/cli.ts',
+        // .js, not .mjs: the package is an ES module, and its bin is dist/cli.js.
+        fixedExtension: false,
+      },
 });
