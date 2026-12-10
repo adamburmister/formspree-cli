@@ -65,7 +65,7 @@ jobs:
           command: |
             cd ~/install
             export FORMSPREE_CONFIG_DIR=$(mktemp -d)
-            node node_modules/@formspree/cli/dist/version_refresh.js
+            npx formspree __version-refresh
             grep '"latest"' "$FORMSPREE_CONFIG_DIR/update-check.json"
 
 workflows:

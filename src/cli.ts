@@ -17,7 +17,8 @@ import { Failed } from './outcome.ts';
 import * as terminal from './terminal.ts';
 import { commandOf, explain } from './usage.ts';
 import { version } from './version.ts';
-import { versionCheck } from './version_check.ts';
+import { REFRESH, versionCheck } from './version_check.ts';
+import { refresh } from './version_refresh.ts';
 
 // A project's .env supplies deploy keys and the secrets formspree.json
 // refers to. Quiet: dotenv would otherwise announce itself on stdout.
@@ -27,6 +28,12 @@ terminal.assumeWidth(process.stdout);
 terminal.assumeWidth(process.stderr);
 
 const argv = hideBin(process.argv);
+
+// Started detached by the version check: ask the registry, and nothing else.
+if (argv[0] === REFRESH) {
+  await refresh();
+  process.exit();
+}
 
 // JSON or text, decided once for the whole run. An agent reading the output
 // gets JSON without asking for it; --json and --no-json say which, whoever
