@@ -67,7 +67,8 @@ describe('the check', () => {
     expect(spawned).toHaveBeenCalledTimes(1);
     expect(spawned).toHaveBeenCalledWith(
       process.execPath,
-      [path.join(import.meta.dirname, '..', 'src', 'version_refresh.ts')],
+      // The CLI itself, started again with the argument that only refreshes.
+      [process.argv[1], '__version-refresh'],
       { detached: true, stdio: 'ignore' },
     );
     expect(spawned.mock.results[0]?.value.unref).toHaveBeenCalled();
