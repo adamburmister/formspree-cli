@@ -1255,6 +1255,7 @@
             "title": "Project Id"
           },
           "submission_url": {
+            "description": "Legacy OAuth tokens only. Every other caller reads links.submit.",
             "title": "Submission Url",
             "type": "string"
           },
@@ -1313,6 +1314,10 @@
             "title": "Submissions",
             "type": "string"
           },
+          "submit": {
+            "title": "Submit",
+            "type": "string"
+          },
           "validate": {
             "title": "Validate",
             "type": "string"
@@ -1323,6 +1328,7 @@
           "project",
           "validate",
           "submissions",
+          "submit",
           "dashboard"
         ],
         "title": "FormLinks",
@@ -1335,7 +1341,7 @@
             "$ref": "#/components/schemas/FormDetail"
           },
           "next_steps": {
-            "description": "On a create or a PATCH.",
+            "description": "On a create or a PATCH. Not sent to legacy OAuth tokens.",
             "items": {
               "$ref": "#/components/schemas/NextStep"
             },
@@ -1937,7 +1943,7 @@
             "type": "string"
           },
           "id": {
-            "description": "The route's operationId, which is also its MCP tool's name. Left off for a route outside the /api/v1 documents.",
+            "description": "The route's operationId, which is also its MCP tool's name if the route is a tool. Left off for a route outside the /api/v1 documents.",
             "title": "Id",
             "type": "string"
           },
@@ -2964,7 +2970,6 @@
         "summary": "Start an export of a form's submissions to a file",
         "x-mcp-annotations": {
           "destructiveHint": false,
-          "idempotentHint": true,
           "openWorldHint": false,
           "readOnlyHint": false
         }
@@ -3068,6 +3073,7 @@
                         "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
                         "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
                         "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                        "submit": "https://formspree.io/f/xyzabcde",
                         "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
                       },
                       "name": "Contact form",
@@ -3167,17 +3173,17 @@
                       "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
                       "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
                       "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                      "submit": "https://formspree.io/f/xyzabcde",
                       "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
                     },
                     "name": "Contact form",
                     "project_id": "proj_2pn3r0jq7zz0t",
-                    "submission_url": "https://formspree.io/f/xyzabcde",
                     "url": "https://formspree.io/f/xyzabcde"
                   },
                   "next_steps": [
                     {
                       "actor": "agent",
-                      "detail": "Set your HTML form's action to submission_url and its method to POST. Or, send JSON to submission_url in a POST request with Accept: application/json.",
+                      "detail": "Set your HTML form's action to links.submit and its method to POST. Or, send JSON to links.submit in a POST request with Accept: application/json.",
                       "step": "wire_endpoint",
                       "title": "Connect your form to its endpoint"
                     },
@@ -3218,8 +3224,7 @@
         "summary": "Create a form",
         "x-mcp-annotations": {
           "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false,
+          "openWorldHint": true,
           "readOnlyHint": false
         }
       }
@@ -3311,11 +3316,11 @@
                       "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
                       "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
                       "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                      "submit": "https://formspree.io/f/xyzabcde",
                       "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
                     },
                     "name": "Contact form",
                     "project_id": "proj_2pn3r0jq7zz0t",
-                    "submission_url": "https://formspree.io/f/xyzabcde",
                     "url": "https://formspree.io/f/xyzabcde"
                   }
                 },
@@ -3406,17 +3411,17 @@
                       "project": "https://formspree.io/api/v1/projects/proj_2pn3r0jq7zz0t",
                       "self": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
                       "submissions": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1",
+                      "submit": "https://formspree.io/f/xyzabcde",
                       "validate": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1/validate"
                     },
                     "name": "Contact form",
                     "project_id": "proj_2pn3r0jq7zz0t",
-                    "submission_url": "https://formspree.io/f/xyzabcde",
                     "url": "https://formspree.io/f/xyzabcde"
                   },
                   "next_steps": [
                     {
                       "actor": "agent",
-                      "detail": "Set your HTML form's action to submission_url and its method to POST. Or, send JSON to submission_url in a POST request with Accept: application/json.",
+                      "detail": "Set your HTML form's action to links.submit and its method to POST. Or, send JSON to links.submit in a POST request with Accept: application/json.",
                       "step": "wire_endpoint",
                       "title": "Connect your form to its endpoint"
                     },
@@ -3456,8 +3461,8 @@
         },
         "summary": "Change a form. Fields and actions you leave out stay as they are",
         "x-mcp-annotations": {
-          "destructiveHint": false,
-          "openWorldHint": false,
+          "destructiveHint": true,
+          "openWorldHint": true,
           "readOnlyHint": false
         }
       }
@@ -3512,7 +3517,7 @@
         "x-mcp-annotations": {
           "destructiveHint": false,
           "openWorldHint": false,
-          "readOnlyHint": false
+          "readOnlyHint": true
         }
       }
     },
@@ -3723,7 +3728,6 @@
         "summary": "Create a project",
         "x-mcp-annotations": {
           "destructiveHint": false,
-          "idempotentHint": true,
           "openWorldHint": false,
           "readOnlyHint": false
         }
@@ -3885,7 +3889,7 @@
         },
         "summary": "Rename a project",
         "x-mcp-annotations": {
-          "destructiveHint": false,
+          "destructiveHint": true,
           "openWorldHint": false,
           "readOnlyHint": false
         }
@@ -4032,7 +4036,6 @@
         "summary": "Create an email template in a project",
         "x-mcp-annotations": {
           "destructiveHint": false,
-          "idempotentHint": true,
           "openWorldHint": false,
           "readOnlyHint": false
         }
@@ -4093,7 +4096,7 @@
         "x-mcp-annotations": {
           "destructiveHint": false,
           "openWorldHint": false,
-          "readOnlyHint": false
+          "readOnlyHint": true
         }
       }
     },
@@ -4277,7 +4280,7 @@
         },
         "summary": "Change an email template. Fields you leave out stay as they are",
         "x-mcp-annotations": {
-          "destructiveHint": false,
+          "destructiveHint": true,
           "openWorldHint": false,
           "readOnlyHint": false
         }

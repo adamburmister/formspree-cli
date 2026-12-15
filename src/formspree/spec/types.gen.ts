@@ -671,6 +671,8 @@ export type FormDetail = {
     project_id: string | null;
     /**
      * Submission Url
+     *
+     * Legacy OAuth tokens only. Every other caller reads links.submit.
      */
     submission_url?: string;
     /**
@@ -706,6 +708,10 @@ export type FormLinks = {
      */
     submissions: string;
     /**
+     * Submit
+     */
+    submit: string;
+    /**
      * Validate
      */
     validate: string;
@@ -719,7 +725,7 @@ export type FormResponse = {
     /**
      * Next Steps
      *
-     * On a create or a PATCH.
+     * On a create or a PATCH. Not sent to legacy OAuth tokens.
      */
     next_steps?: Array<NextStep>;
 };
@@ -1131,7 +1137,7 @@ export type StepOperation = {
     /**
      * Id
      *
-     * The route's operationId, which is also its MCP tool's name. Left off for a route outside the /api/v1 documents.
+     * The route's operationId, which is also its MCP tool's name if the route is a tool. Left off for a route outside the /api/v1 documents.
      */
     id?: string;
     /**
