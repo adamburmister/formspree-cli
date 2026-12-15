@@ -50,6 +50,14 @@ const captcha = (form: FormDetail): string | null => {
  * that `create` prints. With `created` the form was just made, and its id
  * is in the Formspree red, since that's what to copy.
  */
+/**
+ * Where the form's HTML posts to. An older server sends it as
+ * `submission_url` or only as `url`, and not in the links.
+ */
+export const submitUrl = (
+  form: Pick<FormDetail, 'links' | 'submission_url' | 'url'>,
+): string => form.links?.submit || form.submission_url || form.url;
+
 export const details = (
   form: FormDetail,
   { created = false }: { created?: boolean } = {},
@@ -57,7 +65,7 @@ export const details = (
   const dashboard = form.links?.dashboard;
 
   return [
-    ['Submit to', chalk.cyan(form.submission_url || form.url)],
+    ['Submit to', chalk.cyan(submitUrl(form))],
     ['ID', created ? log.id(form.id) : form.id],
     ['HashID', form.hashid],
     ['Project', form.project_id],
@@ -80,7 +88,7 @@ export const details = (
  */
 export const dashboardUrl = (form: FormDetail): string =>
   form.links?.dashboard ||
-  (form.submission_url || form.url).replace(/\/f\/([^/]+)$/, '/forms/$1');
+  submitUrl(form).replace(/\/f\/([^/]+)$/, '/forms/$1');
 
 /**
  * Asks which of `choices` is meant, with `message` saying what for.
