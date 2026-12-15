@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { dashboardUrl } from '../forms.ts';
+import { dashboardUrl, submitUrl } from '../forms.ts';
 import * as layout from '../layout.ts';
 import type { FieldRules, FieldType, FormDetail } from '../types.ts';
 
@@ -48,7 +48,7 @@ const control = (name: string, rules: FieldRules): string => {
  * snippet passes the form's own validation. The message comes last.
  */
 const snippet = (
-  form: Pick<FormDetail, 'fields' | 'submission_url' | 'url'>,
+  form: Pick<FormDetail, 'fields' | 'links' | 'submission_url' | 'url'>,
 ): string => {
   const rules = form.fields ?? {};
   const named = Object.keys(rules).filter((name) => name !== 'message');
@@ -66,7 +66,7 @@ const snippet = (
   return [
     '<!-- modify this form HTML and place wherever you want your form -->',
     '<form',
-    `  action="${escape(form.submission_url || form.url)}"`,
+    `  action="${escape(submitUrl(form))}"`,
     '  method="POST"',
     ...(uploads ? ['  enctype="multipart/form-data"'] : []),
     '>',
