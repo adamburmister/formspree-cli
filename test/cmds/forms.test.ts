@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as log from '../../src/log.ts';
+import { submitUrl } from '../../src/forms.ts';
 import { command as list } from '../../src/cmds/forms/list.ts';
 import { command as get } from '../../src/cmds/forms/get.ts';
 import { command as create } from '../../src/cmds/forms/create.ts';
@@ -69,7 +70,6 @@ const form: FormSeed = {
     { app: 'mailchimp', status: 'needs_connection' },
     { type: 'webhook', status: 'active' },
   ],
-  submission_url: 'https://formspree.io/f/xyzabcde',
 };
 
 const VERIFY =
@@ -82,7 +82,7 @@ const nextSteps: NextStep[] = [
     title: 'Connect your form to its endpoint',
     actor: 'agent',
     detail:
-      "Set your HTML form's action to submission_url and its method to POST. Or, send JSON to submission_url in a POST request with Accept: application/json.",
+      "Set your HTML form's action to links.submit and its method to POST. Or, send JSON to links.submit in a POST request with Accept: application/json.",
   },
   {
     step: 'verify_email',
@@ -134,7 +134,6 @@ const other: FormSeed = {
   name: 'Newsletter',
   hashid: 'mnopqrst',
   url: 'https://formspree.io/f/mnopqrst',
-  submission_url: 'https://formspree.io/f/mnopqrst',
 };
 
 const marketingProject: ProjectSeed = {
@@ -153,7 +152,6 @@ describe('forms list', () => {
       name: null,
       hashid: 'mnopqrst',
       url: 'https://formspree.io/f/mnopqrst',
-      submission_url: 'https://formspree.io/f/mnopqrst',
       project_id: null,
     };
     formspree.forms = [form, loose];
@@ -227,6 +225,25 @@ describe('forms get', () => {
     expect(shown).toContain('mailchimp · needs connection');
     expect(shown).toContain('webhook · active');
     expect(shown).toContain('https://formspree.io/forms/xyzabcde');
+  });
+
+  it('shows the address that the links give to submit to', async () => {
+    const submit = 'https://submit.example/f/xyzabcde';
+    formspree.forms = [{ ...form, links: { submit } }];
+
+    await runLine(get, 'xyzabcde');
+
+    expect(output(console.log)).toContain(`  Submit to  ${submit}`);
+  });
+
+  // A server from before links.submit names the address in one of two
+  // older fields.
+  it('reads the address to submit to from an older answer', () => {
+    const url = 'https://formspree.io/f/xyzabcde';
+    const submission_url = 'https://formspree.io/f/older';
+
+    expect(submitUrl({ url, submission_url })).toBe(submission_url);
+    expect(submitUrl({ url })).toBe(url);
   });
 
   // The form's id names it everywhere but a site's code, which needs the

@@ -735,6 +735,7 @@ export class FakeFormspree implements Formspree {
         project: form.project_id ? `${API}/projects/${form.project_id}` : null,
         validate: `${API}/forms/${form.id}/validate`,
         submissions: `${API}/submissions?form_id=${form.id}`,
+        submit: form.url,
         dashboard: `https://formspree.io/forms/${form.hashid}`,
         ...form.links,
       },
