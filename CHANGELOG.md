@@ -28,7 +28,7 @@ Version 1.0.0 is a rewrite of the CLI. It adds commands that manage your project
 
 - `projects list`, `get`, `create`, `rename`, and `delete`.
 - `forms list`, `get`, `create`, `update`, `delete`, and `validate`.
-- `submissions list`, `get`, `delete`, and `export`. `list` takes `--after` and `--before` for a date range. A time without an offset is in the time zone of your computer.
+- `submissions list`, `get`, and `delete`. `list` takes `--after` and `--before` for a date range. A time without an offset is in the time zone of your computer.
 - `open` opens the dashboard, the page of a form or a project, or the docs in your browser. `open --url` prints the link.
 - Every command that takes a form takes its `form_…` ID or its HashID. The details of a form show each one on a row of its own.
 - `projects delete` deletes the forms of the project first. You must agree to that in a terminal, or pass `--yes --forms`.
@@ -54,7 +54,7 @@ Version 1.0.0 is a rewrite of the CLI. It adds commands that manage your project
 - An agent has no browser, so `login --json` starts a login for someone else to approve. It prints the link and the code as JSON, and returns. `login --complete` finishes the login.
 - For an agent, a next step is the CLI command that does it. An example is `formspree projects list` after a project ID that is not valid.
 - The exit code is 2 for a command line that is not valid, and 3 for not found. It is 4 for a missing or refused login or key. Other failures exit with 1.
-- `projects create`, `forms create`, and `submissions export` take `--idempotency-key`, which makes a retry safe.
+- `projects create` and `forms create` take `--idempotency-key`, which makes a retry safe.
 - Piped output is plain text, with no banner, version line, or borders, and piped help is not wrapped. `FORCE_COLOR=1` keeps the look of the terminal.
 - The note about the server (`FORMSPREE_API_URL`) goes to stderr. Stdout holds only the output of the command.
 

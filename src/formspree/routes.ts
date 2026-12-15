@@ -68,12 +68,6 @@ const rows: Rows = {
   }),
   getSubmission: (id) => ({ path: { submission_id: id } }),
   deleteSubmission: (id) => ({ path: { submission_id: id } }),
-
-  exportSubmissions: ({ form, format }, options) => ({
-    body: { form_id: form, format },
-    headers: idempotency(options),
-  }),
-  getExport: (id) => ({ path: { export_id: id } }),
 };
 
 /** A row's parts, whichever operation it is for. */

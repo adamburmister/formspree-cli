@@ -30,7 +30,6 @@ describe('a route', () => {
     ['updateForm', 'form', () => request('updateForm', '', {})],
     ['deleteForm', 'form', () => request('deleteForm', '')],
     ['deleteSubmission', 'submission', () => request('deleteSubmission', '')],
-    ['getExport', 'export', () => request('getExport', '')],
   ])('%s refuses an empty id', (_, noun, send) => {
     expect(send).toThrow(`The ${noun} id is empty`);
   });
@@ -144,37 +143,12 @@ describe('listSubmissions', () => {
 });
 
 describe('the requests that can be repeated', () => {
-  it('names the form to export as the API does', () => {
-    const sent = request('exportSubmissions', {
-      form: 'form_1',
-      format: 'csv',
-    });
-
-    expect(sent).toEqual({
-      method: 'post',
-      path: '/api/v1/exports',
-      body: { form_id: 'form_1', format: 'csv' },
-      anonymous: false,
-      idempotent: true,
-      empty: false,
-    });
-  });
-
   it.each([
     [
       'createProject',
       () => request('createProject', {}, { idempotencyKey: 'k1' }),
     ],
     ['createForm', () => request('createForm', {}, { idempotencyKey: 'k1' })],
-    [
-      'exportSubmissions',
-      () =>
-        request(
-          'exportSubmissions',
-          { form: 'form_1', format: 'json' },
-          { idempotencyKey: 'k1' },
-        ),
-    ],
   ])('%s sends its idempotency key as a header', (_, send) => {
     expect(send().headers).toEqual({ 'Idempotency-Key': 'k1' });
   });

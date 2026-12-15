@@ -13,7 +13,6 @@ import type {
   CreateFormBody,
   CreateProjectBody,
   Credential,
-  ExportFormat,
   FormAction,
   FormBody,
   FormDetail,
@@ -21,7 +20,6 @@ import type {
   NextStep,
   Project,
   Submission,
-  SubmissionExport,
   ValidationResult,
 } from '../../src/types.ts';
 import * as http from '../../src/formspree/http.ts';
@@ -257,9 +255,6 @@ export const notFound = {
     'No submission with that id exists in the accounts that this API key can use.',
     [listSubmissions],
   ),
-  export: missing(
-    'No export with that id exists in the accounts that this API key can use. An export is kept for 4 hours.',
-  ),
 };
 
 /** The 409 for a project that still has forms that are not deleted. */
@@ -399,12 +394,10 @@ export class FakeFormspree implements Formspree {
    */
   credential: Credential | undefined;
   submissions: Submission[] = [];
-  exports: SubmissionExport[] = [];
 
   /** What the two creates send back as `next_steps`. */
   nextSteps: NextStep[] | undefined;
   validation: ValidationResult = { valid: true, errors: [] };
-  progress: Partial<SubmissionExport>[] = [];
 
   readonly calls: { operation: Operation; args: unknown[] }[] = [];
 
@@ -617,40 +610,6 @@ export class FakeFormspree implements Formspree {
     return this.#serve('deleteSubmission', [id], () => {
       const submission = this.#submission(id);
       this.submissions = this.submissions.filter((s) => s !== submission);
-    });
-  }
-
-  exportSubmissions(
-    body: { form: string; format: ExportFormat },
-    options?: Idempotent,
-  ) {
-    return this.#serve('exportSubmissions', [body, options], () =>
-      this.#idempotent('exportSubmissions', options, () => {
-        const form = this.#form(body.form);
-        const id = `exp_${++this.#made}`;
-        const started: SubmissionExport = {
-          id,
-          form_id: form.id,
-          status: 'pending',
-          url: null,
-          links: {
-            self: `${API}/exports/${id}`,
-            form: `${API}/forms/${form.id}`,
-          },
-        };
-        this.exports.push(started);
-        return { export: started };
-      }),
-    );
-  }
-
-  getExport(id: string) {
-    return this.#serve('getExport', [id], () => {
-      const found = this.exports.find((e) => e.id === id);
-      if (!found) throw new Refused(404, notFound.export);
-      const checked = { ...found, ...this.progress.shift() };
-      this.exports = this.exports.map((e) => (e === found ? checked : e));
-      return { export: checked };
     });
   }
 

@@ -2,8 +2,6 @@ import type {
   AccountsResponse,
   CreateFormBody,
   CreateProjectBody,
-  ExportFormat,
-  ExportResponse,
   FormBody,
   FormResponse,
   FormsResponse,
@@ -83,12 +81,6 @@ export interface Formspree {
   listSubmissions(query: SubmissionsQuery): Promise<SubmissionsResponse>;
   getSubmission(id: string): Promise<SubmissionResponse>;
   deleteSubmission(id: string): Promise<void>;
-
-  exportSubmissions(
-    body: { form: string; format: ExportFormat },
-    options?: Idempotent,
-  ): Promise<Created<ExportResponse>>;
-  getExport(id: string): Promise<ExportResponse>;
 }
 
 export class Refused extends Error {
