@@ -8,10 +8,8 @@ import type {
   DeleteProjectData,
   DeleteSubmissionData,
   DeleteTemplateData,
-  ExportSubmissionsData,
   GetAccountData,
   GetAccountByIdData,
-  GetExportData,
   GetFormData,
   GetIndexData,
   GetOpenApiData,
@@ -54,10 +52,8 @@ export interface Requests {
   deleteProject: DeleteProjectData;
   deleteSubmission: DeleteSubmissionData;
   deleteTemplate: DeleteTemplateData;
-  exportSubmissions: ExportSubmissionsData;
   getAccount: GetAccountData;
   getAccountById: GetAccountByIdData;
-  getExport: GetExportData;
   getForm: GetFormData;
   getIndex: GetIndexData;
   getOpenApi: GetOpenApiData;
@@ -84,10 +80,8 @@ export const operations = {
   deleteProject: { method: 'delete', path: '/projects/{project_id}', empty: true },
   deleteSubmission: { method: 'delete', path: '/submissions/{submission_id}', empty: true },
   deleteTemplate: { method: 'delete', path: '/projects/{project_id}/templates/{template_id}', empty: true },
-  exportSubmissions: { method: 'post', path: '/exports', idempotent: true },
   getAccount: { method: 'get', path: '/account' },
   getAccountById: { method: 'get', path: '/accounts/{account_id}' },
-  getExport: { method: 'get', path: '/exports/{export_id}' },
   getForm: { method: 'get', path: '/forms/{form_id}' },
   getIndex: { method: 'get', path: '/', anonymous: true },
   getOpenApi: { method: 'get', path: '/openapi.json', anonymous: true },
