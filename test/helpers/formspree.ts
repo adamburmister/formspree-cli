@@ -498,13 +498,18 @@ export class FakeFormspree implements Formspree {
     });
   }
 
-  listForms(query?: { project?: string | undefined }) {
+  listForms(query?: {
+    project?: string | undefined;
+    account?: string | undefined;
+  }) {
     return this.#serve('listForms', [query], () => {
       if (query?.project) this.#project(query.project);
-      const forms = this.forms.filter(
-        (form) => !query?.project || form.project_id === query.project,
-      );
-      return { forms: forms.map((form) => summary(this.#sentForm(form))) };
+      if (query?.account) checkId('account_id', 'acct', query.account);
+      const forms = this.forms
+        .filter((form) => !query?.project || form.project_id === query.project)
+        .map((form) => this.#sentForm(form))
+        .filter((form) => !query?.account || form.account_id === query.account);
+      return { forms: forms.map((form) => summary(form)) };
     });
   }
 

@@ -147,6 +147,11 @@ it.each([
     ['forms', 'get'],
     'Missing an argument: formspree forms get <form>',
   ],
+  [
+    'an option that takes one value, given twice',
+    ['forms', 'list', '--account', 'acct_a', '--account', 'acct_b'],
+    'Give --account only once',
+  ],
 ])(
   'says what is wrong with %s in a few lines, not the whole help',
   (_case, args, said) => {

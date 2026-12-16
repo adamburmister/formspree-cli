@@ -86,16 +86,23 @@ describe('the lists', () => {
     });
   });
 
-  it('ask for every form, or for one project’s', () => {
+  it('ask for every form, or for one project’s or one account’s', () => {
     expect(request('listForms').query).toBeUndefined();
     expect(request('listForms', { project: 'proj_1' }).query).toEqual({
       project_id: 'proj_1',
     });
+    expect(request('listForms', { account: 'acct_1' }).query).toEqual({
+      account_id: 'acct_1',
+    });
+    expect(
+      request('listForms', { project: 'proj_1', account: 'acct_1' }).query,
+    ).toEqual({ project_id: 'proj_1', account_id: 'acct_1' });
   });
 
   it('leave out a filter that is empty', () => {
     expect(request('listProjects', { account: '' }).query).toBeUndefined();
     expect(request('listForms', { project: '' }).query).toBeUndefined();
+    expect(request('listForms', { account: '' }).query).toBeUndefined();
   });
 });
 

@@ -54,6 +54,7 @@ formspree projects rename <project-id> "Docs site"
 formspree projects delete <project-id>
 
 formspree forms list --project <project-id>
+formspree forms list --account <account-id>
 formspree forms create "Contact" --project <project-id> --email you@example.com --app slack
 formspree forms get <form-id>
 formspree forms update <form-id> --webhook https://example.com/hook

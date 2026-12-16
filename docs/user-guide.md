@@ -240,7 +240,7 @@ After the forms are deleted, Formspree needs a short time before it can delete t
 formspree forms list
 ```
 
-The list shows the name, the form ID, the project, and the endpoint of each form. To see the forms of one project, add `--project <project-id>`.
+The list shows the name, the form ID, the project, and the endpoint of each form. To see the forms of one project, add `--project <project-id>`. To see the forms of one account, add `--account <account-id>`. You can give both options together.
 
 ### Create a form
 

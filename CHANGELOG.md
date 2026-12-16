@@ -28,6 +28,7 @@ Version 1.0.0 is a rewrite of the CLI. It adds commands that manage your project
 
 - `projects list`, `get`, `create`, `rename`, and `delete`.
 - `forms list`, `get`, `create`, `update`, `delete`, and `validate`.
+- `forms list --account` lists the forms of one account. `--project` lists the forms of one project.
 - `submissions list`, `get`, and `delete`. `list` takes `--after` and `--before` for a date range. A time without an offset is in the time zone of your computer.
 - `open` opens the dashboard, the page of a form or a project, or the docs in your browser. `open --url` prints the link.
 - Every command that takes a form takes its `form_…` ID or its HashID. The details of a form show each one on a row of its own.
@@ -68,6 +69,7 @@ Version 1.0.0 is a rewrite of the CLI. It adds commands that manage your project
 ### Other changes
 
 - The CLI is written in TypeScript and published as ES modules. Every dependency is on its current version.
+- The CLI refuses an option that takes one value and is given twice, such as `--account a --account b`. An option that can repeat, such as `--email`, still takes each value.
 - The CLI looks for a later version in the background, at most once a day and only in a terminal. Version 0.9 looked before every command.
 
 ## 0.9.1 to 0.9.6

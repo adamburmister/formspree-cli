@@ -43,7 +43,10 @@ const rows: Rows = {
   deleteProject: (id) => ({ path: { project_id: id } }),
 
   listForms: (query) => ({
-    query: { project_id: query?.project || undefined },
+    query: {
+      project_id: query?.project || undefined,
+      account_id: query?.account || undefined,
+    },
   }),
   getForm: (id) => ({ path: { form_id: id } }),
   createForm: (body, options) => ({ body, headers: idempotency(options) }),

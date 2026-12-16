@@ -15,7 +15,7 @@ import * as log from './log.ts';
 import * as outcome from './outcome.ts';
 import { Failed } from './outcome.ts';
 import * as terminal from './terminal.ts';
-import { commandOf, explain } from './usage.ts';
+import { commandOf, explain, once } from './usage.ts';
 import { version } from './version.ts';
 import { versionCheck } from './version_check.ts';
 
@@ -82,6 +82,8 @@ const cli = yargs(argv)
   // A mistyped option or command stops the command, rather than being
   // dropped and leaving it to run without what was asked for.
   .strict()
+  // An option that takes one value and was given twice stops it too.
+  .check(once)
   .recommendCommands()
   .help()
   .alias('help', 'h')
