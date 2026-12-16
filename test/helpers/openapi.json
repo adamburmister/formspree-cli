@@ -2124,6 +2124,18 @@
           "links": {
             "$ref": "#/components/schemas/SubmissionsLinks"
           },
+          "max_history_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most days back this list reaches on the plan of the account that owns the form, counted from the time of the request, not from midnight. Older submissions are left out, and asking for them answers plan-required. null when the plan reads everything it keeps.",
+            "title": "Max History Days"
+          },
           "next_cursor": {
             "anyOf": [
               {
@@ -2154,6 +2166,7 @@
           "total_count",
           "has_more",
           "next_cursor",
+          "max_history_days",
           "links"
         ],
         "title": "SubmissionsResponse",
@@ -4344,6 +4357,7 @@
                     "next": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1&limit=1&cursor=3HQgJcTp1RX.2",
                     "self": "https://formspree.io/api/v1/submissions?form_id=form_2pn3z4prqzza1&limit=1"
                   },
+                  "max_history_days": null,
                   "next_cursor": "3HQgJcTp1RX.2",
                   "submissions": [
                     {

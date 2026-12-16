@@ -1,4 +1,5 @@
 import chalk from 'chalk';
+import * as endpoints from './endpoints.ts';
 import type { Formspree, SubmissionsQuery } from './formspree.ts';
 import * as layout from './layout.ts';
 import * as log from './log.ts';
@@ -149,6 +150,25 @@ const windowText = ({ after, before }: SubmissionsQuery): string =>
     .filter(Boolean)
     .join(' and ');
 
+/** How far back a list reaches when the plan's API history limit cuts it. */
+const lastDays = (days: number): string =>
+  days === 1 ? 'the last day' : `the last ${days} days`;
+
+/**
+ * The days that the plan's API history limit cuts a list to, or null when
+ * the plan reads everything, or the server has no such limit yet.
+ */
+export const historyDays = (data: SubmissionsResponse): number | null =>
+  data.max_history_days ?? null;
+
+/**
+ * Says that the plan cuts the list to `days`, and where to upgrade. The
+ * API gives an upgrade link with a refusal, but not with a cut list, so
+ * the note builds one.
+ */
+export const historyNote = (days: number): string =>
+  `On this plan, the list reaches only ${lastDays(days)}. The full history needs an upgrade: ${endpoints.current()}/plans`;
+
 /** The command that lists the page after `cursor`, with the same options. */
 const nextCommand = (
   cursor: string,
@@ -179,6 +199,29 @@ async function* pages(
 }
 
 /**
+ * The first line of a list: how many submissions it has, or why it has
+ * none. `days` is the plan's API history limit, or null when it has none.
+ */
+const heading = (
+  data: SubmissionsResponse,
+  query: SubmissionsQuery,
+  days: number | null,
+): string => {
+  const window = windowText(query);
+  if (data.submissions.length) {
+    const count = data.total_count;
+    return [`${count} ${count === 1 ? 'submission' : 'submissions'}`, window]
+      .filter(Boolean)
+      .join(' ');
+  }
+  if (query.cursor) return 'No more submissions';
+  if (window) return `No submissions ${window}`;
+  return days === null
+    ? 'No submissions yet'
+    : `No submissions in ${lastDays(days)}`;
+};
+
+/**
  * Prints a form's submissions a page at a time. In a terminal it asks
  * before the next one; elsewhere it ends with the command that prints the
  * next one. With `all` it prints every page without asking.
@@ -193,26 +236,10 @@ const browse = async (
   for await (const data of pages(formspree, query)) {
     if (first) {
       first = false;
-      if (!data.submissions.length) {
-        const window = windowText(query);
-        log.meta(
-          query.cursor
-            ? 'No more submissions'
-            : window
-              ? `No submissions ${window}`
-              : 'No submissions yet',
-        );
-        return;
-      }
-      const count = data.total_count;
-      log.meta(
-        [
-          `${count} ${count === 1 ? 'submission' : 'submissions'}`,
-          windowText(query),
-        ]
-          .filter(Boolean)
-          .join(' '),
-      );
+      const days = historyDays(data);
+      log.meta(heading(data, query, days));
+      if (days !== null) log.meta(historyNote(days));
+      if (!data.submissions.length) return;
     }
     showPage(data.submissions);
 
@@ -234,8 +261,9 @@ const browse = async (
 
 /**
  * A form's submissions. As JSON they are the page the API sent, or with
- * `all` every page's submissions together. A person gets them a page at a
- * time, as `browse` prints them.
+ * `all` every page's submissions together, with `max_history_days` as the
+ * API sent it: the plan's limit in days, null, or no key at all. A person
+ * gets them a page at a time, as `browse` prints them.
  */
 export const list = (
   formspree: Formspree,
@@ -246,10 +274,14 @@ export const list = (
     if (!all) return formspree.listSubmissions(query);
 
     const gathered: Submission[] = [];
+    // Every page of a list gives the same limit. If the server gives none,
+    // the JSON has no such key.
+    let days: SubmissionsResponse['max_history_days'];
     for await (const page of pages(formspree, query)) {
+      days = page.max_history_days;
       gathered.push(...page.submissions);
     }
-    return { submissions: gathered };
+    return { submissions: gathered, max_history_days: days };
   },
   text: () => browse(formspree, query, all),
 });

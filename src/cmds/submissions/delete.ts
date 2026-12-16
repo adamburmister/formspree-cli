@@ -56,6 +56,10 @@ const handler = runner.run((args: DeleteArgs, formspree) =>
         limit: submissions.PAGE_SIZE,
         content: true,
       });
+      const days = submissions.historyDays(listed);
+      if (!listed.submissions.length && days !== null) {
+        return `No submissions to delete. ${submissions.historyNote(days)}`;
+      }
       return listed.submissions;
     },
     pick: submissions.pick,

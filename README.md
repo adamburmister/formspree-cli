@@ -144,6 +144,8 @@ formspree submissions list <form-id> --all --json   # every submission, as JSON
 
 In a terminal, the command asks before it shows the next page. Where nobody can answer, it prints the command for the next page, with `--cursor`. Use `--limit` to change the page size, up to 100. Use `--no-content` to list only the IDs and times.
 
+On a plan without Full API Access, for example the Free and Personal plans, the submissions commands reach only the last 7 days. If the limit applies, `submissions list` says so in the line after the number of submissions. With `--json`, `max_history_days` gives the number of days. See [The history limit of a plan](docs/user-guide.md#the-history-limit-of-a-plan).
+
 Use `--after` and `--before` to list only the submissions of a date range:
 
 ```bash

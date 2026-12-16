@@ -1247,6 +1247,12 @@ export type SubmissionsResponse = {
     has_more: boolean;
     links: SubmissionsLinks;
     /**
+     * Max History Days
+     *
+     * The most days back this list reaches on the plan of the account that owns the form, counted from the time of the request, not from midnight. Older submissions are left out, and asking for them answers plan-required. null when the plan reads everything it keeps.
+     */
+    max_history_days: number | null;
+    /**
      * Next Cursor
      *
      * Send it, unchanged, as cursor for the next page. It carries total_count and the window to that page. null on the last one.

@@ -368,7 +368,7 @@ formspree forms delete <form-id>
 
 The command asks before it deletes. If you do not give a form ID, the command lists your forms so that you can pick one.
 
-You cannot undo a delete. When you delete a form, its submissions are deleted too. If you need the submissions, save them first with `formspree submissions list <form-id> --all --json`.
+You cannot undo a delete. When you delete a form, its submissions are deleted too. If you need the submissions, save them first with `formspree submissions list <form-id> --all --json`. On a plan without Full API Access, that command saves only the submissions of the last 7 days. See [The history limit of a plan](#the-history-limit-of-a-plan).
 
 ### Test a submission
 
@@ -391,6 +391,8 @@ formspree submissions list <form-id>
 ```
 
 The list shows the newest submissions first, 20 on each page. The first line gives the number of submissions. After each page, the command asks if you want to see the next page.
+
+On a plan without Full API Access, the list holds only the submissions of the last 7 days. See [The history limit of a plan](#the-history-limit-of-a-plan).
 
 These options change the list:
 
@@ -436,6 +438,26 @@ formspree submissions delete <submission-id>
 The command asks before it deletes. You cannot undo a delete.
 
 If you do not give a submission ID, the command asks which form you mean. Then it lists the newest submissions of that form so that you can pick one. To skip the question about the form, add `--form <form-id>`.
+
+### The history limit of a plan
+
+On a plan without Full API Access, the CLI reaches only the submissions of the last 7 days. The Free and Personal plans are examples. A plan with Full API Access reaches the full history. The plan of the account that owns the form sets the limit.
+
+If the limit applies, `submissions list` says so in the line after the number of submissions:
+
+```text
+> 3 submissions
+> On this plan, the list reaches only the last 7 days. The full history needs an upgrade: https://formspree.io/plans
+```
+
+These rules apply to a plan that has the limit:
+
+- The number of submissions counts only the last 7 days.
+- If the last 7 days hold no submissions, the list says `No submissions in the last 7 days`. The form can have older submissions.
+- `submissions get` and `submissions delete` refuse a submission that is older than 7 days.
+- `submissions list` refuses an `--after` or `--before` time that is more than 8 days old. The API allows one more day because the 7 days end at the time of each request.
+- Each refusal is an error that names the limit and gives the link to upgrade.
+- The dashboard has a different limit, so it can show submissions that the CLI does not reach.
 
 ## Open the dashboard
 
@@ -576,6 +598,8 @@ formspree submissions list <form-id> --all --json
 ```
 
 Without `--all`, the command prints one page. The JSON then holds a `next_cursor` value. Give that value with `--cursor` to get the next page.
+
+The JSON holds a `max_history_days` value, with `--all` and without it. If the value is a number, the plan limits the list to that number of days, and older submissions are not in the JSON. If the value is `null`, the list has the full history.
 
 ### Make a retry safe
 
