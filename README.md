@@ -144,7 +144,7 @@ formspree submissions list <form-id> --all --json   # every submission, as JSON
 
 In a terminal, the command asks before it shows the next page. Where nobody can answer, it prints the command for the next page, with `--cursor`. Use `--limit` to change the page size, up to 100. Use `--no-content` to list only the IDs and times.
 
-On the Free and Personal plans, `submissions list`, `submissions get`, and `submissions delete` reach only the submissions of the last 7 days. The plan of the account that owns the form sets this limit. If the limit applies, the line after the number of submissions says so, and gives the link to the plans page. With `--json`, `max_history_days` is the number of days, or `null` if the plan reads the full history. The JSON of `--all --json` has it too. If you name an older submission, or a date range that is more than 8 days old, the API refuses the request. The error gives the link to upgrade.
+On a plan without Full API Access, for example the Free and Personal plans, the submissions commands reach only the last 7 days. If the limit applies, `submissions list` says so in the line after the number of submissions. With `--json`, `max_history_days` gives the number of days. See [The history limit of a plan](docs/user-guide.md#the-history-limit-of-a-plan).
 
 Use `--after` and `--before` to list only the submissions of a date range:
 

@@ -156,9 +156,10 @@ const lastDays = (days: number): string =>
 
 /**
  * Says that the plan cuts the list to `days`, and where to upgrade. The
- * API sends no link with a cut list, as it does with a refusal.
+ * API gives an upgrade link with a refusal, but not with a cut list, so
+ * the note builds one.
  */
-const historyNote = (days: number): string =>
+export const historyNote = (days: number): string =>
   `On this plan, the list reaches only ${lastDays(days)}. The full history needs an upgrade: ${endpoints.current()}/plans`;
 
 /** The command that lists the page after `cursor`, with the same options. */
@@ -191,6 +192,29 @@ async function* pages(
 }
 
 /**
+ * The first line of a list: how many submissions it has, or why it has
+ * none. `days` is the plan's API history limit, or null when it has none.
+ */
+const heading = (
+  data: SubmissionsResponse,
+  query: SubmissionsQuery,
+  days: number | null,
+): string => {
+  const window = windowText(query);
+  if (data.submissions.length) {
+    const count = data.total_count;
+    return [`${count} ${count === 1 ? 'submission' : 'submissions'}`, window]
+      .filter(Boolean)
+      .join(' ');
+  }
+  if (query.cursor) return 'No more submissions';
+  if (window) return `No submissions ${window}`;
+  return days === null
+    ? 'No submissions yet'
+    : `No submissions in ${lastDays(days)}`;
+};
+
+/**
  * Prints a form's submissions a page at a time. In a terminal it asks
  * before the next one; elsewhere it ends with the command that prints the
  * next one. With `all` it prints every page without asking.
@@ -207,30 +231,9 @@ const browse = async (
       first = false;
       // A server from before the limit sends no max_history_days.
       const days = data.max_history_days ?? null;
-      if (!data.submissions.length) {
-        const window = windowText(query);
-        log.meta(
-          query.cursor
-            ? 'No more submissions'
-            : window
-              ? `No submissions ${window}`
-              : days === null
-                ? 'No submissions yet'
-                : `No submissions in ${lastDays(days)}`,
-        );
-        if (days !== null) log.meta(historyNote(days));
-        return;
-      }
-      const count = data.total_count;
-      log.meta(
-        [
-          `${count} ${count === 1 ? 'submission' : 'submissions'}`,
-          windowText(query),
-        ]
-          .filter(Boolean)
-          .join(' '),
-      );
+      log.meta(heading(data, query, days));
       if (days !== null) log.meta(historyNote(days));
+      if (!data.submissions.length) return;
     }
     showPage(data.submissions);
 
@@ -252,9 +255,9 @@ const browse = async (
 
 /**
  * A form's submissions. As JSON they are the page the API sent, or with
- * `all` every page's submissions together, with the first page's
- * `max_history_days`: whether the plan cut the list. A person gets them a
- * page at a time, as `browse` prints them.
+ * `all` every page's submissions together, with `max_history_days`: the
+ * plan's limit in days, or null. A person gets them a page at a time, as
+ * `browse` prints them.
  */
 export const list = (
   formspree: Formspree,
@@ -265,15 +268,14 @@ export const list = (
     if (!all) return formspree.listSubmissions(query);
 
     const gathered: Submission[] = [];
-    let first: SubmissionsResponse | undefined;
+    // Every page of a list gives the same limit. A server from before the
+    // limit gives none, and then the JSON has no such key.
+    let days: number | null | undefined;
     for await (const page of pages(formspree, query)) {
-      first ??= page;
+      days = page.max_history_days;
       gathered.push(...page.submissions);
     }
-    return {
-      submissions: gathered,
-      max_history_days: first?.max_history_days,
-    };
+    return { submissions: gathered, max_history_days: days };
   },
   text: () => browse(formspree, query, all),
 });

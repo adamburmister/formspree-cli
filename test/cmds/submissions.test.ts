@@ -510,6 +510,16 @@ describe('submissions list', () => {
       );
     });
 
+    it('counts one day in the singular', async () => {
+      formspree.maxHistoryDays = 1;
+
+      await runLine(list, FORM);
+
+      expect(output(console.log)).toContain(
+        '> No submissions in the last day\n> On this plan, the list reaches only the last day.',
+      );
+    });
+
     it('says so under an empty date window too', async () => {
       await runLine(list, `${FORM} --after 2026-12-01`);
 
@@ -549,18 +559,25 @@ describe('submissions list', () => {
     expect(output(console.log)).not.toMatch(/On this plan|in the last/);
   });
 
-  it('says nothing of a limit to a server that sends none', async () => {
-    formspree.offSpec();
-    formspree.maxHistoryDays = undefined;
-    formspree.submissions = [ada];
+  describe('with a server that sends no max_history_days', () => {
+    beforeEach(() => {
+      formspree.offSpec();
+      formspree.maxHistoryDays = undefined;
+      formspree.submissions = [ada];
+    });
 
-    await runLine(list, FORM);
-    await runLine(list, `${FORM} --all --json`);
+    it('says nothing of a limit', async () => {
+      await runLine(list, FORM);
 
-    const [text = '', json = ''] = output(console.log).split(/\n(?={)/);
-    expect(text).toMatch(/^> 1 submission$/m);
-    expect(text).not.toMatch(/On this plan|undefined/);
-    expect(JSON.parse(json)).toEqual({ submissions: [ada] });
+      expect(output(console.log)).toMatch(/^> 1 submission$/m);
+      expect(output(console.log)).not.toMatch(/On this plan|undefined/);
+    });
+
+    it('leaves the key out of the --all --json document', async () => {
+      await runLine(list, `${FORM} --all --json`);
+
+      expect(JSON.parse(output(console.log))).toEqual({ submissions: [ada] });
+    });
   });
 
   it('counts the submissions before the first page', async () => {
@@ -696,6 +713,25 @@ describe('submissions delete', () => {
         'deleteSubmission',
       ]);
       expect(formspree.sent('deleteSubmission')).toEqual([[ada.id]]);
+    });
+
+    it("says so when the plan's API history limit leaves none to pick", async () => {
+      formspree.submissions = [];
+      formspree.maxHistoryDays = 7;
+
+      await runLine(del, `--form ${FORM}`);
+
+      expect(output(console.log)).toBe(
+        '> No submissions to delete. On this plan, the list reaches only the last 7 days. The full history needs an upgrade: https://formspree.io/plans',
+      );
+    });
+
+    it('says only that there are none when the plan reads everything', async () => {
+      formspree.submissions = [];
+
+      await runLine(del, `--form ${FORM}`);
+
+      expect(output(console.log)).toBe('> No submissions to delete');
     });
 
     it('says so when there are no forms to pick from', async () => {

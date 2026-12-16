@@ -397,7 +397,7 @@ export class FakeFormspree implements Formspree {
   /**
    * What a list of submissions gives as `max_history_days`: the days that
    * the plan's API history limit reaches, or null for a plan that reads
-   * everything. The fake leaves out no submission for it. Undefined is a
+   * everything. The fake does not drop older submissions for it. Undefined is a
    * server from before the limit, which sends no such field: that is off
    * the API document, so call `offSpec` too.
    */
@@ -600,7 +600,6 @@ export class FakeFormspree implements Formspree {
         total_count: matching.length,
         has_more: hasMore,
         next_cursor: hasMore ? cursorAt(end, window) : null,
-        // Undefined is the body of a server that the document doesn't describe.
         max_history_days: this.maxHistoryDays as number | null,
         links: {
           self: `${API}/submissions?form_id=${form.id}`,
