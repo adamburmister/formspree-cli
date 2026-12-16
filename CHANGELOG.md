@@ -9,6 +9,7 @@
 - Accept an account API key with `--key` or `FORMSPREE_API_KEY` in place of a login, for CI.
 - Add `projects list`, `get`, `create`, and `rename`.
 - Add `forms list`, `get`, `create`, `update`, `delete`, and `validate`.
+- Add `--account` to `forms list`, for the forms of one account. `--project` is for the forms of one project.
 - Add `--json` to those commands, and `--idempotency-key` to the two creates.
 - `projects create` and `forms create` ask, in a terminal, for the values that you did not give.
 - `forms create` prints an HTML snippet for the new form, and a link to more code examples.

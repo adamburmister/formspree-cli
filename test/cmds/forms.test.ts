@@ -199,6 +199,74 @@ describe('forms list', () => {
       formspree.answered('listForms'),
     );
   });
+
+  describe('with --account', () => {
+    const agency = 'acct_7d3f9a2c8e1b4f6a0c55';
+    const clientSites: ProjectSeed = {
+      ...marketingProject,
+      id: 'proj_7kq4m7wvxh3c9',
+      name: 'Client sites',
+      account_id: agency,
+    };
+    const landingPages: ProjectSeed = {
+      ...clientSites,
+      id: 'proj_5tz8w2ndbq6f4',
+      name: 'Landing pages',
+    };
+    const newsletter: FormSeed = { ...other, project_id: clientSites.id };
+    const waitlist: FormSeed = {
+      ...other,
+      id: 'form_5tz8w2ndbq6f4',
+      name: 'Waitlist',
+      hashid: 'abcdwxyz',
+      url: 'https://formspree.io/f/abcdwxyz',
+      project_id: landingPages.id,
+    };
+
+    beforeEach(() => {
+      formspree.accounts = [
+        { id: 'acct_aaaaaaaaaaaaaaaaaaaa', name: null, kind: 'personal' },
+        { id: agency, name: 'Acme Agency', kind: 'team' },
+      ];
+      formspree.projects = [marketingProject, clientSites, landingPages];
+      formspree.forms = [form, newsletter, waitlist];
+    });
+
+    it('narrows to one account', async () => {
+      await runLine(list, ['--account', agency]);
+
+      expect(formspree.sent('listForms')).toEqual([[{ account: agency }]]);
+      const shown = output(console.log);
+      expect(shown).toContain('Newsletter');
+      expect(shown).toContain('Waitlist');
+      expect(shown).not.toContain('Contact form');
+    });
+
+    it('narrows to one project of the account with --project', async () => {
+      await runLine(list, ['--account', agency, '--project', landingPages.id]);
+
+      expect(formspree.sent('listForms')).toEqual([
+        [{ account: agency, project: landingPages.id }],
+      ]);
+      const shown = output(console.log);
+      expect(shown).toContain('Waitlist');
+      expect(shown).not.toContain('Newsletter');
+      expect(shown).not.toContain('Contact form');
+    });
+
+    it("prints only the account's forms with --json", async () => {
+      await runLine(list, ['--account', agency, '--json']);
+
+      const printed = JSON.parse(output(console.log)) as {
+        forms: { id: string }[];
+      };
+      expect(printed).toEqual(formspree.answered('listForms'));
+      expect(printed.forms.map((listed) => listed.id)).toEqual([
+        newsletter.id,
+        waitlist.id,
+      ]);
+    });
+  });
 });
 
 describe('forms get', () => {
