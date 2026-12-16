@@ -1,5 +1,6 @@
 import yargs from 'yargs';
 import type { CommandModule } from 'yargs';
+import { once } from '../../src/usage.ts';
 
 /**
  * Runs a command from a command line, as `formspree` would: the words after
@@ -29,6 +30,7 @@ export const runLine = async <T>(
     .command(command)
     .demandCommand()
     .strict()
+    .check(once)
     .help(false)
     .version(false)
     .exitProcess(false)

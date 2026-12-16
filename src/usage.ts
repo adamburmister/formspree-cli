@@ -45,6 +45,49 @@ export const commandOf = (usage: string): string =>
     .filter((word) => !/^[<[]/.test(word))
     .join(' ');
 
+/** A command's options by kind, as yargs lists them for a check. */
+interface Listed {
+  string: readonly string[];
+  number: readonly string[];
+  array: readonly string[];
+  alias: Record<string, readonly string[]>;
+}
+
+/**
+ * Refuses an option that takes one value and was given more than once.
+ * yargs would hand the command a list of the values. A list in a request
+ * goes out under a name that the API does not know, so a filter would be
+ * lost. This is a yargs check: it returns true, or what is wrong.
+ *
+ * @param options The command's options as yargs lists them, where an
+ * alias is among the strings
+ */
+export const once = (
+  argv: Record<string, unknown>,
+  options: object,
+): true | string => {
+  // The types of yargs call this its aliases. yargs 18 passes all that it
+  // knows of the options, and the tests of a repeated option fail if a
+  // later version does not.
+  const {
+    string = [],
+    number = [],
+    array = [],
+    alias = {},
+  } = options as Partial<Listed>;
+  const aliases = Object.values(alias).flat();
+  const repeated = [...string, ...number].filter(
+    (name) =>
+      !array.includes(name) &&
+      !aliases.includes(name) &&
+      Array.isArray(argv[name]),
+  );
+
+  return repeated.length
+    ? `Give ${repeated.map((name) => `--${name}`).join(' and ')} only once`
+    : true;
+};
+
 /**
  * Says what's wrong with a command line in terms of what was typed.
  * yargs' own messages name the problem but not the fix: this adds the

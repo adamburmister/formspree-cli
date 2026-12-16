@@ -24,6 +24,7 @@
 - The box of next steps shows a step for you with its title, its detail, and its link. It shows a step for an agent as the CLI command that does it, for example `formspree projects list` after a project ID that is not valid.
 - Logging in opens the link in your browser as well as printing it. `login --no-browser` only prints it.
 - Refuse an option or command that the CLI does not know, instead of ignoring it.
+- Refuse an option that takes one value and is given twice, such as `--account a --account b`. An option that can repeat, such as `--email`, still takes each value.
 - Add `--json` to `whoami`, `logout`, `init`, `deploy`, and `forms add`.
 - Add `deploy --env-allow`, or `FORMSPREE_DEPLOY_ENV_ALLOW`, to limit which environment variables a `$NAME` in `formspree.json` can read. It takes exact names, or prefixes that end in `*`, for example `--env-allow 'FORMSPREE_*'`. A bare `*` is not a valid pattern. A prefix never allows the CLI's own `FORMSPREE_DEPLOY_KEY`, `FORMSPREE_API_KEY`, or `FORMSPREE_DEPLOY_ENV_ALLOW`: to read one, name it exactly. A `$NAME` that the list does not allow stops the deploy before any request, with the error `ENV_NOT_ALLOWED` and exit code 1. Without the flag or the variable, any variable can be read, as before.
 - With `--json`, every failure prints JSON on stdout. The JSON is the API's error unchanged, or the CLI's own error in the same shape, with a stable `error.code` and the next steps to take.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { closest, commandOf, explain } from '../src/usage.ts';
+import { closest, commandOf, explain, once } from '../src/usage.ts';
 
 const OPTIONS = ['email', 'webhook', 'app', 'project', 'yes', 'json', 'help'];
 
@@ -73,5 +73,44 @@ describe('explain', () => {
     expect(
       explain('Arguments project and account are mutually exclusive', []),
     ).toBe('Arguments project and account are mutually exclusive');
+  });
+});
+
+describe('once', () => {
+  // As yargs lists a command's options: an alias is among the strings.
+  const options = {
+    string: ['key', 'k', 'account', 'email'],
+    number: ['limit'],
+    array: ['email'],
+    alias: { key: ['k'] },
+  };
+
+  it('allows each option given once', () => {
+    expect(once({ key: 'a', k: 'a', account: 'b', limit: 5 }, options)).toBe(
+      true,
+    );
+  });
+
+  it('refuses an option that takes one value and got two', () => {
+    expect(once({ account: ['a', 'b'] }, options)).toBe(
+      'Give --account only once',
+    );
+    expect(once({ limit: [1, 2] }, options)).toBe('Give --limit only once');
+  });
+
+  it('names an option once, and not by its alias', () => {
+    expect(once({ key: ['a', 'b'], k: ['a', 'b'] }, options)).toBe(
+      'Give --key only once',
+    );
+  });
+
+  it('names every option that was given twice', () => {
+    expect(once({ account: ['a', 'b'], limit: [1, 2] }, options)).toBe(
+      'Give --account and --limit only once',
+    );
+  });
+
+  it('allows an option that can repeat', () => {
+    expect(once({ email: ['a@b.c', 'd@e.f'] }, options)).toBe(true);
   });
 });

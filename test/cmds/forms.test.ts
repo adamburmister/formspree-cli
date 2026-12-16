@@ -200,6 +200,19 @@ describe('forms list', () => {
     );
   });
 
+  // Two values would reach the request as a list, under a name that the
+  // API does not know, and the filter would be lost.
+  it.each(['account', 'project'])(
+    'refuses --%s given twice, and sends nothing',
+    async (name) => {
+      await expect(
+        runLine(list, `--${name} one --${name} two`),
+      ).rejects.toThrow(`Give --${name} only once`);
+
+      expect(formspree.calls).toEqual([]);
+    },
+  );
+
   describe('with --account', () => {
     const agency = 'acct_7d3f9a2c8e1b4f6a0c55';
     const clientSites: ProjectSeed = {
