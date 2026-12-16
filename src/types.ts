@@ -1,8 +1,9 @@
 /**
  * The /api/v1 bodies the CLI reads and sends, under the names the CLI
  * calls them by. They are the server's schemas, as src/formspree/spec
- * generates them from its OpenAPI document. Two differ from the document
- * on purpose: a form's `id`, and `Problem`. Each says why.
+ * generates them from its OpenAPI document. Three differ from the document
+ * on purpose: a form's `id`, a list of submissions, and `Problem`. Each
+ * says why.
  */
 import type * as spec from './formspree/spec/types.gen.ts';
 
@@ -31,6 +32,16 @@ export type FormsResponse = Omit<spec.FormsResponse, 'forms'> & {
 export type FormResponse = Omit<spec.FormResponse, 'form'> & {
   form: FormDetail;
 };
+
+/**
+ * A list of submissions, whose `max_history_days` the document requires.
+ * A server from before the plan's API history limit sends none.
+ */
+export type SubmissionsResponse = Omit<
+  spec.SubmissionsResponse,
+  'max_history_days'
+> &
+  Partial<Pick<spec.SubmissionsResponse, 'max_history_days'>>;
 
 /**
  * An RFC 9457 problem. The document requires most of its fields, but the

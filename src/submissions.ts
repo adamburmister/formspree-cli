@@ -155,6 +155,13 @@ const lastDays = (days: number): string =>
   days === 1 ? 'the last day' : `the last ${days} days`;
 
 /**
+ * The days that the plan's API history limit cuts a list to, or null when
+ * the plan reads everything, or the server has no such limit yet.
+ */
+export const historyDays = (data: SubmissionsResponse): number | null =>
+  data.max_history_days ?? null;
+
+/**
  * Says that the plan cuts the list to `days`, and where to upgrade. The
  * API gives an upgrade link with a refusal, but not with a cut list, so
  * the note builds one.
@@ -229,8 +236,7 @@ const browse = async (
   for await (const data of pages(formspree, query)) {
     if (first) {
       first = false;
-      // A server from before the limit sends no max_history_days.
-      const days = data.max_history_days ?? null;
+      const days = historyDays(data);
       log.meta(heading(data, query, days));
       if (days !== null) log.meta(historyNote(days));
       if (!data.submissions.length) return;
@@ -268,9 +274,9 @@ export const list = (
     if (!all) return formspree.listSubmissions(query);
 
     const gathered: Submission[] = [];
-    // Every page of a list gives the same limit. A server from before the
-    // limit gives none, and then the JSON has no such key.
-    let days: number | null | undefined;
+    // Every page of a list gives the same limit. If the server gives none,
+    // the JSON has no such key.
+    let days: SubmissionsResponse['max_history_days'];
     for await (const page of pages(formspree, query)) {
       days = page.max_history_days;
       gathered.push(...page.submissions);

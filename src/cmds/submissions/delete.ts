@@ -56,8 +56,7 @@ const handler = runner.run((args: DeleteArgs, formspree) =>
         limit: submissions.PAGE_SIZE,
         content: true,
       });
-      // A server from before the limit sends no max_history_days.
-      const days = listed.max_history_days ?? null;
+      const days = submissions.historyDays(listed);
       if (!listed.submissions.length && days !== null) {
         return `No submissions to delete. ${submissions.historyNote(days)}`;
       }

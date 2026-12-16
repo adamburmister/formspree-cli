@@ -600,7 +600,7 @@ export class FakeFormspree implements Formspree {
         total_count: matching.length,
         has_more: hasMore,
         next_cursor: hasMore ? cursorAt(end, window) : null,
-        max_history_days: this.maxHistoryDays as number | null,
+        max_history_days: this.maxHistoryDays,
         links: {
           self: `${API}/submissions?form_id=${form.id}`,
           form: `${API}/forms/${form.id}`,

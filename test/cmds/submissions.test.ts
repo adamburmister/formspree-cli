@@ -72,6 +72,11 @@ const many = (n: number): Submission[] =>
     submission(`sub_${String(i).padStart(13, '0')}`),
   );
 
+/** What a list says under its first line when the plan cuts it to 7 days. */
+const HISTORY =
+  'On this plan, the list reaches only the last 7 days. The full history needs an upgrade: https://formspree.io/plans';
+const note = `> ${HISTORY}`;
+
 let formspree: FakeFormspree;
 
 const stdoutTTY = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
@@ -479,9 +484,6 @@ describe('submissions list', () => {
   });
 
   describe("when the plan's API history limit cuts the list", () => {
-    const note =
-      '> On this plan, the list reaches only the last 7 days. The full history needs an upgrade: https://formspree.io/plans';
-
     beforeEach(() => {
       formspree.maxHistoryDays = 7;
     });
@@ -722,7 +724,7 @@ describe('submissions delete', () => {
       await runLine(del, `--form ${FORM}`);
 
       expect(output(console.log)).toBe(
-        '> No submissions to delete. On this plan, the list reaches only the last 7 days. The full history needs an upgrade: https://formspree.io/plans',
+        `> No submissions to delete. ${HISTORY}`,
       );
     });
 
@@ -814,9 +816,7 @@ describe('forms get, then its submissions', () => {
 
     await runLine(getForm, `${FORM} --submissions`);
 
-    expect(output(console.log)).toMatch(
-      /^> 1 submission\n> On this plan, the list reaches only the last 7 days\./m,
-    );
+    expect(output(console.log)).toContain(`> 1 submission\n${note}`);
   });
 
   it('puts them beside the form in one JSON document', async () => {
