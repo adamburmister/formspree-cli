@@ -35,7 +35,9 @@ export type FormResponse = Omit<spec.FormResponse, 'form'> & {
 
 /**
  * A list of submissions, whose `max_history_days` the document requires.
- * A server from before the plan's API history limit sends none.
+ * A server from before the plan's API history limit sends none. When every
+ * server sends it, remove this type, and `historyDays` in
+ * src/submissions.ts with it.
  */
 export type SubmissionsResponse = Omit<
   spec.SubmissionsResponse,

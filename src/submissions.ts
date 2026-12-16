@@ -261,9 +261,9 @@ const browse = async (
 
 /**
  * A form's submissions. As JSON they are the page the API sent, or with
- * `all` every page's submissions together, with `max_history_days`: the
- * plan's limit in days, or null. A person gets them a page at a time, as
- * `browse` prints them.
+ * `all` every page's submissions together, with `max_history_days` as the
+ * API sent it: the plan's limit in days, null, or no key at all. A person
+ * gets them a page at a time, as `browse` prints them.
  */
 export const list = (
   formspree: Formspree,
