@@ -23,6 +23,26 @@ describe('a route', () => {
     );
   });
 
+  // The path without the id is another route: the one for the whole list.
+  it.each([
+    ['getProject', 'project', () => request('getProject', '')],
+    ['deleteProject', 'project', () => request('deleteProject', '')],
+    ['updateForm', 'form', () => request('updateForm', '', {})],
+    ['deleteForm', 'form', () => request('deleteForm', '')],
+    ['deleteSubmission', 'submission', () => request('deleteSubmission', '')],
+  ])('%s refuses an empty id', (_, noun, send) => {
+    expect(send).toThrow(`The ${noun} id is empty`);
+  });
+
+  // A URL reads "." and ".." as "this folder" and "the folder above", so
+  // either one as an id would name the list's route, or the API's root.
+  it.each(['.', '..'])('refuses %j as an id', (id) => {
+    expect(() => request('getProject', id)).toThrow(
+      `"${id}" is not a project id`,
+    );
+    expect(() => request('deleteForm', id)).toThrow(`"${id}" is not a form id`);
+  });
+
   it('sends a body as the command gave it', () => {
     const body = { name: 'Contact', project_id: 'proj_1' };
 
@@ -130,37 +150,12 @@ describe('listSubmissions', () => {
 });
 
 describe('the requests that can be repeated', () => {
-  it('names the form to export as the API does', () => {
-    const sent = request('exportSubmissions', {
-      form: 'form_1',
-      format: 'csv',
-    });
-
-    expect(sent).toEqual({
-      method: 'post',
-      path: '/api/v1/exports',
-      body: { form_id: 'form_1', format: 'csv' },
-      anonymous: false,
-      idempotent: true,
-      empty: false,
-    });
-  });
-
   it.each([
     [
       'createProject',
       () => request('createProject', {}, { idempotencyKey: 'k1' }),
     ],
     ['createForm', () => request('createForm', {}, { idempotencyKey: 'k1' })],
-    [
-      'exportSubmissions',
-      () =>
-        request(
-          'exportSubmissions',
-          { form: 'form_1', format: 'json' },
-          { idempotencyKey: 'k1' },
-        ),
-    ],
   ])('%s sends its idempotency key as a header', (_, send) => {
     expect(send().headers).toEqual({ 'Idempotency-Key': 'k1' });
   });

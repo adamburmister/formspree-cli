@@ -56,8 +56,3 @@ export type FormBody = Omit<spec.UpdateForm, 'name'> &
 export type CreateFormBody = spec.CreateForm;
 
 export type CreateProjectBody = spec.CreateProject;
-
-export type ExportFormat = NonNullable<spec.CreateExport['format']>;
-
-/** A file of a form's submissions, made in the background. */
-export type SubmissionExport = spec.Export;

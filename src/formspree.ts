@@ -2,8 +2,6 @@ import type {
   AccountsResponse,
   CreateFormBody,
   CreateProjectBody,
-  ExportFormat,
-  ExportResponse,
   FormBody,
   FormResponse,
   FormsResponse,
@@ -86,12 +84,6 @@ export interface Formspree {
   listSubmissions(query: SubmissionsQuery): Promise<SubmissionsResponse>;
   getSubmission(id: string): Promise<SubmissionResponse>;
   deleteSubmission(id: string): Promise<void>;
-
-  exportSubmissions(
-    body: { form: string; format: ExportFormat },
-    options?: Idempotent,
-  ): Promise<Created<ExportResponse>>;
-  getExport(id: string): Promise<ExportResponse>;
 }
 
 export class Refused extends Error {
@@ -154,6 +146,19 @@ export class RequestFailed extends Error {
     super(`Request to ${endpoint} failed`, { cause });
     this.name = 'RequestFailed';
     this.endpoint = endpoint;
+  }
+}
+
+/**
+ * Thrown in place of a request whose path would not hold its id: an empty
+ * id, as from a script's unset variable, or "." or "..", which a URL reads
+ * as a folder. Such a path is another route: the one for the whole list,
+ * or the API's root.
+ */
+export class InvalidId extends Error {
+  constructor(noun: string, id: string | undefined) {
+    super(id ? `"${id}" is not a ${noun} id` : `The ${noun} id is empty`);
+    this.name = 'InvalidId';
   }
 }
 

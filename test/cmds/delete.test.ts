@@ -248,6 +248,24 @@ describe.each(kinds)('$noun delete', (kind) => {
     expect(process.exitCode).toBe(2);
   });
 
+  // With --yes nothing stands between the empty id and the request, and
+  // the path without an id is the list's.
+  it('sends nothing for an empty id, with --yes', async () => {
+    setTTY(false);
+    const forms = kind.noun === 'project' ? ['--forms'] : [];
+
+    await runLine(kind.command, ['', '--yes', '--json', ...forms]);
+
+    expect(formspree.calls).toEqual([]);
+    expect(left()).toBe(1);
+    const message = `The ${kind.noun} id is empty`;
+    expect(JSON.parse(output(console.log))).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT', message },
+    });
+    expect(process.exitCode).toBe(2);
+  });
+
   it('lists what to pick from, asks, then deletes', async () => {
     setTTY(true);
     const { asked } = answerPrompts(['', true]);

@@ -18,11 +18,10 @@ import {
 import { setTTY, unsetTTY, answerPrompts } from '../helpers/clack.ts';
 import { Refused } from '../../src/formspree.ts';
 import type { SubmissionsQuery } from '../../src/formspree.ts';
-import type { Submission, SubmissionExport } from '../../src/types.ts';
+import type { Submission } from '../../src/types.ts';
 import { command as list } from '../../src/cmds/submissions/list.ts';
 import { command as get } from '../../src/cmds/submissions/get.ts';
 import { command as del } from '../../src/cmds/submissions/delete.ts';
-import { command as exportFile } from '../../src/cmds/submissions/export.ts';
 import { command as getForm } from '../../src/cmds/forms/get.ts';
 
 vi.mock('@clack/prompts', () => import('../helpers/clack.ts'));
@@ -624,129 +623,6 @@ describe('submissions delete', () => {
         'No forms, so no submissions to delete',
       );
     });
-  });
-});
-
-describe('submissions export', () => {
-  const FILE = 'https://files.example/export.csv';
-
-  const started = (): SubmissionExport => {
-    const [made] = formspree.exports;
-    if (!made) throw new Error('No export was started');
-    return made;
-  };
-
-  /** Runs the command with the waits between checks skipped. */
-  const runWaiting = async (line: string): Promise<void> => {
-    vi.useFakeTimers();
-    const done = runLine(exportFile, line);
-    await vi.runAllTimersAsync();
-    await done;
-  };
-
-  it('starts the export, waits for the file, then prints its link', async () => {
-    formspree.progress.push(
-      { status: 'pending' },
-      { status: 'completed', url: FILE },
-    );
-
-    await runWaiting(`${FORM} --format csv --idempotency-key k1`);
-
-    const { id } = started();
-    expect(formspree.calls).toEqual([
-      {
-        operation: 'exportSubmissions',
-        args: [{ form: FORM, format: 'csv' }, { idempotencyKey: 'k1' }],
-      },
-      { operation: 'getExport', args: [id] },
-      { operation: 'getExport', args: [id] },
-    ]);
-    const shown = output(console.log);
-    expect(shown).toContain('Export ready');
-    expect(shown).toContain(FILE);
-    expect(shown).toContain(`formspree submissions export --id ${id}`);
-    expect(shown).not.toContain('Nothing new was created');
-  });
-
-  it('says so when the idempotency key replays an earlier export', async () => {
-    await formspree.exportSubmissions(
-      { form: FORM, format: 'json' },
-      { idempotencyKey: 'k1' },
-    );
-    formspree.progress.push({ status: 'completed', url: FILE });
-
-    await runWaiting(`${FORM} --idempotency-key k1`);
-
-    const shown = output(console.log);
-    expect(shown).toContain('Nothing new was created');
-    expect(shown).toContain('Export ready');
-    expect(formspree.exports).toHaveLength(1);
-  });
-
-  it('prints the export as it starts with --no-wait', async () => {
-    await runLine(exportFile, `${FORM} --no-wait --json`);
-
-    expect(formspree.sent('getExport')).toEqual([]);
-    expect(JSON.parse(output(console.log))).toEqual({ export: started() });
-    expect(started().status).toBe('pending');
-  });
-
-  it('checks on an export with --id, without the form', async () => {
-    const EXPORT_ID = 'xyzabcde_0123456789abcdef0123456789abcdef';
-    formspree.exports = [
-      {
-        id: EXPORT_ID,
-        form_id: FORM,
-        status: 'pending',
-        url: null,
-        links: { form: FORM_URL, self: `${API}/exports/${EXPORT_ID}` },
-      },
-    ];
-    formspree.progress.push({ status: 'completed', url: FILE });
-
-    await runLine(exportFile, `--id ${EXPORT_ID} --json`);
-
-    expect(formspree.calls).toEqual([
-      { operation: 'getExport', args: [EXPORT_ID] },
-    ]);
-    expect(JSON.parse(output(console.log))).toEqual({
-      export: { ...formspree.exports[0], status: 'completed', url: FILE },
-    });
-  });
-
-  it('asks for the form when there is neither a form nor --id', async () => {
-    await runLine(exportFile);
-
-    expect(formspree.calls).toEqual([]);
-    expect(output(console.error)).toContain(
-      'Say which form to export: formspree submissions export <form>',
-    );
-    expect(process.exitCode).toBe(2);
-  });
-
-  it('fails when the export does', async () => {
-    formspree.progress.push({ status: 'error' });
-
-    await runWaiting(FORM);
-
-    expect(output(console.error)).toContain('The export failed');
-    expect(process.exitCode).toBe(1);
-  });
-
-  it('reports a check that fails, and stops asking', async () => {
-    formspree.fail(
-      'getExport',
-      new Refused(500, problem(500, 'Something broke')),
-    );
-
-    await runWaiting(FORM);
-
-    expect(formspree.calls.map((call) => call.operation)).toEqual([
-      'exportSubmissions',
-      'getExport',
-    ]);
-    expect(output(console.error)).toContain('Something broke (500)');
-    expect(process.exitCode).toBe(1);
   });
 });
 

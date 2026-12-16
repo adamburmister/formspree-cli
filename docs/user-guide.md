@@ -1,6 +1,6 @@
 # Formspree CLI user guide
 
-The Formspree CLI lets you manage your Formspree forms from a terminal. You can create forms, read the submissions that people send, and export them to a file.
+The Formspree CLI lets you manage your Formspree forms from a terminal. You can create forms and read the submissions that people send.
 
 This guide is for people who use the CLI. If you want to change the code of the CLI, read the Development section of the [README](../README.md).
 
@@ -368,7 +368,7 @@ formspree forms delete <form-id>
 
 The command asks before it deletes. If you do not give a form ID, the command lists your forms so that you can pick one.
 
-You cannot undo a delete. When you delete a form, its submissions are deleted too. Export the submissions first if you need them.
+You cannot undo a delete. When you delete a form, its submissions are deleted too. If you need the submissions, save them first with `formspree submissions list <form-id> --all --json`.
 
 ### Test a submission
 
@@ -436,26 +436,6 @@ formspree submissions delete <submission-id>
 The command asks before it deletes. You cannot undo a delete.
 
 If you do not give a submission ID, the command asks which form you mean. Then it lists the newest submissions of that form so that you can pick one. To skip the question about the form, add `--form <form-id>`.
-
-### Export the submissions to a file
-
-`submissions export` makes one file that holds all the submissions of a form:
-
-```bash
-formspree submissions export <form-id> --format csv
-```
-
-The format is `csv` or `json`. If you give no format, the file is JSON. A CSV file opens in a spreadsheet program.
-
-The command waits until the file is ready, then prints a link to it. Open the link in a browser to download the file. The link works for one hour.
-
-The command also prints the ID of the export. To get a new link after the first link expires, give that ID with `--id`:
-
-```bash
-formspree submissions export --id <export-id>
-```
-
-An export always holds all the submissions of the form. It cannot use a date range.
 
 ## Open the dashboard
 
@@ -560,6 +540,8 @@ formspree deploy --env-allow 'MAILCHIMP_API_KEY,SITE_*'
 ```
 
 The value is a list of names with commas between them. A name that ends in `*` allows every variable that starts with that text. If the file names a variable that is not in the list, the deploy stops.
+
+A name that ends in `*` never allows `FORMSPREE_DEPLOY_KEY`, `FORMSPREE_API_KEY`, or `FORMSPREE_DEPLOY_ENV_ALLOW`. To let the file read one of them, give its full name in the list.
 
 You can also set the list in the `FORMSPREE_DEPLOY_ENV_ALLOW` environment variable.
 
@@ -682,7 +664,6 @@ The CLI prints JSON when an AI coding agent runs it. Add `--no-json` to get plai
 | `formspree submissions list <form>`          | Lists the submissions of a form, newest first.            |
 | `formspree submissions get <submission>`     | Shows one submission.                                     |
 | `formspree submissions delete [submission]`  | Deletes one submission.                                   |
-| `formspree submissions export [form]`        | Makes a file of all the submissions of a form.            |
 | `formspree open [target]`                    | Opens the dashboard, a form, a project, or the help site. |
 | `formspree init`                             | Creates an empty `formspree.json`.                        |
 | `formspree deploy`                           | Sends `formspree.json` to Formspree.                      |

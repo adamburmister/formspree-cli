@@ -141,24 +141,6 @@ export type Captcha = {
 };
 
 /**
- * CreateExport
- */
-export type CreateExport = {
-    /**
-     * Form Id
-     *
-     * A form_ id, or the form's hashid.
-     */
-    form_id: string;
-    /**
-     * Format
-     *
-     * The file to make.
-     */
-    format?: 'csv' | 'json';
-};
-
-/**
  * CreateForm
  *
  * Lands in project_id, or the project named `project` (made if missing,
@@ -185,6 +167,10 @@ export type CreateForm = {
     fields?: {
         [key: string]: unknown | FieldRules;
     } | null;
+    /**
+     * Formshield, the spam filter. On by default.
+     */
+    formshield?: Formshield | null;
     /**
      * Key
      *
@@ -377,54 +363,6 @@ export type EmailAction = {
 };
 
 /**
- * Export
- */
-export type Export = {
-    /**
-     * Form Id
-     */
-    form_id: string;
-    /**
-     * Id
-     */
-    id: string;
-    links: ExportLinks;
-    /**
-     * Status
-     */
-    status: 'pending' | 'completed' | 'error';
-    /**
-     * Url
-     *
-     * The file, once completed. The link works for an hour; ask again for a new one.
-     */
-    url: string | null;
-};
-
-/**
- * ExportLinks
- */
-export type ExportLinks = {
-    /**
-     * Form
-     */
-    form: string;
-    /**
-     * Self
-     *
-     * Where to check on this export.
-     */
-    self: string;
-};
-
-/**
- * ExportResponse
- */
-export type ExportResponse = {
-    export: Export;
-};
-
-/**
  * FieldError
  */
 export type FieldError = {
@@ -491,6 +429,10 @@ export type Form = {
      */
     account_id: string;
     /**
+     * null when CAPTCHA is off. Not sent to legacy OAuth tokens.
+     */
+    captcha?: FormCaptcha | null;
+    /**
      * Created At
      *
      * Legacy OAuth tokens get it as Tue, 13 Oct 2026 04:20:11 GMT.
@@ -502,6 +444,12 @@ export type Form = {
      * Missing from the POST /forms response.
      */
     emails?: Array<string>;
+    /**
+     * Formshield
+     *
+     * The spam filter's settings. Not sent to legacy OAuth tokens.
+     */
+    formshield?: FormFormshield;
     /**
      * Hashid
      */
@@ -620,6 +568,9 @@ export type FormDetail = {
      * Actions
      */
     actions?: Array<FormAction>;
+    /**
+     * null when CAPTCHA is off. Not sent to legacy OAuth tokens.
+     */
     captcha?: FormCaptcha | null;
     /**
      * Created At
@@ -641,6 +592,12 @@ export type FormDetail = {
             [key: string]: unknown;
         };
     };
+    /**
+     * Formshield
+     *
+     * The spam filter's settings. Not sent to legacy OAuth tokens.
+     */
+    formshield?: FormFormshield;
     /**
      * Hashid
      */
@@ -685,6 +642,28 @@ export type FormDetail = {
      * Legacy OAuth tokens only. An email action's status says whether its addresses are verified.
      */
     verified?: boolean | null;
+};
+
+/**
+ * FormFormshield
+ */
+export type FormFormshield = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Filters
+     *
+     * The checks that run. smart_filter is the machine learning filter. profanity and spam_email_filter (spammy email addresses) are off by default. The spam_assassin filters catch crypto, drugs, fraud, porn, spammy phrases and spammy URLs.
+     */
+    filters: Array<'smart_filter' | 'profanity' | 'spam_assassin_crypto' | 'spam_assassin_drugs' | 'spam_assassin_fraud' | 'spam_assassin_porn' | 'spam_assassin_phrases' | 'spam_assassin_url' | 'spam_email_filter'>;
+    /**
+     * Sensitivity
+     *
+     * How readily a submission is filed as spam. aggressive catches the most spam and the most real submissions with it.
+     */
+    sensitivity: 'relaxed' | 'default' | 'aggressive';
 };
 
 /**
@@ -750,6 +729,32 @@ export type FormsResponse = {
      * The number of items in the list. Not sent to legacy OAuth tokens.
      */
     total_count?: number;
+};
+
+/**
+ * Formshield
+ *
+ * Only what's sent changes.
+ */
+export type Formshield = {
+    /**
+     * Enabled
+     *
+     * false turns the spam filter off for this form.
+     */
+    enabled?: boolean | null;
+    /**
+     * Filters
+     *
+     * The checks that run. smart_filter is the machine learning filter. profanity and spam_email_filter (spammy email addresses) are off by default. The spam_assassin filters catch crypto, drugs, fraud, porn, spammy phrases and spammy URLs. The list you send replaces the form's list. Needs the Professional plan or higher.
+     */
+    filters?: Array<'smart_filter' | 'profanity' | 'spam_assassin_crypto' | 'spam_assassin_drugs' | 'spam_assassin_fraud' | 'spam_assassin_porn' | 'spam_assassin_phrases' | 'spam_assassin_url' | 'spam_email_filter'> | null;
+    /**
+     * Sensitivity
+     *
+     * How readily a submission is filed as spam. aggressive catches the most spam and the most real submissions with it. Needs the Professional plan or higher.
+     */
+    sensitivity?: 'relaxed' | 'default' | 'aggressive' | null;
 };
 
 /**
@@ -1416,6 +1421,10 @@ export type UpdateForm = {
         [key: string]: unknown | FieldRules;
     } | null;
     /**
+     * Formshield, the spam filter. On by default.
+     */
+    formshield?: Formshield | null;
+    /**
      * Key
      *
      * For /p/<project_id>/f/<key>.
@@ -1622,64 +1631,6 @@ export type GetAccountByIdResponses = {
 };
 
 export type GetAccountByIdResponse = GetAccountByIdResponses[keyof GetAccountByIdResponses];
-
-export type ExportSubmissionsData = {
-    body: CreateExport;
-    headers?: {
-        /**
-         * A retry with the same key and body within 24 hours returns the first response and creates nothing.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/exports';
-};
-
-export type ExportSubmissionsErrors = {
-    /**
-     * A problem
-     */
-    default: Problem;
-};
-
-export type ExportSubmissionsError = ExportSubmissionsErrors[keyof ExportSubmissionsErrors];
-
-export type ExportSubmissionsResponses = {
-    /**
-     * OK
-     */
-    200: ExportResponse;
-};
-
-export type ExportSubmissionsResponse = ExportSubmissionsResponses[keyof ExportSubmissionsResponses];
-
-export type GetExportData = {
-    body?: never;
-    path: {
-        export_id: string;
-    };
-    query?: never;
-    url: '/exports/{export_id}';
-};
-
-export type GetExportErrors = {
-    /**
-     * A problem
-     */
-    default: Problem;
-};
-
-export type GetExportError = GetExportErrors[keyof GetExportErrors];
-
-export type GetExportResponses = {
-    /**
-     * OK
-     */
-    200: ExportResponse;
-};
-
-export type GetExportResponse = GetExportResponses[keyof GetExportResponses];
 
 export type ListFormsData = {
     body?: never;

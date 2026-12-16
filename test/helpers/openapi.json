@@ -227,31 +227,6 @@
         "title": "Captcha",
         "type": "object"
       },
-      "CreateExport": {
-        "additionalProperties": false,
-        "properties": {
-          "form_id": {
-            "description": "A form_ id, or the form's hashid.",
-            "title": "Form Id",
-            "type": "string"
-          },
-          "format": {
-            "default": "json",
-            "description": "The file to make.",
-            "enum": [
-              "csv",
-              "json"
-            ],
-            "title": "Format",
-            "type": "string"
-          }
-        },
-        "required": [
-          "form_id"
-        ],
-        "title": "CreateExport",
-        "type": "object"
-      },
       "CreateForm": {
         "additionalProperties": false,
         "description": "Lands in project_id, or the project named `project` (made if missing,\nwhich needs projects:write), or the account's Default Project.",
@@ -324,6 +299,17 @@
               }
             ],
             "title": "Fields"
+          },
+          "formshield": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Formshield"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Formshield, the spam filter. On by default."
           },
           "key": {
             "anyOf": [
@@ -719,86 +705,6 @@
         "title": "EmailAction",
         "type": "object"
       },
-      "Export": {
-        "additionalProperties": false,
-        "properties": {
-          "form_id": {
-            "pattern": "^form_[0123456789abcdefghjkmnpqrstvwxyz]{13}$",
-            "title": "Form Id",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "links": {
-            "$ref": "#/components/schemas/ExportLinks"
-          },
-          "status": {
-            "enum": [
-              "pending",
-              "completed",
-              "error"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The file, once completed. The link works for an hour; ask again for a new one.",
-            "title": "Url"
-          }
-        },
-        "required": [
-          "id",
-          "form_id",
-          "status",
-          "url",
-          "links"
-        ],
-        "title": "Export",
-        "type": "object"
-      },
-      "ExportLinks": {
-        "additionalProperties": false,
-        "properties": {
-          "form": {
-            "title": "Form",
-            "type": "string"
-          },
-          "self": {
-            "description": "Where to check on this export.",
-            "title": "Self",
-            "type": "string"
-          }
-        },
-        "required": [
-          "self",
-          "form"
-        ],
-        "title": "ExportLinks",
-        "type": "object"
-      },
-      "ExportResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "export": {
-            "$ref": "#/components/schemas/Export"
-          }
-        },
-        "required": [
-          "export"
-        ],
-        "title": "ExportResponse",
-        "type": "object"
-      },
       "FieldError": {
         "properties": {
           "allowed": {
@@ -943,6 +849,17 @@
             "title": "Account Id",
             "type": "string"
           },
+          "captcha": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormCaptcha"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when CAPTCHA is off. Not sent to legacy OAuth tokens."
+          },
           "created_at": {
             "anyOf": [
               {
@@ -965,6 +882,11 @@
             },
             "title": "Emails",
             "type": "array"
+          },
+          "formshield": {
+            "$ref": "#/components/schemas/FormFormshield",
+            "description": "The spam filter's settings. Not sent to legacy OAuth tokens.",
+            "title": "Formshield"
           },
           "hashid": {
             "title": "Hashid",
@@ -1173,7 +1095,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "null when CAPTCHA is off. Not sent to legacy OAuth tokens."
           },
           "created_at": {
             "anyOf": [
@@ -1205,6 +1128,11 @@
             },
             "title": "Fields",
             "type": "object"
+          },
+          "formshield": {
+            "$ref": "#/components/schemas/FormFormshield",
+            "description": "The spam filter's settings. Not sent to legacy OAuth tokens.",
+            "title": "Formshield"
           },
           "hashid": {
             "title": "Hashid",
@@ -1286,6 +1214,51 @@
           "created_at"
         ],
         "title": "FormDetail",
+        "type": "object"
+      },
+      "FormFormshield": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "filters": {
+            "description": "The checks that run. smart_filter is the machine learning filter. profanity and spam_email_filter (spammy email addresses) are off by default. The spam_assassin filters catch crypto, drugs, fraud, porn, spammy phrases and spammy URLs.",
+            "items": {
+              "enum": [
+                "smart_filter",
+                "profanity",
+                "spam_assassin_crypto",
+                "spam_assassin_drugs",
+                "spam_assassin_fraud",
+                "spam_assassin_porn",
+                "spam_assassin_phrases",
+                "spam_assassin_url",
+                "spam_email_filter"
+              ],
+              "type": "string"
+            },
+            "title": "Filters",
+            "type": "array"
+          },
+          "sensitivity": {
+            "description": "How readily a submission is filed as spam. aggressive catches the most spam and the most real submissions with it.",
+            "enum": [
+              "relaxed",
+              "default",
+              "aggressive"
+            ],
+            "title": "Sensitivity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "sensitivity",
+          "filters"
+        ],
+        "title": "FormFormshield",
         "type": "object"
       },
       "FormLinks": {
@@ -1380,6 +1353,69 @@
           "forms"
         ],
         "title": "FormsResponse",
+        "type": "object"
+      },
+      "Formshield": {
+        "additionalProperties": false,
+        "description": "Only what's sent changes.",
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false turns the spam filter off for this form.",
+            "title": "Enabled"
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "smart_filter",
+                    "profanity",
+                    "spam_assassin_crypto",
+                    "spam_assassin_drugs",
+                    "spam_assassin_fraud",
+                    "spam_assassin_porn",
+                    "spam_assassin_phrases",
+                    "spam_assassin_url",
+                    "spam_email_filter"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The checks that run. smart_filter is the machine learning filter. profanity and spam_email_filter (spammy email addresses) are off by default. The spam_assassin filters catch crypto, drugs, fraud, porn, spammy phrases and spammy URLs. The list you send replaces the form's list. Needs the Professional plan or higher.",
+            "title": "Filters"
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "default",
+                  "aggressive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How readily a submission is filed as spam. aggressive catches the most spam and the most real submissions with it. Needs the Professional plan or higher.",
+            "title": "Sensitivity"
+          }
+        },
+        "title": "Formshield",
         "type": "object"
       },
       "IndexLinks": {
@@ -2474,6 +2510,17 @@
             ],
             "title": "Fields"
           },
+          "formshield": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Formshield"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Formshield, the spam filter. On by default."
+          },
           "key": {
             "anyOf": [
               {
@@ -2910,126 +2957,6 @@
         }
       }
     },
-    "/exports": {
-      "post": {
-        "operationId": "exportSubmissions",
-        "parameters": [
-          {
-            "description": "A retry with the same key and body within 24 hours returns the first response and creates nothing.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateExport"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "export": {
-                    "form_id": "form_2pn3z4prqzza1",
-                    "id": "xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80",
-                    "links": {
-                      "form": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
-                      "self": "https://formspree.io/api/v1/exports/xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80"
-                    },
-                    "status": "pending",
-                    "url": null
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ExportResponse"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "A problem"
-          }
-        },
-        "summary": "Start an export of a form's submissions to a file",
-        "x-mcp-annotations": {
-          "destructiveHint": false,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        }
-      }
-    },
-    "/exports/{export_id}": {
-      "get": {
-        "operationId": "getExport",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "export_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "export": {
-                    "form_id": "form_2pn3z4prqzza1",
-                    "id": "xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80",
-                    "links": {
-                      "form": "https://formspree.io/api/v1/forms/form_2pn3z4prqzza1",
-                      "self": "https://formspree.io/api/v1/exports/xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80"
-                    },
-                    "status": "completed",
-                    "url": "https://formspree-exports.s3.amazonaws.com/xyzabcde_0d5c1f0e8a7b4c6e9f2a3b4c5d6e7f80/formspree_xyzabcde_export.csv"
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ExportResponse"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "A problem"
-          }
-        },
-        "summary": "Check on an export, and get its download link once it's done",
-        "x-mcp-annotations": {
-          "destructiveHint": false,
-          "openWorldHint": false,
-          "readOnlyHint": true
-        }
-      }
-    },
     "/forms": {
       "get": {
         "operationId": "listForms",
@@ -3061,10 +2988,24 @@
                   "forms": [
                     {
                       "account_id": "acct_7d3f9a2c8e1b4f6a0c55",
+                      "captcha": null,
                       "created_at": "2026-10-13T04:20:11Z",
                       "emails": [
                         "team@acme.example"
                       ],
+                      "formshield": {
+                        "enabled": true,
+                        "filters": [
+                          "smart_filter",
+                          "spam_assassin_crypto",
+                          "spam_assassin_drugs",
+                          "spam_assassin_fraud",
+                          "spam_assassin_porn",
+                          "spam_assassin_phrases",
+                          "spam_assassin_url"
+                        ],
+                        "sensitivity": "default"
+                      },
                       "hashid": "xyzabcde",
                       "id": "form_2pn3z4prqzza1",
                       "key": null,
@@ -3164,6 +3105,19 @@
                         "required": true,
                         "type": "email"
                       }
+                    },
+                    "formshield": {
+                      "enabled": true,
+                      "filters": [
+                        "smart_filter",
+                        "spam_assassin_crypto",
+                        "spam_assassin_drugs",
+                        "spam_assassin_fraud",
+                        "spam_assassin_porn",
+                        "spam_assassin_phrases",
+                        "spam_assassin_url"
+                      ],
+                      "sensitivity": "default"
                     },
                     "hashid": "xyzabcde",
                     "id": "form_2pn3z4prqzza1",
@@ -3308,6 +3262,19 @@
                         "type": "email"
                       }
                     },
+                    "formshield": {
+                      "enabled": true,
+                      "filters": [
+                        "smart_filter",
+                        "spam_assassin_crypto",
+                        "spam_assassin_drugs",
+                        "spam_assassin_fraud",
+                        "spam_assassin_porn",
+                        "spam_assassin_phrases",
+                        "spam_assassin_url"
+                      ],
+                      "sensitivity": "default"
+                    },
                     "hashid": "xyzabcde",
                     "id": "form_2pn3z4prqzza1",
                     "key": null,
@@ -3402,6 +3369,19 @@
                         "required": true,
                         "type": "email"
                       }
+                    },
+                    "formshield": {
+                      "enabled": true,
+                      "filters": [
+                        "smart_filter",
+                        "spam_assassin_crypto",
+                        "spam_assassin_drugs",
+                        "spam_assassin_fraud",
+                        "spam_assassin_porn",
+                        "spam_assassin_phrases",
+                        "spam_assassin_url"
+                      ],
+                      "sensitivity": "default"
                     },
                     "hashid": "xyzabcde",
                     "id": "form_2pn3z4prqzza1",
