@@ -8,13 +8,22 @@ import * as log from '../../log.ts';
 import * as runner from '../../runner.ts';
 
 const builder = (yargs: Argv) =>
-  runner.options(yargs).option('project', {
-    type: 'string',
-    describe: "Only this project's forms, by its id",
-  });
+  runner
+    .options(yargs)
+    .option('project', {
+      type: 'string',
+      describe: "Only this project's forms, by its id",
+    })
+    .option('account', {
+      type: 'string',
+      describe: "Only this account's forms, by its acct_ id",
+    });
 
 const handler = runner.run(async (args: Args<typeof builder>, formspree) => {
-  const listed = await formspree.listForms({ project: args.project });
+  const listed = await formspree.listForms({
+    project: args.project,
+    account: args.account,
+  });
 
   return {
     json: () => listed,
@@ -47,6 +56,10 @@ export const command: Command<typeof builder> = {
     [
       '$0 forms list --project proj_2pn3r0jq7zz0t --json',
       "One project's forms, as JSON",
+    ],
+    [
+      '$0 forms list --account acct_7d3f9a2c8e1b4f6a0c55',
+      "One account's forms",
     ],
   ]),
   handler,

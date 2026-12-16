@@ -66,7 +66,10 @@ export interface Formspree {
   updateProject(id: string, body: { name: string }): Promise<ProjectResponse>;
   deleteProject(id: string): Promise<void>;
 
-  listForms(query?: { project?: string | undefined }): Promise<FormsResponse>;
+  listForms(query?: {
+    project?: string | undefined;
+    account?: string | undefined;
+  }): Promise<FormsResponse>;
   getForm(id: string): Promise<FormResponse>;
   createForm(
     body: CreateFormBody,
