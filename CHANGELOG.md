@@ -29,6 +29,7 @@ Version 1.0.0 is a rewrite of the CLI. It adds commands that manage your project
 - `projects list`, `get`, `create`, `rename`, and `delete`.
 - `forms list`, `get`, `create`, `update`, `delete`, and `validate`.
 - `submissions list`, `get`, and `delete`. `list` takes `--after` and `--before` for a date range. A time without an offset is in the time zone of your computer.
+- On the Free and Personal plans, the submissions commands reach only the last 7 days. `submissions list` says so in a line after the number of submissions, with the link to the plans page. With `--json`, `max_history_days` gives the number of days, and `--all --json` has it too.
 - `open` opens the dashboard, the page of a form or a project, or the docs in your browser. `open --url` prints the link.
 - Every command that takes a form takes its `form_…` ID or its HashID. The details of a form show each one on a row of its own.
 - `projects delete` deletes the forms of the project first. You must agree to that in a terminal, or pass `--yes --forms`.

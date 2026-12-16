@@ -104,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   unsetTTY();
   if (stdoutTTY) Object.defineProperty(process.stdout, 'isTTY', stdoutTTY);
   else Reflect.deleteProperty(process.stdout, 'isTTY');
@@ -249,6 +250,7 @@ describe('submissions list', () => {
     expect(formspree.sent('listSubmissions')).toHaveLength(2);
     expect(JSON.parse(output(console.log))).toEqual({
       submissions: [ada, bob],
+      max_history_days: null,
     });
   });
 
@@ -476,6 +478,91 @@ describe('submissions list', () => {
     });
   });
 
+  describe("when the plan's API history limit cuts the list", () => {
+    const note =
+      '> On this plan, the list reaches only the last 7 days. The full history needs an upgrade: https://formspree.io/plans';
+
+    beforeEach(() => {
+      formspree.maxHistoryDays = 7;
+    });
+
+    it('says so under the count', async () => {
+      formspree.submissions = [ada, bob];
+
+      await runLine(list, FORM);
+
+      expect(output(console.log)).toContain(`> 2 submissions\n${note}\n`);
+    });
+
+    it('says so once, however many pages follow', async () => {
+      formspree.submissions = [ada, bob];
+
+      await runLine(list, `${FORM} --limit 1 --all`);
+
+      expect(output(console.log).split(note)).toHaveLength(2);
+    });
+
+    it('says that the last days hold none, not that the form has none', async () => {
+      await runLine(list, FORM);
+
+      expect(output(console.log)).toBe(
+        `> No submissions in the last 7 days\n${note}`,
+      );
+    });
+
+    it('says so under an empty date window too', async () => {
+      await runLine(list, `${FORM} --after 2026-12-01`);
+
+      expect(output(console.log)).toBe(
+        `> No submissions since 1 Dec 2026, 00:00\n${note}`,
+      );
+    });
+
+    it('gives the plans page of the endpoint in use', async () => {
+      vi.stubEnv('FORMSPREE_API_URL', 'https://review.example.com/');
+
+      await runLine(list, FORM);
+
+      expect(output(console.log)).toContain(
+        'upgrade: https://review.example.com/plans',
+      );
+    });
+
+    it('carries the limit with --all --json', async () => {
+      formspree.submissions = [ada, bob];
+
+      await runLine(list, `${FORM} --limit 1 --all --json`);
+
+      expect(JSON.parse(output(console.log))).toEqual({
+        submissions: [ada, bob],
+        max_history_days: 7,
+      });
+    });
+  });
+
+  it('says nothing of a limit when the plan reads everything', async () => {
+    formspree.submissions = [ada];
+
+    await runLine(list, FORM);
+    await runLine(list, `${FORM} --cursor ${cursorAt(1)}`);
+
+    expect(output(console.log)).not.toMatch(/On this plan|in the last/);
+  });
+
+  it('says nothing of a limit to a server that sends none', async () => {
+    formspree.offSpec();
+    formspree.maxHistoryDays = undefined;
+    formspree.submissions = [ada];
+
+    await runLine(list, FORM);
+    await runLine(list, `${FORM} --all --json`);
+
+    const [text = '', json = ''] = output(console.log).split(/\n(?={)/);
+    expect(text).toMatch(/^> 1 submission$/m);
+    expect(text).not.toMatch(/On this plan|undefined/);
+    expect(JSON.parse(json)).toEqual({ submissions: [ada] });
+  });
+
   it('counts the submissions before the first page', async () => {
     formspree.submissions = many(134);
 
@@ -684,6 +771,16 @@ describe('forms get, then its submissions', () => {
 
     expect(asked).toEqual([]);
     expect(output(console.log)).toContain('ada@example.com');
+  });
+
+  it("says so when the plan's API history limit cuts them", async () => {
+    formspree.maxHistoryDays = 7;
+
+    await runLine(getForm, `${FORM} --submissions`);
+
+    expect(output(console.log)).toMatch(
+      /^> 1 submission\n> On this plan, the list reaches only the last 7 days\./m,
+    );
   });
 
   it('puts them beside the form in one JSON document', async () => {

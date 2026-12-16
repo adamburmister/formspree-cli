@@ -1,4 +1,5 @@
 import chalk from 'chalk';
+import * as endpoints from './endpoints.ts';
 import type { Formspree, SubmissionsQuery } from './formspree.ts';
 import * as layout from './layout.ts';
 import * as log from './log.ts';
@@ -149,6 +150,17 @@ const windowText = ({ after, before }: SubmissionsQuery): string =>
     .filter(Boolean)
     .join(' and ');
 
+/** How far back a list reaches when the plan's API history limit cuts it. */
+const lastDays = (days: number): string =>
+  days === 1 ? 'the last day' : `the last ${days} days`;
+
+/**
+ * Says that the plan cuts the list to `days`, and where to upgrade. The
+ * API sends no link with a cut list, as it does with a refusal.
+ */
+const historyNote = (days: number): string =>
+  `On this plan, the list reaches only ${lastDays(days)}. The full history needs an upgrade: ${endpoints.current()}/plans`;
+
 /** The command that lists the page after `cursor`, with the same options. */
 const nextCommand = (
   cursor: string,
@@ -193,6 +205,8 @@ const browse = async (
   for await (const data of pages(formspree, query)) {
     if (first) {
       first = false;
+      // A server from before the limit sends no max_history_days.
+      const days = data.max_history_days ?? null;
       if (!data.submissions.length) {
         const window = windowText(query);
         log.meta(
@@ -200,8 +214,11 @@ const browse = async (
             ? 'No more submissions'
             : window
               ? `No submissions ${window}`
-              : 'No submissions yet',
+              : days === null
+                ? 'No submissions yet'
+                : `No submissions in ${lastDays(days)}`,
         );
+        if (days !== null) log.meta(historyNote(days));
         return;
       }
       const count = data.total_count;
@@ -213,6 +230,7 @@ const browse = async (
           .filter(Boolean)
           .join(' '),
       );
+      if (days !== null) log.meta(historyNote(days));
     }
     showPage(data.submissions);
 
@@ -234,8 +252,9 @@ const browse = async (
 
 /**
  * A form's submissions. As JSON they are the page the API sent, or with
- * `all` every page's submissions together. A person gets them a page at a
- * time, as `browse` prints them.
+ * `all` every page's submissions together, with the first page's
+ * `max_history_days`: whether the plan cut the list. A person gets them a
+ * page at a time, as `browse` prints them.
  */
 export const list = (
   formspree: Formspree,
@@ -246,10 +265,15 @@ export const list = (
     if (!all) return formspree.listSubmissions(query);
 
     const gathered: Submission[] = [];
+    let first: SubmissionsResponse | undefined;
     for await (const page of pages(formspree, query)) {
+      first ??= page;
       gathered.push(...page.submissions);
     }
-    return { submissions: gathered };
+    return {
+      submissions: gathered,
+      max_history_days: first?.max_history_days,
+    };
   },
   text: () => browse(formspree, query, all),
 });
